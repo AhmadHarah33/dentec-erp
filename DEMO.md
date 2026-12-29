@@ -17,6 +17,9 @@ On Vercel: the project → Settings → Environment Variables → add
 `NEXT_PUBLIC_` values are baked in when the app is built.) Nothing else is
 needed — no `DATABASE_URL`, no accounts, no passwords.
 
+Previews of other branches need no setting: `next.config.mjs` turns demo mode on
+for every Vercel preview build.
+
 Also turn off **Settings → Deployment Protection** for Production, otherwise
 visitors are sent to a Vercel login before they see the app.
 
@@ -58,8 +61,8 @@ tokens. Commit the new file and redeploy.
 
 ## Safety
 
-- Demo mode is off unless `NEXT_PUBLIC_DEMO=1` is set at build time; the real
-  server never sets it, and with it off nothing here is reachable.
+- Demo mode is off unless `NEXT_PUBLIC_DEMO=1` is set at build time or the build
+  is a Vercel preview; the real server is neither, and with it off nothing here is reachable.
 - It adds no permissions and removes none; the role buttons only pick which
   existing role to browse as.
 - There are no real accounts, credentials or company data in it.

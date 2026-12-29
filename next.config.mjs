@@ -19,6 +19,10 @@ const securityHeaders = [
 
 const nextConfig = {
   reactStrictMode: true,
+  // A Vercel preview of a branch always runs on the built-in sample data: it
+  // has no database, so nobody could sign in. The real server is not on
+  // Vercel and never sets VERCEL_ENV. See DEMO.md.
+  env: process.env.VERCEL_ENV === "preview" ? { NEXT_PUBLIC_DEMO: "1" } : {},
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
