@@ -17,6 +17,8 @@
     "test:import": "tsx scripts/check-import.ts"
   },
   "dependencies": {
+    "@radix-ui/react-popover": "^1.5.1",
+    "cmdk": "^1.1.1",
     "next": "^15.5.25",
     "nodemailer": "^7.0.13",
     "playwright": "^1.63.0",

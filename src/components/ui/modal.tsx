@@ -51,7 +51,7 @@ export function Modal({
   } as const;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-start justify-center sm:overflow-y-auto sm:p-8 no-print">
+    <div data-modal className="fixed inset-0 z-50 flex items-end sm:items-start justify-center sm:overflow-y-auto sm:p-8 no-print">
       <div
         className="anim-fade fixed inset-0 bg-ink/35"
         onClick={onClose}

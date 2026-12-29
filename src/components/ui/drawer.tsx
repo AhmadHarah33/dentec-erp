@@ -26,6 +26,8 @@ export function Drawer({
   meta,
   badge,
   footer,
+  tools,
+  record = false,
   children,
 }: {
   open: boolean;
@@ -36,6 +38,13 @@ export function Drawer({
   badge?: ReactNode;
   /** Actions pinned to the foot — normally the link to the full page. */
   footer?: ReactNode;
+  /** Icon buttons in the header, before close. */
+  tools?: ReactNode;
+  /**
+   * A whole record you work in, not a summary: a wider panel with a quiet
+   * header, because the content carries its own title.
+   */
+  record?: boolean;
   children: ReactNode;
 }) {
   const t = useT();
@@ -51,16 +60,21 @@ export function Drawer({
 
   useEffect(() => {
     if (!open || !docked) return;
-    document.documentElement.dataset.docked = "";
+    const root = document.documentElement;
+    root.dataset.docked = "";
+    if (record) root.style.setProperty("--panel-width", "clamp(29rem, 42vw, 46rem)");
     return () => {
-      delete document.documentElement.dataset.docked;
+      delete root.dataset.docked;
+      root.style.removeProperty("--panel-width");
     };
-  }, [open, docked]);
+  }, [open, docked, record]);
 
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      // A menu, a text field or a dialog on top takes Escape first.
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("[data-modal]")) return;
+      onClose();
     }
     document.addEventListener("keydown", onKey);
     const previous = document.body.style.overflow;
@@ -94,20 +108,29 @@ export function Drawer({
           // it stays visible and the dialog still reads as temporary.
           "inset-x-0 bottom-0 max-h-[88dvh] rounded-t-sheet",
           // Tablet and up: a panel down the inline end, full height.
-          "sm:inset-y-0 sm:start-auto sm:end-0 sm:w-[26rem] sm:max-h-none",
+          "sm:inset-y-0 sm:start-auto sm:end-0 sm:max-h-none",
+          record ? "max-sm:h-[92dvh] max-sm:max-h-none sm:w-[34rem]" : "sm:w-[26rem]",
           "sm:rounded-none sm:border-s sm:border-line",
           "xl:pointer-events-auto xl:w-(--panel-width) xl:shadow-none",
         )}
       >
         <Grabber />
-        <div className="flex items-center gap-3 px-4 sm:px-5 min-h-[60px] py-2 hairline-b shrink-0">
+        <div
+          className={cn(
+            "flex items-center gap-1 px-4 sm:px-5 shrink-0",
+            record ? "min-h-12 pt-1" : "min-h-[60px] py-2 hairline-b",
+          )}
+        >
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 min-w-0">
-              <h2 className="text-sm font-semibold truncate">{title}</h2>
+              <h2 className={cn("truncate", record ? "text-2xs text-muted num" : "text-sm font-semibold")}>
+                {title}
+              </h2>
               {badge}
             </div>
             {meta && <p className="text-2xs text-muted mt-0.5 truncate">{meta}</p>}
           </div>
+          {tools}
           <button
             type="button"
             onClick={onClose}
@@ -118,7 +141,9 @@ export function Drawer({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5 py-2">{children}</div>
+        <div className={cn("flex-1 overflow-y-auto overscroll-contain py-2", record ? "px-4 sm:px-8 pb-10" : "px-4 sm:px-5")}>
+          {children}
+        </div>
 
         {footer && (
           <div className="flex items-center justify-between gap-2 px-4 sm:px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] hairline-t shrink-0 max-sm:[&>*]:flex-1">

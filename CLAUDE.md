@@ -61,7 +61,8 @@ npx tsc --noEmit       # must be silent before you call anything done
 
 - **A row opens a drawer, not a page.** Lists pass `onRowClick` to
   `DataTable`; the drawer is read-only and its footer links to the full page.
-  Editing navigates. See `src/components/ui/drawer.tsx`.
+  Editing navigates. See `src/components/ui/drawer.tsx`. **Repair cards are the
+  exception:** they open in `<Drawer record>` and every value is edited there.
 - **Navigation holds nine destinations** (`src/lib/nav.ts`): a sidebar on a
   desktop, a bottom bar on a phone. Configuration goes under `/settings` as a
   tab; a second view of the same data is a tab on its page.

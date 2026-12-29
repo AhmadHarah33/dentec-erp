@@ -385,6 +385,29 @@ export function jobInput(x: unknown): { fields: JobFields; parts: PartInput[] } 
   };
 }
 
+const JOB_KEYS = [
+  "date",
+  "customerId",
+  "machineItemId",
+  "machineLabel",
+  "serialNo",
+  "reportedFault",
+  "diagnosis",
+  "status",
+  "technicianId",
+  "laborCharge",
+  "underWarranty",
+  "notes",
+  "unitId",
+  "parts",
+] as const;
+
+/** The editable keys present in `x`, unchecked: merge them onto the job, then run `jobInput`. */
+export function jobPatch(x: unknown): Partial<Record<(typeof JOB_KEYS)[number], unknown>> {
+  const o = obj(x, "job");
+  return Object.fromEntries(JOB_KEYS.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+}
+
 /* ------------------------------------------------------------------ */
 /* Admin                                                               */
 /* ------------------------------------------------------------------ */

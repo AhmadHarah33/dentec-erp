@@ -227,6 +227,20 @@ async function main() {
     t("a consumed part cannot be flipped back to unconsumed", row.parts[0].consumed === true);
     t("a consumed part cannot be removed or resized",
       !(await service.saveJob(job, { ...jobBase, parts: [{ id: "p1", itemId: part, qty: 9, unitPrice: 5, warehouseId: wh }] } as never)).ok);
+
+    await Promise.all([service.updateJob(job, { diagnosis: "d1" }), service.updateJob(job, { notes: "n1" }), service.updateJob(job, { laborCharge: 7 })]);
+    row = (await getDb()).serviceJobs.find((j) => j.id === job)!;
+    t("three people editing different fields at once all keep their edit", row.diagnosis === "d1" && row.notes === "n1" && row.laborCharge === 7);
+    t("a one-field edit leaves the parts alone", row.parts.length === 1 && row.parts[0].consumed === true);
+    await service.updateJob(job, { number: "HACK", invoiceId: "x", closedAt: "2020-01-01" } as never);
+    const after = (await getDb()).serviceJobs.find((j) => j.id === job)!;
+    t("a one-field edit cannot touch server-owned fields", after.number === row.number && !after.invoiceId && !after.closedAt);
+    t("a one-field edit cannot remove a consumed part", !(await service.updateJob(job, { parts: [] })).ok);
+    t("the fault cannot be emptied", !(await service.updateJob(job, { reportedFault: " " })).ok);
+    ok(await service.updateJob(job, { status: "delivered" }));
+    t("delivering a job closes it", Boolean((await getDb()).serviceJobs.find((j) => j.id === job)!.closedAt));
+    as("viewer");
+    t("a viewer cannot edit a job", !(await service.updateJob(job, { notes: "x" })).ok);
     as("owner");
   }
 

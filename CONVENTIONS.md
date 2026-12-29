@@ -106,7 +106,14 @@ There is deliberately no `href`: rows open a drawer, never a page.
 to edit.** A list row opens a read-only drawer over the list (`onRowClick` on
 `DataTable`, not `href`), so filters and scroll position survive a look-up;
 editing is the one thing that navigates. Side panel from `sm` up, bottom sheet
-below it. Do not put editable fields in a drawer.
+below it. Do not put form fields in a drawer. The one exception is `record`: a
+wide panel for a record that is edited value by value in place (repair cards),
+where each value saves itself and there is no Save button.
+
+`@/components/ui/picker` — `Picker`: a searchable menu that opens on the value
+itself (Radix Popover + cmdk). For editing a property in place; forms keep
+`Select`. `@/components/ui/inline-edit` — `InlineText` (saves after a pause, on
+blur and on unmount) and `InlineNumber`.
 
 `@/components/ui/tabs` — `PageTabs`, for sibling pages that belong to one
 subject. Tabs are real links with their own URLs; the sets are declared once in
@@ -204,7 +211,11 @@ left-align them away from their labels.
 
 `@/components/app/service-board` renders jobs as columns by stage. Cards are
 draggable on a pointer device and every card also carries an explicit move
-menu, because touch has no drag — any board you add needs both. `delivered` is
+menu, because touch has no drag — any board you add needs both. Clicking a card
+opens `JobDetails` in the side panel; the same component is the full page
+(`/service/[id]`) and a new card. Save through `useJobs().save(id, patch)`,
+which calls `updateJob` with **only the changed fields**, never the whole job,
+so two people can edit one card. `delivered` is
 not a column: a column that only grows is a column nobody reads.
 
 Two workflows live in `src/app/actions/service-workflow.ts`:
@@ -217,7 +228,8 @@ Two workflows live in `src/app/actions/service-workflow.ts`:
   supplier, each carrying `serviceJobId` back to the job. The supplier is
   inferred from purchase history, which is why the order is a draft.
 
-`src/lib/service.ts` derives shortages (`jobShortages`, `shortagesByJob`).
+`src/lib/service.ts` derives shortages (`jobShortages`); `src/lib/service-context.ts`
+gathers what a card needs for either page.
 Consumed parts never count as a shortage — they are already out of stock.
 
 ## Client component shape

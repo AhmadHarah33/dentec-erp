@@ -29,6 +29,7 @@ export function DateInput({
   disabled,
   min,
   max,
+  bare,
   className,
   "aria-label": ariaLabel,
   id,
@@ -42,6 +43,8 @@ export function DateInput({
   disabled?: boolean;
   min?: string;
   max?: string;
+  /** No box until hovered: for a value edited in place on a record. */
+  bare?: boolean;
   className?: string;
   "aria-label"?: string;
   id?: string;
@@ -85,14 +88,17 @@ export function DateInput({
       <div
         aria-hidden="true"
         className={cn(
-          "pointer-events-none h-full flex items-center gap-2 rounded-sm border border-line bg-surface ps-3 text-xs",
+          "pointer-events-none h-full flex items-center gap-2 rounded-sm border text-xs",
+          bare
+            ? "border-transparent ps-2 peer-hover:bg-sunken"
+            : "border-line bg-surface ps-3 peer-hover:border-line-strong",
           showClear ? "pe-9" : "pe-3",
-          "transition-colors peer-hover:border-line-strong",
+          "transition-colors",
           "peer-focus-visible:border-accent peer-focus-visible:outline-2 peer-focus-visible:outline-accent peer-focus-visible:outline-offset-1",
           "peer-disabled:bg-sunken peer-disabled:text-muted",
         )}
       >
-        <IconCalendar size={15} className="text-faint shrink-0" />
+        {!bare && <IconCalendar size={15} className="text-faint shrink-0" />}
         {text ? (
           <span className="num text-ink">{text}</span>
         ) : (

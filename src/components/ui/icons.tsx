@@ -354,3 +354,60 @@ export const IconDots = (p: IconProps) => (
     <path d="M12 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
   </Icon>
 );
+
+/* loader */
+export const IconLoader = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 6l0 -3" />
+    <path d="M16.25 7.75l2.15 -2.15" />
+    <path d="M18 12l3 0" />
+    <path d="M16.25 16.25l2.15 2.15" />
+    <path d="M12 18l0 3" />
+    <path d="M7.75 16.25l-2.15 2.15" />
+    <path d="M6 12l-3 0" />
+    <path d="M7.75 7.75l-2.15 -2.15" />
+  </Icon>
+);
+
+/* hash */
+export const IconHash = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M5 9l14 0" />
+    <path d="M5 15l14 0" />
+    <path d="M11 4l-4 16" />
+    <path d="M17 4l-4 16" />
+  </Icon>
+);
+
+/* shield-check */
+export const IconShieldCheck = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M11.46 20.846a12 12 0 0 1 -7.96 -14.846a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 -.09 7.06" />
+    <path d="M15 19l2 2l4 -4" />
+  </Icon>
+);
+
+/* arrows-maximize */
+export const IconMaximize = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M16 4l4 0l0 4" />
+    <path d="M14 10l6 -6" />
+    <path d="M8 20l-4 0l0 -4" />
+    <path d="M4 20l6 -6" />
+    <path d="M16 20l4 0l0 -4" />
+    <path d="M14 14l6 6" />
+    <path d="M8 4l-4 0l0 4" />
+    <path d="M4 4l6 6" />
+  </Icon>
+);
+
+/* building-hospital */
+export const IconClinic = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3 21l18 0" />
+    <path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16" />
+    <path d="M9 21v-4a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v4" />
+    <path d="M10 9l4 0" />
+    <path d="M12 7l0 4" />
+  </Icon>
+);

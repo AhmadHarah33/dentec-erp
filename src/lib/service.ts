@@ -35,16 +35,6 @@ export function jobShortages(job: ServiceJob, index: StockIndex): Shortage[] {
   return out;
 }
 
-/** Shortage counts for a whole board, keyed by job id. Jobs in the clear are omitted. */
-export function shortagesByJob(jobs: ServiceJob[], index: StockIndex): Record<string, number> {
-  const map: Record<string, number> = {};
-  for (const job of jobs) {
-    const short = jobShortages(job, index);
-    if (short.length > 0) map[job.id] = short.length;
-  }
-  return map;
-}
-
 /** True when the job has something worth putting on an invoice. */
 export function jobIsBillable(job: ServiceJob, items: Item[]): boolean {
   if (job.underWarranty) return false;
