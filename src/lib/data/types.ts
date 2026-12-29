@@ -354,6 +354,8 @@ export interface Quote extends Base {
   notes: string;
   /** The invoice made from it, once the customer agreed. */
   invoiceId: ID | null;
+  /** Who sold it. Absent on records older than the field. */
+  sellerId?: ID | null;
 }
 
 export interface SalesInvoice extends Base {
@@ -390,6 +392,8 @@ export interface SalesInvoice extends Base {
    */
   localRate?: number;
   localCurrency?: CurrencyCode;
+  /** Who sold it. Absent on records older than the field. */
+  sellerId?: ID | null;
 }
 
 export interface PurchaseOrder extends Base {
@@ -441,6 +445,7 @@ export type ExpenseCategory =
   | "salaries"
   | "utilities"
   | "shipping"
+  | "transport"
   | "marketing"
   | "maintenance"
   | "other";
@@ -453,6 +458,28 @@ export interface Expense extends Base {
   fxRate: number;
   method: PaymentMethod;
   description: string;
+  /** The employee who spent it. Absent: the company itself (rent, salaries). */
+  spentById?: ID | null;
+}
+
+export type CashEntryKind = "count" | "in" | "out" | "exchange";
+
+/**
+ * Cash that moves without a payment or an expense. Those two are not repeated
+ * here: `src/lib/cash.ts` adds all three into the balance.
+ */
+export interface CashEntry extends Base {
+  date: ISODate;
+  kind: CashEntryKind;
+  currency: CurrencyCode;
+  /** Signed: what it added to the box. For a count, the difference it found. */
+  amount: number;
+  /** Counts only: what was actually there. */
+  counted: number | null;
+  /** The two halves of an exchange share one. */
+  groupId: ID | null;
+  note: string;
+  byId: ID | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -534,6 +561,7 @@ export interface Database {
   purchaseOrders: PurchaseOrder[];
   payments: Payment[];
   expenses: Expense[];
+  cashEntries: CashEntry[];
   serviceJobs: ServiceJob[];
   units: MachineUnit[];
 }

@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/primitives";
 import { IconClose, IconPlus } from "@/components/ui/icons";
 import { DateInput } from "@/components/ui/date-input";
+import { RateField } from "@/components/app/rate-field";
 import { useToast } from "@/components/ui/toast";
 
 interface Props {
@@ -43,6 +44,8 @@ interface Props {
   items: Item[];
   warehouses: Warehouse[];
   settings: Settings;
+  /** Given only to someone who may say who made the sale. */
+  sellers?: { id: string; name: string }[];
   onHand: Record<string, number>;
   locale: string;
 }
@@ -69,6 +72,7 @@ export function DocumentEditor({
   items,
   warehouses,
   settings,
+  sellers,
   onHand,
   locale,
 }: Props) {
@@ -181,13 +185,16 @@ export function DocumentEditor({
         notes: doc.notes,
       };
 
+      const seller = sellers ? { sellerId: doc.sellerId } : {};
+
       const result = isQuote
-        ? await saveQuote(docId, { ...common, customerId: doc.partyId, validUntil: doc.secondDate })
+        ? await saveQuote(docId, { ...common, customerId: doc.partyId, validUntil: doc.secondDate, ...seller })
         : isSales
         ? await saveInvoice(docId, {
             ...common,
             customerId: doc.partyId,
             dueDate: doc.secondDate,
+            ...seller,
             status: "draft",
           })
         : await saveOrder(docId, {
@@ -272,6 +279,18 @@ export function DocumentEditor({
                 ))}
               </Select>
             </Field>
+            {sellers && (
+              <Field label={t("label.seller")}>
+                <Select value={doc.sellerId ?? ""} onChange={(e) => patch({ sellerId: e.target.value || null })}>
+                  <option value="">{t("label.none")}</option>
+                  {sellers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
             <Field label={t("label.date")}>
               <DateInput
                 value={doc.date}
@@ -300,17 +319,7 @@ export function DocumentEditor({
               </Select>
             </Field>
             {doc.currency !== base && (
-              <Field
-                label={t("label.fxRate")}
-                hint={`1 ${doc.currency} = ${doc.fxRate} ${base}`}
-              >
-                <NumberInput
-                  value={doc.fxRate}
-                  step="0.0001"
-                  min={0}
-                  onChange={(e) => patch({ fxRate: Number(e.target.value) })}
-                />
-              </Field>
+              <RateField code={doc.currency} base={base} rate={doc.fxRate} onChange={(fxRate) => patch({ fxRate })} />
             )}
           </div>
         </Card>

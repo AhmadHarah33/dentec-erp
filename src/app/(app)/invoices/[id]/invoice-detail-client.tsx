@@ -6,20 +6,18 @@ import { useRouter } from "next/navigation";
 import type {
   Party,
   Payment,
-  PaymentMethod,
   SalesInvoice,
   Settings,
 } from "@/lib/data/types";
 import { useT } from "@/lib/i18n/context";
 import type { MessageKey } from "@/lib/i18n";
-import { INVOICE_TONE, invoiceKey, PAYMENT_METHODS } from "@/lib/labels";
+import { INVOICE_TONE, invoiceKey } from "@/lib/labels";
 import { computeTotals, formatMoney, formatNumber, round2, toBase } from "@/lib/money";
-import { formatDate, today } from "@/lib/dates";
+import { formatDate } from "@/lib/dates";
 import {
   issueInvoice,
   voidInvoice,
   deleteInvoice,
-  recordInvoicePayment,
 } from "@/app/actions/sales";
 import { PageHeader, DetailRow, EmptyState } from "@/components/ui/page";
 import {
@@ -28,17 +26,16 @@ import {
   Card,
   CardHeader,
   Field,
-  Input,
   Num,
-  NumberInput,
-  Select,
   Textarea,
 } from "@/components/ui/primitives";
 import { Modal, Confirm } from "@/components/ui/modal";
 import { IconPrint } from "@/components/ui/icons";
+import { LinkButton } from "@/components/ui/primitives";
 import { DownloadPdfButton } from "@/components/app/download-pdf";
 import { InvoiceBilling } from "@/components/app/invoice-billing";
-import { DateInput } from "@/components/ui/date-input";
+import type { MoneyForms } from "@/lib/money-forms";
+import { useMoneyWindows } from "@/components/app/money-windows";
 import { useOpenFromUrl } from "@/lib/use-open-from-url";
 import { useCan } from "@/components/app/member-context";
 import { RecordHistory } from "@/components/app/record-history";
@@ -55,6 +52,8 @@ export function InvoiceDetailClient({
   invoice,
   customer,
   warehouseName,
+  sellerName,
+  forms,
   lineItems,
   payments,
   paid,
@@ -65,6 +64,8 @@ export function InvoiceDetailClient({
   invoice: SalesInvoice;
   customer: Party | null;
   warehouseName: string;
+  sellerName: string;
+  forms: MoneyForms;
   lineItems: LineItem[];
   payments: Payment[];
   paid: number;
@@ -76,13 +77,13 @@ export function InvoiceDetailClient({
   const t = useT();
   // Sales may draft and issue; voiding needs full invoice rights; taking
   // money is a finance action. The server checks each again.
-  const canDraft = useCan("invoices", "limited");
+  const canDraft = useCan("invoices", "draft");
+  const canIssue = useCan("invoices", "limited");
   const canVoid = useCan("invoices", "edit");
   const canPay = useCan("finance", "edit");
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const [confirming, setConfirming] = useState<"issue" | "void" | "delete" | null>(null);
-  const [paying, setPaying] = useState(false);
   // Serial-tracked lines need their serials before the invoice can be issued.
   const trackedLines = invoice.lines.filter((l) => lineItems.find((x) => x.id === l.id)?.tracksSerial);
   const [serialsOpen, setSerialsOpen] = useState(false);
@@ -128,18 +129,26 @@ export function InvoiceDetailClient({
   const isVoid = invoice.status === "void";
   const settled = invoice.status === "paid";
 
-  const [payForm, setPayForm] = useState({
-    date: today(),
-    // Default to clearing the balance — the common case at the counter.
-    amount: round2(outstanding / (invoice.fxRate || 1)),
-    method: "cash" as PaymentMethod,
-    reference: "",
-    note: "",
-  });
+  const { openPayment, windows } = useMoneyWindows(forms);
+  // Opens on what is still owed, in the invoice's own currency; the window converts it to any other.
+  const takePayment = () =>
+    openPayment(
+      null,
+      {
+        direction: "in",
+        partyType: "customer",
+        partyId: invoice.customerId,
+        invoiceId: invoice.id,
+        currency: invoice.currency,
+        fxRate: invoice.fxRate,
+        amount: round2(outstanding / (invoice.fxRate || 1)),
+      },
+      true,
+    );
 
   // "Record payment" on the home page lands here with the form open.
   useOpenFromUrl("payment", () => {
-    if (!isDraft && !isVoid && !settled && canPay) setPaying(true);
+    if (!isDraft && !isVoid && !settled && canPay) takePayment();
   });
 
   function run(action: () => Promise<{ ok: boolean; errorKey?: string; detail?: string }>) {
@@ -148,7 +157,6 @@ export function InvoiceDetailClient({
       const result = await action();
       if (result.ok) {
         setConfirming(null);
-        setPaying(false);
       } else {
         setError(
           t(result.errorKey as MessageKey) + (result.detail ? ` — ${result.detail}` : ""),
@@ -177,13 +185,14 @@ export function InvoiceDetailClient({
                 {t("action.delete")}
               </Button>
             )}
-            {isDraft && canDraft && (
+            {isDraft && canDraft && <LinkButton href={`/invoices/${invoice.id}/edit`}>{t("action.edit")}</LinkButton>}
+            {isDraft && canIssue && (
               <Button variant="primary" onClick={startIssue}>
                 {t("action.issue")}
               </Button>
             )}
             {!isDraft && !isVoid && !settled && canPay && (
-              <Button variant="primary" onClick={() => setPaying(true)}>
+              <Button variant="primary" onClick={takePayment}>
                 {t("action.recordPayment")}
               </Button>
             )}
@@ -195,6 +204,10 @@ export function InvoiceDetailClient({
           </>
         }
       />
+
+      {isDraft && canDraft && !canIssue && (
+        <p className="text-xs text-muted bg-sunken rounded-sm px-4 py-3 mb-4 no-print">{t("invoice.waitsIssue")}</p>
+      )}
 
       {error && (
         <p className="text-2xs text-danger border border-danger-soft bg-danger-soft rounded-sm p-2 mb-4 no-print">
@@ -417,6 +430,11 @@ export function InvoiceDetailClient({
                     </Link>
                   </DetailRow>
                 )}
+                {sellerName && (
+                  <DetailRow label={t("label.seller")}>
+                    <bdi>{sellerName}</bdi>
+                  </DetailRow>
+                )}
                 <DetailRow label={t("label.warehouse")}>{warehouseName}</DetailRow>
                 <DetailRow label={t("label.date")}>
                   <Num>{formatDate(invoice.date, locale)}</Num>
@@ -561,84 +579,7 @@ export function InvoiceDetailClient({
         pending={pending}
       />
 
-      <Modal
-        open={paying}
-        onClose={() => setPaying(false)}
-        title={t("action.recordPayment")}
-        description={invoice.number}
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setPaying(false)} disabled={pending}>
-              {t("action.cancel")}
-            </Button>
-            <Button
-              variant="primary"
-              disabled={pending}
-              onClick={() =>
-                run(() =>
-                  recordInvoicePayment({
-                    invoiceId: invoice.id,
-                    date: payForm.date,
-                    amount: payForm.amount,
-                    method: payForm.method,
-                    reference: payForm.reference,
-                    note: payForm.note,
-                  }),
-                )
-              }
-            >
-              {t("action.save")}
-            </Button>
-          </>
-        }
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label={t("label.date")}>
-            <DateInput
-              value={payForm.date}
-              onChange={(v) => setPayForm({ ...payForm, date: v })}
-            />
-          </Field>
-          <Field
-            label={`${t("label.amount")} (${invoice.currency})`}
-            hint={`${t("label.balance")} ${baseMoney(outstanding)}`}
-          >
-            <NumberInput
-              value={payForm.amount}
-              min={0}
-              step="0.01"
-              onChange={(e) => setPayForm({ ...payForm, amount: Number(e.target.value) })}
-            />
-          </Field>
-          <Field label={t("label.method")}>
-            <Select
-              value={payForm.method}
-              onChange={(e) =>
-                setPayForm({ ...payForm, method: e.target.value as PaymentMethod })
-              }
-            >
-              {PAYMENT_METHODS.map((m) => (
-                <option key={m} value={m}>
-                  {t(`method.${m}` as MessageKey)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={t("label.reference")}>
-            <Input
-              value={payForm.reference}
-              onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })}
-            />
-          </Field>
-          <Field label={t("label.notes")} className="sm:col-span-2">
-            <Input
-              value={payForm.note}
-              onChange={(e) => setPayForm({ ...payForm, note: e.target.value })}
-            />
-          </Field>
-        </div>
-        {error && <p className="text-2xs text-danger mt-3">{error}</p>}
-      </Modal>
+      {windows}
     </>
   );
 }

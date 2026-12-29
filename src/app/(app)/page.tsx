@@ -327,7 +327,7 @@ export default async function DashboardPage({
       tone: "info" as const,
     },
     allowed("finance", "edit") && {
-      href: "/accounting?new=expense",
+      href: "/accounting/expenses?new=expense",
       label: t("home.expense"),
       icon: <IconReceipt size={22} />,
       tone: "danger" as const,

@@ -9,7 +9,8 @@ import { documentRefsExist, quoteInput } from "@/lib/inputs";
 import { rateFor } from "@/lib/money";
 import { isOpen } from "@/lib/quotes";
 import { oneOf, parse } from "@/lib/validate";
-import { attempt, checkLines, fail, nextNumber, ok, type Result } from "./shared";
+import { opensDocument } from "@/lib/permissions";
+import { attempt, checkLines, fail, nextNumber, ok, sellerOf, whoIs, type Result } from "./shared";
 
 type QuoteInput = Omit<Quote, "id" | "createdAt" | "updatedAt" | "number" | "status" | "invoiceId">;
 
@@ -21,7 +22,7 @@ function refresh(id?: string) {
 }
 
 async function saveQuoteImpl(id: string | null, input: QuoteInput): Promise<Result<string>> {
-  const gate = await guard("invoices", "limited");
+  const gate = await guard("invoices", "draft");
   if (!gate.ok) return gate;
   const parsed = parse(() => quoteInput(input));
   if (!parsed.ok) return parsed;
@@ -37,10 +38,10 @@ async function saveQuoteImpl(id: string | null, input: QuoteInput): Promise<Resu
 
     if (id) {
       const row = db.quotes.find((q) => q.id === id);
-      if (!row) return fail("msg.error", "not-found");
+      if (!row || !opensDocument(whoIs(gate.member), row)) return fail("msg.error", "not-found");
       if (!isOpen(row)) return fail("quote.closed");
       // The customer holds the old version, so a changed quote must be sent again.
-      Object.assign(row, data, { status: "draft", updatedAt: ts });
+      Object.assign(row, data, { sellerId: sellerOf(db, gate.member, data.sellerId, row), status: "draft", updatedAt: ts });
       return ok(row.id);
     }
 
@@ -53,6 +54,7 @@ async function saveQuoteImpl(id: string | null, input: QuoteInput): Promise<Resu
       ),
       status: "draft",
       invoiceId: null,
+      sellerId: sellerOf(db, gate.member, data.sellerId),
       createdAt: ts,
       updatedAt: ts,
     };
@@ -66,14 +68,14 @@ async function saveQuoteImpl(id: string | null, input: QuoteInput): Promise<Resu
 
 /** Sent, declined, or open again. "Accepted" is reached only by making the invoice. */
 async function setQuoteStatusImpl(id: string, status: "draft" | "sent" | "declined"): Promise<Result> {
-  const gate = await guard("invoices", "limited");
+  const gate = await guard("invoices", "draft");
   if (!gate.ok) return gate;
   const parsed = parse(() => oneOf(status, "status", ["draft", "sent", "declined"] as const));
   if (!parsed.ok) return parsed;
 
   const outcome = await transaction((db, h): Result => {
     const row = db.quotes.find((q) => q.id === id);
-    if (!row) return fail("msg.error", "not-found");
+    if (!row || !opensDocument(whoIs(gate.member), row)) return fail("msg.error", "not-found");
     if (row.status === "accepted") return fail("quote.closed");
     row.status = parsed.data;
     row.updatedAt = h.now();
@@ -89,12 +91,12 @@ async function setQuoteStatusImpl(id: string, status: "draft" | "sent" | "declin
  * Checked inside the transaction, so two presses make one invoice.
  */
 async function invoiceQuoteImpl(id: string): Promise<Result<string>> {
-  const gate = await guard("invoices", "limited");
+  const gate = await guard("invoices", "draft");
   if (!gate.ok) return gate;
 
   const outcome = await transaction((db, h): Result<string> => {
     const quote = db.quotes.find((q) => q.id === id);
-    if (!quote) return fail("msg.error", "not-found");
+    if (!quote || !opensDocument(whoIs(gate.member), quote)) return fail("msg.error", "not-found");
     if (!isOpen(quote)) return fail("quote.closed");
 
     const ts = h.now();
@@ -120,6 +122,7 @@ async function invoiceQuoteImpl(id: string): Promise<Result<string>> {
       lines: quote.lines.map((l) => ({ ...l, id: h.id() })),
       notes: quote.notes,
       issuedAt: null,
+      sellerId: quote.sellerId ?? sellerOf(db, gate.member, undefined),
       createdAt: ts,
       updatedAt: ts,
     };
@@ -138,12 +141,12 @@ async function invoiceQuoteImpl(id: string): Promise<Result<string>> {
 }
 
 async function deleteQuoteImpl(id: string): Promise<Result> {
-  const gate = await guard("invoices", "limited");
+  const gate = await guard("invoices", "draft");
   if (!gate.ok) return gate;
 
   const outcome = await transaction((db): Result => {
     const index = db.quotes.findIndex((q) => q.id === id);
-    if (index === -1) return fail("msg.error", "not-found");
+    if (index === -1 || !opensDocument(whoIs(gate.member), db.quotes[index])) return fail("msg.error", "not-found");
     if (db.quotes[index].status === "accepted") return fail("quote.closed");
     db.quotes.splice(index, 1);
     return ok(undefined);

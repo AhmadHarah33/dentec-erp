@@ -23,6 +23,8 @@ import { useCan } from "@/components/app/member-context";
 export interface InvoiceRow {
   invoice: SalesInvoice;
   customerName: string;
+  /** Who sold it; empty on old records. */
+  sellerName: string;
   total: number;
   outstanding: number;
   /** What each line sells, in line order. */
@@ -57,7 +59,7 @@ export function InvoicesClient({
   locale: Locale;
 }) {
   const t = useT();
-  const canCreate = useCan("invoices", "limited");
+  const canCreate = useCan("invoices", "draft");
   const [open, setOpen] = useState<InvoiceRow | null>(null);
   const [status, setStatus] = useState(startStatus);
   const [from, setFrom] = useState("");
@@ -137,6 +139,15 @@ export function InvoicesClient({
           </Num>
         );
       },
+    },
+    {
+      key: "seller",
+      header: t("label.seller"),
+      width: "130px",
+      tertiary: true,
+      sort: (r) => r.sellerName,
+      search: (r) => r.sellerName,
+      render: (r) => <span className="text-2xs text-muted"><bdi>{r.sellerName || "—"}</bdi></span>,
     },
     {
       key: "total",

@@ -7,7 +7,7 @@
  * are the production ones.
  */
 
-import { can, type Area, type Level } from "../../src/lib/permissions";
+import { can, type Area, type Need } from "../../src/lib/permissions";
 
 type Member = { user: { id: string; name: string }; role: string; email: string };
 
@@ -17,7 +17,7 @@ export async function currentMember() {
   return current();
 }
 
-export async function guard(area: Area, level: Level) {
+export async function guard(area: Area, level: Need) {
   const member = current();
   if (!member) return { ok: false as const, errorKey: "auth.signedOut" };
   if (!can(member.role as never, area, level)) return { ok: false as const, errorKey: "auth.forbidden", detail: area };

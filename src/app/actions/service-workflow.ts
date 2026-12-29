@@ -16,6 +16,7 @@ import { round2 } from "@/lib/money";
 import { getI18n } from "@/lib/i18n/server";
 import { localName } from "@/lib/labels";
 import { guard } from "@/lib/auth/server";
+import { can } from "@/lib/permissions";
 import { attempt, fail, ok, STOCK_PATHS, type Result } from "./shared";
 
 /** Next number in a series, computed at write time so gaps are not created. */
@@ -58,7 +59,7 @@ function refreshAll(jobId: string) {
  * numbers are yours to correct before it goes to the customer.
  */
 async function invoiceJobImpl(jobId: string): Promise<Result<string>> {
-  const gate = await guard("invoices", "limited");
+  const gate = await guard("invoices", "draft");
   if (!gate.ok) return gate;
   const db = await snapshot();
   const job = db.serviceJobs.find((j) => j.id === jobId);
@@ -132,6 +133,8 @@ async function invoiceJobImpl(jobId: string): Promise<Result<string>> {
       lines,
       notes: job.number,
       issuedAt: null,
+      // Whoever did the repair sold it, unless nobody was named on it.
+      sellerId: can(gate.member.role, "invoices", "view") && job.technicianId ? job.technicianId : gate.member.user.id,
       createdAt: ts,
       updatedAt: ts,
     };

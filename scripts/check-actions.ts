@@ -36,9 +36,12 @@ function t(name: string, ok: boolean, extra = "") {
   console.log(`${ok ? "  ok  " : "FAIL  "}${name}${!ok && extra ? "  -> " + extra : ""}`);
 }
 
+/** The people who sell and spend are real users, so records can point at them. */
+const ids: Record<string, string> = {};
+
 function as(role: string) {
   (globalThis as unknown as { __member: unknown }).__member = {
-    user: { id: `u-${role}`, name: role },
+    user: { id: ids[role] ?? `u-${role}`, name: role },
     role,
     email: `${role}@test`,
   };
@@ -65,6 +68,9 @@ async function main() {
 
   /* ---- Seed through the real actions (which tests them too) ------------ */
   as("owner");
+  for (const role of ["accountant", "sales", "technician", "service_lead"]) {
+    ids[role] = ok(await admin.saveUser(null, { name: role, email: `${role}@test.co`, phone: "", role, active: true } as never)) as string;
+  }
   const db0 = await getDb();
   const wh = db0.warehouses[0].id;
   const w2 = ok(await stock.saveWarehouse(null, { nameAr: "مستودع 2", nameTr: "Depo 2", location: "", isDefault: false, active: true }));
@@ -98,6 +104,10 @@ async function main() {
     return id;
   };
 
+  const finance = await import("../src/app/actions/finance");
+  const payOn = (invoiceId: string, amount: number, over: Record<string, unknown> = {}) =>
+    finance.savePayment(null, { date: today, direction: "in", partyType: "customer", partyId: cust, invoiceId, amount, currency: "USD", fxRate: 1, method: "cash", reference: "", note: "", ...over } as never);
+
   console.log("\nQuotes");
   {
     const item = await mkItem("QUOTED", 5);
@@ -120,7 +130,19 @@ async function main() {
     ok(await quotes.setQuoteStatus(id, "sent"));
     ok(await quotes.saveQuote(id, input({ notes: "changed" }) as never));
     t("editing a sent quote makes it a draft again", (await find(id))!.status === "draft");
-    for (const role of ["technician", "viewer"]) {
+    as("technician");
+    t("a technician cannot touch someone else's quote", !(await quotes.saveQuote(id, input() as never)).ok && !(await quotes.invoiceQuote(id)).ok && !(await quotes.deleteQuote(id)).ok && !(await quotes.setQuoteStatus(id, "declined")).ok);
+    const mine = ok(await quotes.saveQuote(null, input({ sellerId: ids.sales }) as never));
+    t("a technician writes a quote in their own name only", (await find(mine))!.sellerId === ids.technician);
+    const draft = ok(await quotes.invoiceQuote(mine));
+    const made1 = (await getDb()).salesInvoices.find((i) => i.id === draft)!;
+    t("their quote becomes their draft", made1.sellerId === ids.technician && made1.status === "draft");
+    t("but they cannot issue it", !(await sales.issueInvoice(draft)).ok);
+    as("accountant");
+    t("the accountant issues it and the seller stays", (await sales.issueInvoice(draft)).ok && (await getDb()).salesInvoices.find((i) => i.id === draft)!.sellerId === ids.technician);
+    ok(await sales.voidInvoice(draft));
+    as("owner");
+    for (const role of ["viewer"]) {
       as(role);
       t(`${role} cannot write or convert`, !(await quotes.saveQuote(null, input() as never)).ok && !(await quotes.invoiceQuote(id)).ok && !(await quotes.deleteQuote(id)).ok);
     }
@@ -197,10 +219,19 @@ async function main() {
     const item = await mkItem("ROLE-1", 5);
     const inv = await mkInvoice(item, 1);
     as("technician");
-    t("technician cannot create an invoice", !(await sales.saveInvoice(null, invInput(null, 1) as never)).ok);
+    const own = ok(await sales.saveInvoice(null, invInput(null, 1) as never)) as string;
+    t("a technician drafts an invoice", (await getDb()).salesInvoices.find((i) => i.id === own)!.sellerId === ids.technician);
+    as("service_lead");
+    t("another technician cannot edit or delete it", !(await sales.saveInvoice(own, invInput(null, 1) as never)).ok && !(await sales.deleteInvoice(own)).ok);
+    as("sales");
+    t("sales cannot give a sale to someone else", (await sales.saveInvoice(own, invInput(null, 1, { sellerId: ids.sales }) as never)).ok && (await getDb()).salesInvoices.find((i) => i.id === own)!.sellerId === ids.technician);
+    as("accountant");
+    t("the accountant can", (await sales.saveInvoice(own, invInput(null, 1, { sellerId: ids.sales }) as never)).ok && (await getDb()).salesInvoices.find((i) => i.id === own)!.sellerId === ids.sales);
+    ok(await sales.deleteInvoice(own));
+    as("technician");
     as("sales");
     t("sales cannot void", !(await sales.voidInvoice(inv)).ok);
-    t("sales cannot record a payment", !(await sales.recordInvoicePayment({ invoiceId: inv, date: today, amount: 1, method: "cash", reference: "", note: "" })).ok);
+    t("sales cannot record a payment", !(await payOn(inv, 1)).ok);
     t("sales cannot adjust stock", !(await stock.adjustStock({ itemId: item, warehouseId: wh, qtyDelta: 1, date: today, note: "" })).ok);
     t("sales cannot edit the catalog", !(await catalog.saveItem(null, itemInput("NOPE") as never)).ok);
     as("viewer");
@@ -316,7 +347,7 @@ async function main() {
       !(await sales.setInvoiceBilling(inv, { billingRegion: "SY", documentType: "export", localCurrency: "SYP", localRate: 9999 })).ok);
     as("owner");
     t("an owner can", (await sales.setInvoiceBilling(inv, { billingRegion: "SY", documentType: "export", localCurrency: "SYP", localRate: 9999 })).ok);
-    const pay = (amount: number) => sales.recordInvoicePayment({ invoiceId: inv, date: today, amount, method: "cash", reference: "", note: "" });
+    const pay = (amount: number) => payOn(inv, amount);
     t("paying more than is owed is refused", (await pay(500)).ok === false);
     t("NaN payment is refused", (await pay(NaN)).ok === false);
     const pr = await Promise.all([pay(200), pay(200)]);
@@ -339,6 +370,56 @@ async function main() {
     await service.updateJob(job.id, { status: "in_progress" });
     const all = await jobArrivals();
     t("changing stage makes it the newest arrival", all[job.id] > before && Object.values(all).every((at) => at <= all[job.id]));
+  }
+
+  console.log("\nCash box");
+  {
+    const cash = await import("../src/app/actions/cash");
+    const { cashBalances } = await import("../src/lib/cash");
+    const bal = async (code: string) => cashBalances(await getDb()).find((b) => b.currency === code)?.amount ?? 0;
+    as("accountant");
+    ok(await cash.saveRates([{ code: "USD", rate: 1 }, { code: "SYP", rate: 1 / 157 }] as never));
+    t("the accountant sets a rate, to full precision", Math.abs((await getDb()).settings.currencies.find((c) => c.code === "SYP")!.rate * 157 - 1) < 1e-9);
+    t("and nothing else in settings", !(await admin.updateSettings({ companyName: "x" })).ok);
+    const start = await bal("USD");
+    ok(await cash.moveCash({ date: today, kind: "in", currency: "USD", amount: 500, note: "opening" }));
+    ok(await cash.moveCash({ date: today, kind: "out", currency: "USD", amount: 100, note: "to the bank" }));
+    ok(await cash.exchangeCash({ date: today, from: "USD", fromAmount: 100, to: "SYP", toAmount: 15700, note: "" }));
+    t("in, out and exchange add up, each currency apart", (await bal("USD")) === start + 300 && (await bal("SYP")) === 15700);
+    const spend = { date: today, category: "transport", amount: 1700, currency: "SYP", fxRate: 1 / 157, method: "cash", description: "taxi", spentById: ids.technician };
+    const exp = ok(await finance.saveExpense(null, spend as never));
+    ok(await finance.saveExpense(null, { ...spend, method: "bank" } as never));
+    t("a cash expense leaves the box, a bank one does not", (await bal("SYP")) === 14000);
+    t("who spent it is kept", (await getDb()).expenses.find((e) => e.id === exp)!.spentById === ids.technician);
+    t("an unknown spender is refused", !(await finance.saveExpense(null, { ...spend, spentById: "nobody" } as never)).ok);
+    t("a count writes the difference", ok(await cash.countCash({ currency: "SYP", counted: 13900, note: "" })) === -100 && (await bal("SYP")) === 13900);
+    t("a count that matches is kept with no difference", ok(await cash.countCash({ currency: "SYP", counted: 13900, note: "" })) === 0);
+    await Promise.all(Array.from({ length: 4 }, () => cash.countCash({ currency: "SYP", counted: 20000, note: "" })));
+    t("four counts at once do not add up", (await bal("SYP")) === 20000);
+    const inv = await mkInvoice(null, 1);
+    ok(await sales.issueInvoice(inv));
+    as("accountant");
+    const statusOf = async (id: string) => (await getDb()).salesInvoices.find((i) => i.id === id)!.status;
+    t("a dollar invoice cannot be overpaid in pounds", !(await payOn(inv, 18900, { currency: "SYP", fxRate: 1 / 157 })).ok);
+    const paid = ok(await payOn(inv, 18840, { currency: "SYP", fxRate: 1 / 157 })) as string;
+    t("a dollar invoice is settled in pounds", (await statusOf(inv)) === "paid");
+    const p = (await getDb()).payments.find((x) => x.id === paid)!;
+    ok(await finance.savePayment(paid, { ...p, note: "corrected" } as never));
+    t("correcting a payment keeps it on its invoice", (await getDb()).payments.find((x) => x.id === paid)!.invoiceId === inv);
+    ok(await finance.savePayment(paid, { ...p, invoiceId: null } as never));
+    t("taking it off the invoice opens the invoice again", (await statusOf(inv)) === "issued");
+    ok(await finance.deletePayment(paid));
+    const half = (await getDb()).cashEntries.find((c) => c.kind === "exchange")!;
+    ok(await cash.deleteCashEntry(half.id));
+    t("both halves of an exchange go together", !(await getDb()).cashEntries.some((c) => c.kind === "exchange"));
+    t("an exchange needs two currencies", !(await cash.exchangeCash({ date: today, from: "USD", fromAmount: 1, to: "USD", toAmount: 1, note: "" })).ok);
+    t("bad amounts are refused", !(await cash.moveCash({ date: today, kind: "out", currency: "USD", amount: -5, note: "x" })).ok);
+    for (const role of ["sales", "technician", "viewer"]) {
+      as(role);
+      t(`${role} cannot touch the cash box or the rates`, !(await cash.moveCash({ date: today, kind: "in", currency: "USD", amount: 5, note: "x" })).ok && !(await cash.countCash({ currency: "USD", counted: 5, note: "" })).ok && !(await cash.saveRates([{ code: "SYP", rate: 1 }] as never)).ok);
+    }
+    as("owner");
+    t("a person who sold something is archived, not deleted", ok(await admin.deleteUser(ids.technician)) === "archived");
   }
 
   console.log("\nSettings");

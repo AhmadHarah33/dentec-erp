@@ -60,7 +60,7 @@ export function navFor(role: Role): NavItem[][] {
   return NAV.map((group) =>
     group.filter((item) => {
       const area = areaForPath(item.href);
-      return !area || can(role, area, "view");
+      return !area || can(role, area, "own");
     }),
   ).filter((group) => group.length > 0);
 }
@@ -73,7 +73,7 @@ const PHONE_ORDER: Record<Role, string[]> = {
   owner: ["/", "/invoices", "/service", "/accounting"],
   accountant: ["/", "/accounting", "/invoices", "/purchases"],
   sales: ["/", "/invoices", "/customers", "/inventory"],
-  technician: ["/", "/service", "/inventory", "/customers"],
+  technician: ["/", "/service", "/inventory", "/invoices"],
   service_lead: ["/", "/service", "/inventory", "/purchases"],
   viewer: ["/", "/invoices", "/service", "/accounting"],
 };

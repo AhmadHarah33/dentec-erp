@@ -8,15 +8,15 @@ import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { RailLabel, ROW } from "./rail";
 import { useMember } from "./member-context";
-import { can, type Area, type Level } from "@/lib/permissions";
+import { can, type Area, type Need } from "@/lib/permissions";
 
-const ITEMS: { href: string; labelKey: MessageKey; icon: typeof IconDocument; area: Area; level: Level }[] = [
-  { href: "/invoices/new", labelKey: "dash.newInvoice", icon: IconDocument, area: "invoices", level: "limited" },
-  { href: "/quotes/new", labelKey: "quote.new", icon: IconQuote, area: "invoices", level: "limited" },
+const ITEMS: { href: string; labelKey: MessageKey; icon: typeof IconDocument; area: Area; level: Need }[] = [
+  { href: "/invoices/new", labelKey: "dash.newInvoice", icon: IconDocument, area: "invoices", level: "draft" },
+  { href: "/quotes/new", labelKey: "quote.new", icon: IconQuote, area: "invoices", level: "draft" },
   { href: "/purchases/new", labelKey: "dash.newPurchase", icon: IconCart, area: "purchasing", level: "edit" },
   { href: "/service?new=job", labelKey: "dash.newJob", icon: IconWrench, area: "service", level: "edit" },
   { href: "/customers?new=customer", labelKey: "page.customers.new", icon: IconUsers, area: "customers", level: "edit" },
-  { href: "/accounting?new=expense", labelKey: "page.accounting.newExpense", icon: IconReceipt, area: "finance", level: "edit" },
+  { href: "/accounting/expenses?new=expense", labelKey: "page.accounting.newExpense", icon: IconReceipt, area: "finance", level: "edit" },
 ];
 
 /** What this business records daily, reachable from any page. Desktop only: a

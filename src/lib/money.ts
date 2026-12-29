@@ -151,6 +151,24 @@ export function rateFor(settings: Settings, code: CurrencyCode): number {
   return settings.currencies.find((c) => c.code === code)?.rate ?? 1;
 }
 
+/**
+ * A rate as people say it. Rates are stored as "one unit in the main
+ * currency", which for a small currency is 0.00636…; nobody says that, so one
+ * dollar's worth is shown instead.
+ */
+export function shownRate(code: CurrencyCode, base: CurrencyCode, rate: number) {
+  const turned = SMALL.has(code) && !SMALL.has(base);
+  const value = turned ? (rate > 0 ? 1 / rate : 0) : rate;
+  return { turned, value: Number(value.toPrecision(8)), one: turned ? base : code, other: turned ? code : base };
+}
+
+export function rateFromShown(value: number, turned: boolean): number {
+  return turned ? (value > 0 ? 1 / value : 0) : value;
+}
+
+/** Currencies quoted as "how many to a dollar". */
+const SMALL = new Set<CurrencyCode>(["SYP", "TRY", "SAR", "AED"]);
+
 const CURRENCY_DECIMALS: Partial<Record<CurrencyCode, number>> = {
   SYP: 0,
 };

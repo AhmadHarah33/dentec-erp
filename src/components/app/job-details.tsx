@@ -88,7 +88,7 @@ export function JobDetails({
 }) {
   const { t, locale } = useLocale();
   const canEdit = useCan("service", "edit");
-  const canInvoice = useCan("invoices", "limited");
+  const canInvoice = useCan("invoices", "draft");
   const canOrder = useCan("purchasing", "edit");
   const toast = useToast();
   const router = useRouter();

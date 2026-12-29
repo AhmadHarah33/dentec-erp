@@ -9,7 +9,7 @@ import { attachmentHeader, internalOrigin, RenderBusy, renderPdf } from "./rende
 import { SESSION_COOKIE } from "@/lib/auth/cookie";
 import { DEMO_ROLE_COOKIE, PDF } from "@/lib/demo";
 import { LOCALE_COOKIE } from "@/lib/i18n";
-import { areaOf, loadDocument, pdfFilename, type DocumentKind } from "./document";
+import { areaOf, levelFor, loadDocument, pdfFilename, type DocumentKind } from "./document";
 import { currentMember } from "@/lib/auth/server";
 import { can } from "@/lib/permissions";
 import { loadStatement, readDate, statementFilename } from "./statement-doc";
@@ -39,7 +39,7 @@ export async function handlePdfRequest(
   if (!PDF) return disabledInDemo();
   const member = await currentMember();
   if (!member) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
-  if (!can(member.role, areaOf(kind), "view")) {
+  if (!can(member.role, areaOf(kind), levelFor(kind))) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
@@ -48,7 +48,7 @@ export async function handlePdfRequest(
   // Resolve the document first: a missing invoice should 404 immediately
   // rather than after a browser launch, and we need its number for the
   // filename anyway.
-  const doc = await loadDocument(kind, id, locale);
+  const doc = await loadDocument(kind, id, locale, { id: member.user.id, role: member.role });
   if (!doc) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }

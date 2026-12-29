@@ -80,7 +80,7 @@ export async function ManagerHome({ db, period }: { db: Database; period?: strin
       {/* A desktop has these under "New" in the sidebar. */}
       <div className="grid grid-cols-4 gap-1 lg:hidden">
         <QuickAction href="/invoices/new" label={t("home.invoice")} tone="info" icon={<IconDocument size={22} />} />
-        <QuickAction href="/accounting?new=expense" label={t("home.expense")} tone="danger" icon={<IconReceipt size={22} />} />
+        <QuickAction href="/accounting/expenses?new=expense" label={t("home.expense")} tone="danger" icon={<IconReceipt size={22} />} />
         <QuickAction href="/service?new=job" label={t("home.job")} tone="warn" icon={<IconWrench size={22} />} />
         <QuickAction href="/inventory" label={t("nav.stock")} tone="success" icon={<IconLayers size={22} />} />
       </div>
@@ -143,8 +143,8 @@ const PLACE: Record<string, (id: string) => string> = {
   quotes: (id) => `/quotes/${id}`,
   purchaseOrders: (id) => `/purchases/${id}`,
   salesInvoices: (id) => `/invoices/${id}`,
-  payments: () => "/accounting",
-  expenses: () => "/accounting",
+  payments: () => "/accounting/payments",
+  expenses: () => "/accounting/expenses",
   serviceJobs: (id) => `/service/${id}`,
 };
 

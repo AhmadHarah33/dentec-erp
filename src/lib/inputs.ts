@@ -48,7 +48,7 @@ export const SERVICE_STATUSES: readonly ServiceStatus[] = [
   "delivered",
 ];
 const ROLES_ALL: readonly Role[] = ["owner", "accountant", "sales", "technician", "service_lead", "viewer"];
-const EXPENSE_CATEGORIES = ["rent", "salaries", "utilities", "shipping", "marketing", "maintenance", "other"] as const;
+const EXPENSE_CATEGORIES = ["rent", "salaries", "utilities", "shipping", "transport", "marketing", "maintenance", "other"] as const;
 
 const MONEY_MAX = 1e12;
 const QTY_MAX = 1e9;
@@ -115,6 +115,7 @@ export function invoiceInput(x: unknown) {
     ...documentCommon(o),
     dueDate: date(o.dueDate, "dueDate"),
     customerId: ref(o.customerId, "customerId"),
+    ...optional(o, "sellerId", (v) => nullableRef(v, "sellerId")),
     ...optional(o, "billingRegion", (v) => oneOf(v, "billingRegion", REGIONS)),
     ...optional(o, "documentType", (v) => oneOf(v, "documentType", DOC_TYPES)),
     ...optional(o, "dispatch", dispatchInfo),
@@ -129,6 +130,7 @@ export function quoteInput(x: unknown) {
     ...documentCommon(o),
     validUntil: date(o.validUntil, "validUntil"),
     customerId: ref(o.customerId, "customerId"),
+    ...optional(o, "sellerId", (v) => nullableRef(v, "sellerId")),
   };
 }
 
@@ -208,18 +210,6 @@ export function paymentInput(x: unknown): Omit<Payment, "id" | "createdAt" | "up
   };
 }
 
-export function invoicePaymentInput(x: unknown) {
-  const o = obj(x, "payment");
-  return {
-    invoiceId: str(o.invoiceId, "invoiceId", 100),
-    date: date(o.date, "date"),
-    amount: num(o.amount, "amount", { max: MONEY_MAX }),
-    method: oneOf(o.method, "method", METHODS),
-    reference: text(o, "reference", 200),
-    note: text(o, "note", 2000),
-  };
-}
-
 export function expenseInput(x: unknown): Omit<Expense, "id" | "createdAt" | "updatedAt"> {
   const o = obj(x, "expense");
   return {
@@ -230,6 +220,39 @@ export function expenseInput(x: unknown): Omit<Expense, "id" | "createdAt" | "up
     fxRate: num(o.fxRate, "fxRate", { gt: 0, max: 1e9 }),
     method: oneOf(o.method, "method", METHODS),
     description: text(o, "description", 1000),
+    ...optional(o, "spentById", (v) => nullableRef(v, "spentById")),
+  };
+}
+
+export function cashMoveInput(x: unknown) {
+  const o = obj(x, "cash");
+  return {
+    date: date(o.date, "date"),
+    kind: oneOf(o.kind, "kind", ["in", "out"] as const),
+    currency: oneOf(o.currency, "currency", CURRENCIES),
+    amount: num(o.amount, "amount", { gt: 0, max: MONEY_MAX }),
+    note: text(o, "note", 1000),
+  };
+}
+
+export function cashCountInput(x: unknown) {
+  const o = obj(x, "cash");
+  return {
+    currency: oneOf(o.currency, "currency", CURRENCIES),
+    counted: num(o.counted, "counted", { max: MONEY_MAX }),
+    note: text(o, "note", 1000),
+  };
+}
+
+export function cashExchangeInput(x: unknown) {
+  const o = obj(x, "cash");
+  return {
+    date: date(o.date, "date"),
+    from: oneOf(o.from, "from", CURRENCIES),
+    fromAmount: num(o.fromAmount, "fromAmount", { gt: 0, max: MONEY_MAX }),
+    to: oneOf(o.to, "to", CURRENCIES),
+    toAmount: num(o.toAmount, "toAmount", { gt: 0, max: MONEY_MAX }),
+    note: text(o, "note", 1000),
   };
 }
 

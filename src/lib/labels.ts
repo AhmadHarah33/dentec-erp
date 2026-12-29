@@ -90,6 +90,7 @@ export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   "salaries",
   "utilities",
   "shipping",
+  "transport",
   "marketing",
   "maintenance",
   "other",

@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { locale } = await getI18n();
   const folded = (await cookies()).get(RAIL_COOKIE)?.value === "folded";
   const db = await snapshot();
-  const search = buildSearchIndex(db, locale, member.role);
+  const search = buildSearchIndex(db, locale, { id: member.user.id, role: member.role });
 
   const theme = accentCss(db.settings.accent);
 

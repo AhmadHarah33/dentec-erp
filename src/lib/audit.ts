@@ -36,6 +36,7 @@ export const COLLECTION_AREA: Record<string, Area> = {
   salesInvoices: "invoices",
   payments: "finance",
   expenses: "finance",
+  cashEntries: "finance",
   serviceJobs: "service",
 };
 

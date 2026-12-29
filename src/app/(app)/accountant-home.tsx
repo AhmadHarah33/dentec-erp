@@ -49,7 +49,7 @@ export async function AccountantHome({ db, period }: { db: Database; period?: st
 
       {/* Recorded all day long, so on a desktop too. */}
       <div className="grid grid-cols-4 gap-1 lg:flex lg:gap-2">
-        <QuickAction href="/accounting?new=expense" label={t("home.expense")} tone="danger" icon={<IconReceipt size={22} />} />
+        <QuickAction href="/accounting/expenses?new=expense" label={t("home.expense")} tone="danger" icon={<IconReceipt size={22} />} />
         <QuickAction href="/invoices/new" label={t("home.invoice")} tone="info" icon={<IconDocument size={22} />} />
         <QuickAction href="/purchases/new" label={t("dash.newPurchase")} tone="warn" icon={<IconCart size={22} />} />
         <QuickAction href="/customers" label={t("nav.customers")} tone="success" icon={<IconUsers size={22} />} />

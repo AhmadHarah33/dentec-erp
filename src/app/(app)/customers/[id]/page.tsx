@@ -18,7 +18,7 @@ import { PageHeader, StatTile, DetailRow, EmptyState } from "@/components/ui/pag
 import { Badge, Card, CardHeader, Num, LinkButton } from "@/components/ui/primitives";
 import type { MessageKey } from "@/lib/i18n";
 import { requireAccess } from "@/lib/auth/server";
-import { can } from "@/lib/permissions";
+import { can, opensDocument } from "@/lib/permissions";
 import { RecordHistory } from "@/components/app/record-history";
 import { StatementCard } from "@/components/app/statement-card";
 import { warrantyState } from "@/lib/warranty";
@@ -43,7 +43,7 @@ export default async function CustomerPage({
   const money = (n: number) => formatMoney(n, currency, locale);
 
   const invoices = db.salesInvoices
-    .filter((i) => i.customerId === id)
+    .filter((i) => i.customerId === id && opensDocument({ id: member.user.id, role: member.role }, i))
     .sort((a, b) => (a.date < b.date ? 1 : -1));
   const jobs = db.serviceJobs
     .filter((j) => j.customerId === id)
@@ -68,7 +68,7 @@ export default async function CustomerPage({
   // The page is for everyone who may see customers; the money on it follows
   // the areas it comes from. A technician sees the company and its machines,
   // not what it owes.
-  const seeInvoices = can(member.role, "invoices", "view");
+  const seeInvoices = can(member.role, "invoices", "own");
   const seeMoney = can(member.role, "finance", "view");
 
   const balance = customerBalance(id, db.salesInvoices, db.payments);
@@ -84,7 +84,7 @@ export default async function CustomerPage({
         subtitle={`${customer.code} · ${t(`kind.${customer.kind}` as MessageKey)}`}
         actions={
           <>
-            {can(member.role, "invoices", "limited") && (
+            {can(member.role, "invoices", "draft") && (
               <LinkButton href={`/invoices/new?customer=${customer.id}`} variant="primary">
                 {t("page.invoices.new")}
               </LinkButton>
@@ -108,7 +108,7 @@ export default async function CustomerPage({
           }
         />
         )}
-        {seeInvoices && <StatTile label={t("report.revenue")} value={money(billed)} />}
+        {can(member.role, "invoices", "view") && <StatTile label={t("report.revenue")} value={money(billed)} />}
         {seeMoney && (
         <StatTile
           label={t("label.paid")}

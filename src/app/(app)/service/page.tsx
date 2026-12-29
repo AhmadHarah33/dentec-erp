@@ -19,5 +19,5 @@ export default async function ServicePage() {
     (a, b) => since(b).localeCompare(since(a)) || b.date.localeCompare(a.date),
   );
 
-  return <ServiceClient jobs={jobs} context={jobContext(db, member.role, jobs)} locale={locale} />;
+  return <ServiceClient jobs={jobs} context={jobContext(db, { id: member.user.id, role: member.role }, jobs)} locale={locale} />;
 }

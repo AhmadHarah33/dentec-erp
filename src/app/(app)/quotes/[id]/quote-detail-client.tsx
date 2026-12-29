@@ -24,19 +24,21 @@ type Outcome<T> = { ok: true; data: T } | { ok: false; errorKey: MessageKey; det
 export function QuoteDetailClient({
   quote,
   state,
+  sellerName,
   customer,
   invoice,
   lineNames,
 }: {
   quote: Quote;
   state: QuoteState;
+  sellerName: string;
   customer?: { id: string; name: string; phone: string };
   invoice?: { id: string; number: string };
   /** In line order. */
   lineNames: { name: string; sku: string }[];
 }) {
   const { t, locale } = useLocale();
-  const canEdit = useCan("invoices", "limited");
+  const canEdit = useCan("invoices", "draft");
   const router = useRouter();
   const toast = useToast();
   const [pending, startTransition] = useTransition();
@@ -198,6 +200,11 @@ export function QuoteDetailClient({
                   <a href={`tel:${customer.phone.replace(/[^+\d]/g, "")}`} className="hover:text-accent max-md:min-h-11 inline-flex items-center">
                     <Num>{customer.phone}</Num>
                   </a>
+                </DetailRow>
+              )}
+              {sellerName && (
+                <DetailRow label={t("label.seller")}>
+                  <bdi>{sellerName}</bdi>
                 </DetailRow>
               )}
               <DetailRow label={t("label.date")}>

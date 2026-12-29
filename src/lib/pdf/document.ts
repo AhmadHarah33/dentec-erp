@@ -7,7 +7,8 @@
  */
 
 import { snapshot } from "@/lib/data/repository";
-import type { Area } from "@/lib/permissions";
+import type { Role } from "@/lib/data/types";
+import { opensDocument, type Area, type Level } from "@/lib/permissions";
 import type { Locale } from "@/lib/i18n";
 import type { SheetProps } from "@/components/print/document-sheet";
 import { resolveDocumentType, resolveRegion } from "@/lib/billing/region";
@@ -24,6 +25,11 @@ export function areaOf(kind: DocumentKind): Area {
   return kind === "purchase" ? "purchasing" : "invoices";
 }
 
+/** The least a person needs there to open one; `loadDocument` then checks whose it is. */
+export function levelFor(kind: DocumentKind): Level {
+  return kind === "purchase" ? "view" : "own";
+}
+
 /**
  * `null` means "no such document" — the caller turns that into a 404. Anything
  * that is genuinely broken still throws.
@@ -32,6 +38,8 @@ export async function loadDocument(
   kind: DocumentKind,
   id: string,
   locale: Locale,
+  /** Who is asking: a technician gets only what they sold. */
+  who: { id: string; role: Role },
 ): Promise<SheetProps | null> {
   const db = await snapshot();
   const items = new Map(db.items.map((i) => [i.id, i]));
@@ -62,7 +70,7 @@ export async function loadDocument(
 
   if (kind === "quote") {
     const quote = db.quotes.find((q) => q.id === id);
-    if (!quote) return null;
+    if (!quote || !opensDocument(who, quote)) return null;
     const customer = db.customers.find((c) => c.id === quote.customerId);
     return {
       kind: "quote",
@@ -83,7 +91,7 @@ export async function loadDocument(
   }
 
   const invoice = db.salesInvoices.find((i) => i.id === id);
-  if (!invoice) return null;
+  if (!invoice || !opensDocument(who, invoice)) return null;
 
   const customer = db.customers.find((c) => c.id === invoice.customerId);
   const region = resolveRegion(invoice.billingRegion ? invoice : customer);

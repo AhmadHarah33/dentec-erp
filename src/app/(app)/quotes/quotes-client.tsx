@@ -21,13 +21,15 @@ export interface QuoteRow {
   quote: Quote;
   state: QuoteState;
   customerName: string;
+  /** Who sold it; empty on old records. */
+  sellerName: string;
   total: number;
   lineNames: string[];
 }
 
 export function QuotesClient({ rows, currency, locale }: { rows: QuoteRow[]; currency: CurrencyCode; locale: Locale }) {
   const t = useT();
-  const canCreate = useCan("invoices", "limited");
+  const canCreate = useCan("invoices", "draft");
   const [open, setOpen] = useState<QuoteRow | null>(null);
   const money = (n: number) => formatMoney(n, currency, locale);
   const waiting = useMemo(
@@ -71,6 +73,15 @@ export function QuotesClient({ rows, currency, locale }: { rows: QuoteRow[]; cur
           {formatDate(r.quote.validUntil, locale)}
         </Num>
       ),
+    },
+    {
+      key: "seller",
+      header: t("label.seller"),
+      width: "130px",
+      tertiary: true,
+      sort: (r) => r.sellerName,
+      search: (r) => r.sellerName,
+      render: (r) => <span className="text-2xs text-muted"><bdi>{r.sellerName || "—"}</bdi></span>,
     },
     {
       key: "total",

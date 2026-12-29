@@ -2,16 +2,20 @@
 
 import { Fragment, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { useT } from "@/lib/i18n/context";
+import { useLocale } from "@/lib/i18n/context";
+import { saveExcel } from "@/lib/excel";
+import { today } from "@/lib/dates";
 import { Avatar, Badge, Button, Num, type Tone } from "./primitives";
 import { EmptyState } from "./page";
-import { ListToolbar } from "./list-toolbar";
+import { IconButton, ListToolbar } from "./list-toolbar";
+import { useToast } from "./toast";
 import {
   IconArrowDown,
   IconArrowUp,
   IconChevronDown,
   IconChevronEnd,
   IconChevronStart,
+  IconSheet,
 } from "./icons";
 
 export interface Column<T> {
@@ -51,6 +55,10 @@ export interface Column<T> {
   phone?: "meta" | "tag" | "value";
   /** What the phone row shows here, when it should differ from the table. */
   phoneRender?: (row: T) => ReactNode;
+  /** What the column puts in an Excel file: a plain number or text. Omit to leave it out. */
+  excel?: (row: T) => string | number;
+  /** Only in the Excel file, never on the page. */
+  excelOnly?: boolean;
 }
 
 /** One heading in a grouped list: a status tag and how many rows it holds. */
@@ -93,6 +101,8 @@ interface Props<T> {
   groupOf?: (row: T) => string;
   /** Groups that start folded — finished work, usually. */
   folded?: string[];
+  /** Names the Excel file, and puts the button for it in the toolbar. */
+  exportName?: string;
 }
 
 /** Rows shown per group before "show all". */
@@ -100,7 +110,7 @@ const GROUP_PREVIEW = 8;
 
 export function DataTable<T>({
   rows,
-  columns,
+  columns: all,
   rowKey,
   onRowClick,
   selectedKey,
@@ -117,8 +127,11 @@ export function DataTable<T>({
   groups,
   groupOf,
   folded = [],
+  exportName,
 }: Props<T>) {
-  const t = useT();
+  const { t, locale } = useLocale();
+  const toast = useToast();
+  const columns = useMemo(() => all.filter((c) => !c.excelOnly), [all]);
   const [query, setQuery] = useState("");
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [asc, setAsc] = useState(true);
@@ -223,6 +236,12 @@ export function DataTable<T>({
       </button>
     ) : null;
 
+  // Every row the search and filters left, not only the page in view.
+  function excel() {
+    const cols = all.filter((c) => c.excel).map((c) => ({ header: c.header, value: c.excel! }));
+    saveExcel(`${exportName}-${today()}`, cols, sorted, locale === "ar").catch(() => toast(t("msg.error"), "danger"));
+  }
+
   const titleCol = columns.find((c) => !c.width) ?? columns[0];
   const metaCols = columns.filter((c) => c.phone === "meta");
   const tagCol = columns.find((c) => c.phone === "tag");
@@ -251,7 +270,7 @@ export function DataTable<T>({
 
   return (
     <div>
-      {(searchable || filters || action) && (
+      {(searchable || filters || action || exportName) && (
         <ListToolbar
           query={searchable ? query : undefined}
           onQuery={
@@ -264,7 +283,18 @@ export function DataTable<T>({
           }
           filters={filters}
           filtersActive={filtersActive}
-          extra={extra}
+          extra={
+            <>
+              {extra}
+              {exportName && sorted.length > 0 && (
+                <span className="max-md:hidden">
+                  <IconButton label={t("action.excel")} onClick={excel}>
+                    <IconSheet size={20} />
+                  </IconButton>
+                </span>
+              )}
+            </>
+          }
           action={action}
         />
       )}

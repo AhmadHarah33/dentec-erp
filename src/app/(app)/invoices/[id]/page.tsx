@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { snapshot } from "@/lib/data/repository";
 import { getI18n } from "@/lib/i18n/server";
 import { paidForInvoice } from "@/lib/queries";
+import { paymentForms } from "@/lib/money-forms";
+import { opensDocument } from "@/lib/permissions";
 import { localName } from "@/lib/labels";
 import { InvoiceDetailClient } from "./invoice-detail-client";
 import { requireAccess } from "@/lib/auth/server";
@@ -11,13 +13,13 @@ export default async function InvoicePage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireAccess("invoices", "view");
+  const member = await requireAccess("invoices", "own");
   const { id } = await params;
   const { locale } = await getI18n();
   const db = await snapshot();
 
   const invoice = db.salesInvoices.find((i) => i.id === id);
-  if (!invoice) notFound();
+  if (!invoice || !opensDocument({ id: member.user.id, role: member.role }, invoice)) notFound();
 
   const customer = db.customers.find((c) => c.id === invoice.customerId);
   const warehouse = db.warehouses.find((w) => w.id === invoice.warehouseId);
@@ -45,7 +47,9 @@ export default async function InvoicePage({
         .sort((a, b) => (a.date < b.date ? 1 : -1))}
       paid={paidForInvoice(db.payments, invoice.id)}
       quote={db.quotes.find((q) => q.invoiceId === invoice.id)}
+      sellerName={db.users.find((u) => u.id === invoice.sellerId)?.name ?? ""}
       settings={db.settings}
+      forms={paymentForms(db, member.role, invoice.id)}
       locale={locale}
     />
   );

@@ -27,6 +27,14 @@ export const PURCHASING_TABS: TabDef[] = [
   { href: "/suppliers", labelKey: "nav.suppliers" },
 ];
 
+export const ACCOUNTING_TABS: TabDef[] = [
+  { href: "/accounting", labelKey: "cash.title" },
+  { href: "/accounting/payments", labelKey: "page.accounting.payments" },
+  { href: "/accounting/expenses", labelKey: "page.accounting.expenses" },
+  { href: "/accounting/debts", labelKey: "debts.title" },
+  { href: "/accounting/rates", labelKey: "rates.title" },
+];
+
 export const SETTINGS_TABS: TabDef[] = [
   { href: "/settings", labelKey: "tab.general" },
   { href: "/settings/warehouses", labelKey: "nav.warehouses" },

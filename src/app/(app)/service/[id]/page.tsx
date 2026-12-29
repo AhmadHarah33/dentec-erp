@@ -12,5 +12,5 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const job = db.serviceJobs.find((j) => j.id === id);
   if (!job) notFound();
 
-  return <JobClient job={job} context={jobContext(db, member.role, [job])} />;
+  return <JobClient job={job} context={jobContext(db, { id: member.user.id, role: member.role }, [job])} />;
 }

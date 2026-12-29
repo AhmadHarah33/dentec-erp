@@ -1,6 +1,6 @@
-import type { CurrencyCode, Customer, Database, Item, JobCardTemplate, MachineUnit, Role, ServiceJob, User, Warehouse } from "./data/types";
+import type { CurrencyCode, Customer, Database, ID, Item, JobCardTemplate, MachineUnit, Role, ServiceJob, User, Warehouse } from "./data/types";
 import { resolveTemplate } from "./job-template";
-import { withoutCost } from "./permissions";
+import { opensDocument, withoutCost } from "./permissions";
 import { jobShortages, type Shortage } from "./service";
 import { buildStockIndex, onHand } from "./stock";
 
@@ -21,12 +21,12 @@ export interface JobContext {
   onHand: Record<string, number>;
   /** Job id → parts it cannot get. Jobs in the clear are omitted. */
   shortages: Record<string, Shortage[]>;
-  /** Invoice id → number, for the invoices these jobs and machines refer to. */
+  /** Invoice id → number, for those the reader may open among the ones these jobs and machines refer to. */
   invoices: Record<string, DocRef>;
 }
 
 /** Server-side: gathers the context once for however many jobs a page shows. */
-export function jobContext(db: Database, role: Role, jobs: ServiceJob[]): JobContext {
+export function jobContext(db: Database, who: { id: ID; role: Role }, jobs: ServiceJob[]): JobContext {
   const index = buildStockIndex(db.stockMoves);
   const shortages: Record<string, Shortage[]> = {};
   for (const job of jobs) {
@@ -36,7 +36,7 @@ export function jobContext(db: Database, role: Role, jobs: ServiceJob[]): JobCon
   const wanted = new Set([...jobs.map((j) => j.invoiceId), ...db.units.map((u) => u.invoiceId)]);
   return {
     customers: db.customers,
-    items: withoutCost(db.items, role),
+    items: withoutCost(db.items, who.role),
     users: db.users,
     units: db.units,
     warehouses: db.warehouses,
@@ -45,7 +45,9 @@ export function jobContext(db: Database, role: Role, jobs: ServiceJob[]): JobCon
     onHand: Object.fromEntries(db.items.map((i) => [i.id, onHand(index, i.id)])),
     shortages,
     invoices: Object.fromEntries(
-      db.salesInvoices.filter((i) => wanted.has(i.id)).map((i) => [i.id, { id: i.id, number: i.number }]),
+      db.salesInvoices
+        .filter((i) => wanted.has(i.id) && opensDocument(who, i))
+        .map((i) => [i.id, { id: i.id, number: i.number }]),
     ),
   };
 }

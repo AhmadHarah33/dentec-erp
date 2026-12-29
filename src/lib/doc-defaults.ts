@@ -6,7 +6,7 @@
  * defaults here lets the page build the initial document and pass it down.
  */
 
-import type { CurrencyCode, DiscountKind, DocumentLine, Settings } from "./data/types";
+import type { CurrencyCode, DiscountKind, DocumentLine, ID, Settings, User } from "./data/types";
 import { addDays, today } from "./dates";
 import { QUOTE_DAYS } from "./quotes";
 
@@ -22,6 +22,13 @@ export interface EditorDoc {
   discountValue: number;
   lines: DocumentLine[];
   notes: string;
+  /** Who sold it. Sent only where the person may choose it. */
+  sellerId?: ID | null;
+}
+
+/** The people a sale can be credited to: everyone who works here, viewers aside. */
+export function sellerChoices(users: User[]): { id: ID; name: string }[] {
+  return users.filter((u) => u.active && u.role !== "viewer").map((u) => ({ id: u.id, name: u.name }));
 }
 
 export function blankDoc(
@@ -29,6 +36,7 @@ export function blankDoc(
   settings: Settings,
   defaultWarehouseId: string,
   partyId = "",
+  sellerId: ID | null = null,
 ): EditorDoc {
   return {
     partyId,
@@ -42,5 +50,6 @@ export function blankDoc(
     discountValue: 0,
     lines: [],
     notes: "",
+    sellerId,
   };
 }

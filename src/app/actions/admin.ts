@@ -84,7 +84,13 @@ async function deleteUserImpl(id: string): Promise<Result<"deleted" | "archived"
   if (leavesNoOwner(db, id, null)) return fail("users.lastOwner");
 
   const [cred] = await database()`select 1 as x from erp.credentials where user_id = ${id}`;
-  if (cred || db.serviceJobs.some((j) => j.technicianId === id)) {
+  const named =
+    db.serviceJobs.some((j) => j.technicianId === id) ||
+    db.salesInvoices.some((i) => i.sellerId === id) ||
+    db.quotes.some((q) => q.sellerId === id) ||
+    db.expenses.some((e) => e.spentById === id) ||
+    db.cashEntries.some((c) => c.byId === id);
+  if (cred || named) {
     await update("users", id, { active: false });
     await endAllSessions(id);
     revalidatePath("/settings/users");

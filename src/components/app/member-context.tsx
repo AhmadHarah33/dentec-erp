@@ -2,7 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import type { Role } from "@/lib/data/types";
-import { can, type Area, type Level } from "@/lib/permissions";
+import { can, type Area, type Need } from "@/lib/permissions";
 
 export interface MemberInfo {
   id: string;
@@ -29,7 +29,7 @@ export function useMember(): MemberInfo {
 }
 
 /** `const canEdit = useCan("invoices", "edit");` */
-export function useCan(area: Area, level: Level): boolean {
+export function useCan(area: Area, level: Need): boolean {
   const member = useContext(MemberContext);
   return member ? can(member.role, area, level) : false;
 }

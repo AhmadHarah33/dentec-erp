@@ -148,7 +148,9 @@ export const SPECS: Record<CollectionName, TableSpec> = {
       "discountValue",
       "notes",
       "invoiceId",
+      "sellerId",
     ],
+    optional: ["sellerId"],
     children: { prop: "lines", table: "quote_lines", parentKey: "quote_id", fields: DOC_LINE },
   },
   salesInvoices: {
@@ -172,9 +174,10 @@ export const SPECS: Record<CollectionName, TableSpec> = {
       "dispatch",
       "localRate",
       "localCurrency",
+      "sellerId",
     ],
     json: ["dispatch"],
-    optional: ["billingRegion", "documentType", "dispatch", "localRate", "localCurrency"],
+    optional: ["billingRegion", "documentType", "dispatch", "localRate", "localCurrency", "sellerId"],
     children: {
       prop: "lines",
       table: "sales_invoice_lines",
@@ -229,7 +232,12 @@ export const SPECS: Record<CollectionName, TableSpec> = {
   },
   expenses: {
     table: "expenses",
-    fields: [...BASE, "date", "category", "amount", "currency", "fxRate", "method", "description"],
+    fields: [...BASE, "date", "category", "amount", "currency", "fxRate", "method", "description", "spentById"],
+    optional: ["spentById"],
+  },
+  cashEntries: {
+    table: "cash_entries",
+    fields: [...BASE, "date", "kind", "currency", "amount", "counted", "groupId", "note", "byId"],
   },
   serviceJobs: {
     table: "service_jobs",
