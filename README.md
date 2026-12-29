@@ -29,7 +29,7 @@ basics are in.
 ## Production
 
 The database is the self-hosted Supabase on the ZimaOS server. Deployment
-steps live in `RELEASE-PLAN.md` (Phase 5) until `DEPLOY.md` is written.
+steps live in `DEPLOY.md`.
 Schema changes are SQL files in `supabase/migrations/`, applied once each by:
 
 ```bash

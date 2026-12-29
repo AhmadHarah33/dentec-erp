@@ -64,8 +64,8 @@ npx tsc --noEmit       # must be silent before you call anything done
   Editing navigates. See `src/components/ui/drawer.tsx`.
 - **The sidebar holds thirteen destinations.** Configuration goes under
   `/settings` as a tab; a second view of the same data is a tab on its page.
-- **The view role is not security.** `ViewRole` (owner/accounting/service) sits
-  in a cookie and only reorders the dashboard.
+- **Roles are enforced on the server** (see Scope boundaries below). The old
+  cookie-based view role is retired.
 - **Service jobs are a board, not a table.** Cards must support both drag and
   an explicit move menu — touch has no drag.
 

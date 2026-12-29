@@ -1,0 +1,8 @@
+[Unit]
+Description=Nightly Dentec ERP backup
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+
+[Install]
+WantedBy=timers.target

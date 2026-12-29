@@ -109,19 +109,16 @@ IconFilter, IconExternal, IconGlobe, plus the nav glyphs (IconDashboard, IconTag
 IconTooth, IconWrench, IconLayers, IconSwap, IconWarehouse, IconDocument,
 IconCart, IconUsers, IconTruck, IconCoins, IconChart, IconUser, IconSettings).
 
-## Navigation and the view role
+## Navigation and roles
 
 Thirteen sidebar destinations, no more. Configuration that changes a few times
 a year (warehouses, users) lives under `/settings` as a tab; a view of a page
 you are already on (the stock ledger) is a tab on that page. Anything you add
 must earn a permanent slot in a list read every day.
 
-`src/lib/roles.ts` — `ViewRole` = owner | accounting | service, in a cookie,
-read on the server with `getViewRole()` from `roles.server.ts` and exposed to
-the client through `RoleProvider`/`useRole`. **It is a view preference, not
-security**: it reorders the dashboard and nothing else. No page is hidden, no
-action is blocked. Real permissions arrive with Supabase; do not build them on
-top of this.
+Roles are real permissions, enforced on the server. The table is
+`src/lib/permissions.ts`; every server action calls `guard()` and every page
+calls `requireAccess()`.
 
 ## Motion
 

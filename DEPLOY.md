@@ -15,6 +15,8 @@ The box has no `docker compose` and no Node; `deploy.sh` uses plain docker.
 
 SSH: `ssh -i ~/.ssh/dentec_deploy Ahmed-Arslan@10.240.0.1` (docker works without sudo).
 
+That address is on ZeroTier. Over Tailscale the same box is `100.109.43.122`.
+
 ## Update to a new version
 
 1. From the repo root on your PC, copy the source. The excludes are anchored
@@ -50,8 +52,20 @@ docker restart dentec-erp
 ## Backup and restore
 
 `backup.sh` dumps only the `erp` schema (custom format, verified readable) every
-night at 02:30 from the deploy user's crontab, keeps 30 days, in `backups/`.
-Backups sit on the same box; copy them off it periodically.
+night at 02:30, keeps 30 days, in `backups/`.
+
+Schedule it with the systemd timer, not a user crontab: ZimaOS keeps crontabs in
+memory and loses them on restart. Install once, on the box, from
+`/DATA/AppData/dentec-erp/` with the two files from `deploy/`:
+
+```bash
+sudo cp dentec-backup.service dentec-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now dentec-backup.timer
+```
+
+Each dump is also copied to `/media/Disk 1/dentec-erp-backups` on the box's hard
+disk. Both disks are in the same machine; still copy backups off it periodically.
 
 - Take one now: `/DATA/AppData/dentec-erp/backup.sh`
 - Prove a backup restores: `/DATA/AppData/dentec-erp/restore-test.sh` (restores
