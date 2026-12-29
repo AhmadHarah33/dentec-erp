@@ -62,7 +62,7 @@ export const AR_NOUNS = {
     singular: "يوم",
     dual: "يومين",
     plural: "أيام",
-    accusative: "يومًا",
+    accusative: "يوم",
   },
   invoice: {
     singular: "فاتورة",
@@ -71,22 +71,22 @@ export const AR_NOUNS = {
     accusative: "فاتورة",
   },
   job: {
-    singular: "أمر صيانة",
-    dual: "أمري صيانة",
-    plural: "أوامر صيانة",
-    accusative: "أمر صيانة",
+    singular: "بطاقة صيانة",
+    dual: "بطاقتين صيانة",
+    plural: "بطاقات صيانة",
+    accusative: "بطاقة صيانة",
   },
   item: {
     singular: "صنف",
     dual: "صنفين",
     plural: "أصناف",
-    accusative: "صنفًا",
+    accusative: "صنف",
   },
   order: {
-    singular: "أمر شراء",
-    dual: "أمري شراء",
-    plural: "أوامر شراء",
-    accusative: "أمر شراء",
+    singular: "طلب شراء",
+    dual: "طلبين شراء",
+    plural: "طلبات شراء",
+    accusative: "طلب شراء",
   },
 } as const satisfies Record<string, ArabicNounForms>;
 
