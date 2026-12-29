@@ -3,11 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/context";
 import type { MessageKey } from "@/lib/i18n";
-import type { AuditRow } from "@/lib/audit";
-import { PageHeader, EmptyState, Toolbar } from "@/components/ui/page";
-import { Button, Card, Select } from "@/components/ui/primitives";
-import { PageTabs } from "@/components/ui/tabs";
-import { SETTINGS_TABS } from "@/lib/tabs";
+import type { AuditLine } from "@/lib/audit-words";
+import { EmptyState } from "@/components/ui/page";
+import { Button, Select } from "@/components/ui/primitives";
+import { SettingsSection } from "@/components/app/settings-nav";
 import { AuditEntry } from "@/components/app/audit-entry";
 
 export function ActivityClient({
@@ -16,14 +15,12 @@ export function ActivityClient({
   collection,
   olderCursor,
   firstPage,
-  locale,
 }: {
-  rows: AuditRow[];
+  rows: AuditLine[];
   collections: string[];
   collection: string;
   olderCursor: number | null;
   firstPage: boolean;
-  locale: string;
 }) {
   const t = useT();
   const router = useRouter();
@@ -37,11 +34,10 @@ export function ActivityClient({
   };
 
   return (
-    <>
-      <PageHeader title={t("nav.settings")} subtitle={t("audit.subtitle")} />
-      <PageTabs tabs={SETTINGS_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
-
-      <Toolbar>
+    <SettingsSection
+      title={t("nav.activity")}
+      hint={t("audit.subtitle")}
+      action={
         <Select
           className="w-auto min-w-44"
           aria-label={t("audit.filter")}
@@ -55,19 +51,17 @@ export function ActivityClient({
             </option>
           ))}
         </Select>
-      </Toolbar>
-
-      <Card>
+      }
+    >
         {rows.length === 0 ? (
           <EmptyState title={t("audit.empty")} hint={t("audit.emptyHint")} />
         ) : (
-          <div className="divide-y divide-line">
+          <ul>
             {rows.map((r) => (
-              <AuditEntry key={r.id} entry={r} locale={locale} showRecord />
+              <AuditEntry key={r.id} entry={r} showRecord />
             ))}
-          </div>
+          </ul>
         )}
-      </Card>
 
       <div className="flex items-center justify-between gap-2 mt-4">
         {!firstPage ? (
@@ -79,6 +73,6 @@ export function ActivityClient({
           <Button onClick={() => router.push(href({ collection, before: olderCursor }))}>{t("audit.older")}</Button>
         )}
       </div>
-    </>
+    </SettingsSection>
   );
 }

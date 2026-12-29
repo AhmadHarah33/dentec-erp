@@ -8,7 +8,8 @@ import { ACCENTS, contrastOnWhite, DEFAULT_ACCENT, readableAccent } from "@/lib/
 import { useT } from "@/lib/i18n/context";
 import { resolveTemplate } from "@/lib/job-template";
 import { updateSettings } from "@/app/actions/admin";
-import { Button, Card, CardHeader } from "@/components/ui/primitives";
+import { SettingsSection } from "@/components/app/settings-nav";
+import { Button } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 import { IconAdjust, IconCheck } from "@/components/ui/icons";
 import { JobTemplateEditor } from "@/components/app/job-template-editor";
@@ -47,10 +48,8 @@ export function LookSettings({ settings }: { settings: Settings }) {
 
   return (
     <>
-      <Card>
-        <CardHeader title={t("look.title")} />
-        <div className="p-4">
-          <p className="text-2xs text-muted mb-4">{t("look.hint")}</p>
+      <SettingsSection title={t("look.title")} hint={t("look.hint")}>
+        <div>
           <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={t("look.title")}>
             {ACCENTS.map((hex, i) => (
               <button
@@ -95,18 +94,14 @@ export function LookSettings({ settings }: { settings: Settings }) {
             )}
           </div>
         </div>
-      </Card>
+      </SettingsSection>
 
-      <Card>
-        <CardHeader title={t("template.edit")} />
-        <div className="p-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="min-w-0 flex-1 basis-60 text-2xs text-muted">{t("template.settingsHint")}</p>
-          <Button onClick={() => setShaping(true)}>
-            <IconAdjust size={18} />
-            {t("action.edit")}
-          </Button>
-        </div>
-      </Card>
+      <SettingsSection title={t("template.edit")} hint={t("template.settingsHint")}>
+        <Button onClick={() => setShaping(true)}>
+          <IconAdjust size={18} />
+          {t("action.edit")}
+        </Button>
+      </SettingsSection>
 
       <JobTemplateEditor
         open={shaping}

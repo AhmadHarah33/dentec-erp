@@ -4,6 +4,7 @@ import { useT } from "@/lib/i18n/context";
 import { IconButton } from "@/components/ui/list-toolbar";
 import { IconSearch } from "@/components/ui/icons";
 import { openSearch } from "./global-search";
+import { BellMenu } from "./bell";
 import { Brand } from "./sidebar";
 import { UserMenu } from "./user-menu";
 
@@ -21,6 +22,7 @@ export function Topbar() {
           <IconButton label={t("action.search")} onClick={openSearch}>
             <IconSearch size={22} />
           </IconButton>
+          <BellMenu variant="phone" />
           <UserMenu variant="phone" />
         </div>
       </div>

@@ -453,6 +453,35 @@ async function main() {
     t("a viewer cannot edit a customer", !(await parties.updateParty("customers", cust, { city: "x" })).ok);
   }
 
+  console.log("\nThe bell");
+  {
+    const { listAudit } = await import("../src/lib/audit");
+    const { bellEvents, BELL_COLLECTIONS } = await import("../src/lib/bell");
+    const { translatorFor } = await import("../src/lib/i18n");
+    const bell = await import("../src/app/actions/bell");
+    const hear = async (role: string) =>
+      bellEvents(
+        await listAudit({ collections: BELL_COLLECTIONS, since: "2000-01-01T00:00:00Z", limit: 200 }),
+        await getDb(),
+        { id: ids[role] ?? `u-${role}`, role: role as never },
+        "en",
+        translatorFor("en"),
+      );
+    const money = (e: { href: string }) => e.href.startsWith("/accounting");
+    t("the accountant hears about money", (await hear("accountant")).some(money));
+    for (const role of ["technician", "sales", "service_lead"]) {
+      t(`${role} never hears about money`, !(await hear(role)).some(money));
+    }
+    t("nobody hears about what they did", (await listAudit({ actorId: ids.owner ?? "u-owner", limit: 200 })).every((r) => r.id !== undefined) &&
+      !(await hear("owner")).some((e) => e.text.includes("owner recorded")));
+    if (ids.technician) {
+      as("technician");
+      t("opening the bell is remembered", (await bell.markBellSeen()).ok && (await bell.markBellSeen()).ok);
+    }
+    as("owner");
+    t("the main currency is fixed once there are amounts", !(await admin.updateSettings({ baseCurrency: "EUR" })).ok);
+  }
+
   await closeDb();
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

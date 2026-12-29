@@ -2,16 +2,16 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useT } from "@/lib/i18n/context";
+import { useLocale } from "@/lib/i18n/context";
 import type { MessageKey } from "@/lib/i18n";
 import { previewImport, runImport, type ImportPreview } from "@/app/actions/import";
-import { IMPORT_KINDS, MAX_IMPORT_ROWS, templateCsv, toRecords, type ImportKind } from "@/lib/import/kinds";
+import { IMPORT_KINDS, MAX_IMPORT_ROWS, columnName, templateRows, toRecords, type ImportKind } from "@/lib/import/kinds";
 import { parseCsv } from "@/lib/import/csv";
-import { PageHeader } from "@/components/ui/page";
-import { Badge, Button, Card, CardHeader, Field, Num, Select } from "@/components/ui/primitives";
-import { PageTabs } from "@/components/ui/tabs";
-import { SETTINGS_TABS } from "@/lib/tabs";
-import { IconDownload } from "@/components/ui/icons";
+import { SettingsSection } from "@/components/app/settings-nav";
+import { Choice } from "@/components/ui/choice";
+import { saveExcel } from "@/lib/excel";
+import { Badge, Button, Card, CardHeader, Num } from "@/components/ui/primitives";
+import { IconDownload, IconSheet } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 
 type Records = Record<string, string>[];
@@ -34,7 +34,7 @@ async function readFile(file: File): Promise<string[][]> {
 }
 
 export function ImportClient() {
-  const t = useT();
+  const { t, locale } = useLocale();
   const router = useRouter();
   const toast = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -55,15 +55,13 @@ export function ImportClient() {
   }
 
   function downloadTemplate() {
-    const blob = new Blob([templateCsv(kind)], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `dentec-${kind}-template.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    const [names, example] = templateRows(kind, locale);
+    void saveExcel(
+      t(`import.kind.${kind}` as MessageKey),
+      names.map((header, i) => ({ header, value: () => example[i] })),
+      [null],
+      locale === "ar",
+    );
   }
 
   async function onFile(file: File | undefined) {
@@ -75,7 +73,7 @@ export function ImportClient() {
     try {
       const parsed = toRecords(kind, await readFile(file));
       if (parsed.missing.length > 0) {
-        setProblem(t("import.missingColumns", { cols: parsed.missing.join(", ") }));
+        setProblem(t("import.missingColumns", { cols: parsed.missing.map((c) => columnName(c, locale)).join(locale === "ar" ? "، " : ", ") }));
         return;
       }
       if (parsed.records.length === 0) {
@@ -119,46 +117,55 @@ export function ImportClient() {
 
   return (
     <>
-      <PageHeader title={t("nav.settings")} subtitle={t("import.subtitle")} />
-      <PageTabs tabs={SETTINGS_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
-
-      <Card className="mb-4">
-        <CardHeader title={t("import.step1")} />
-        <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
-          <Field label={t("import.kind")}>
-            <Select value={kind} onChange={(e) => reset(e.target.value as ImportKind)}>
-              {IMPORT_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {t(`import.kind.${k}` as MessageKey)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <div>
-            <Button onClick={downloadTemplate}>
-              <IconDownload />
+      <SettingsSection title={t("nav.import")} hint={t("import.subtitle")}>
+        <ol className="grid gap-8 max-w-3xl">
+          <li>
+            <h3 className="text-sm font-semibold mb-3">{t("import.step1")}</h3>
+            <Choice
+              label={t("import.kind")}
+              value={kind}
+              onChange={reset}
+              options={IMPORT_KINDS.map((k) => ({ value: k, label: t(`import.kind.${k}` as MessageKey) }))}
+            />
+            <p className="text-xs text-muted mt-3">{t(`import.hint.${kind}` as MessageKey)}</p>
+            <Button onClick={downloadTemplate} className="mt-3">
+              <IconDownload size={18} />
               {t("import.template")}
             </Button>
-          </div>
-          <p className="text-2xs text-muted sm:col-span-2">{t(`import.hint.${kind}` as MessageKey)}</p>
-        </div>
-      </Card>
-
-      <Card className="mb-4">
-        <CardHeader title={t("import.step2")} />
-        <div className="p-4 space-y-3">
-          <input
-            ref={fileInput}
-            type="file"
-            accept=".csv,.xlsx,text/csv"
-            onChange={(e) => onFile(e.target.files?.[0])}
-            className="block w-full text-xs file:me-3 file:h-10 file:rounded-sm file:border file:border-line file:bg-surface file:px-4 file:text-xs file:font-medium hover:file:border-line-strong"
-          />
-          {fileName && <p className="text-2xs text-muted">{fileName}</p>}
-          {problem && <p className="text-2xs text-danger border border-danger-soft bg-danger-soft rounded-sm p-2">{problem}</p>}
-          {pending && !preview && <p className="text-2xs text-faint">{t("audit.loading")}</p>}
-        </div>
-      </Card>
+          </li>
+          <li>
+            <h3 className="text-sm font-semibold mb-3">{t("import.step2")}</h3>
+            {/* The browser's own button says "Choose file" in the computer's language, not the app's. */}
+            <label
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                void onFile(e.dataTransfer.files[0]);
+              }}
+              className="flex flex-col items-center justify-center gap-2 min-h-32 px-4 py-6 rounded-md border border-dashed border-line-strong text-center text-xs cursor-pointer hover:bg-sunken/60 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent"
+            >
+              <IconSheet size={24} className="text-muted" />
+              <span className="font-semibold">
+                <bdi>{fileName || t("import.choose")}</bdi>
+              </span>
+              <span className="text-2xs text-muted">{t(fileName ? "import.chooseOther" : "import.chooseHint")}</span>
+              <input
+                ref={fileInput}
+                type="file"
+                accept=".csv,.xlsx,text/csv"
+                onChange={(e) => onFile(e.target.files?.[0])}
+                className="sr-only"
+              />
+            </label>
+            {problem && (
+              <p role="alert" className="text-xs text-danger bg-danger-soft rounded-sm px-4 py-3 mt-3">
+                {problem}
+              </p>
+            )}
+            {pending && !preview && <p className="text-2xs text-faint mt-3">{t("audit.loading")}</p>}
+          </li>
+        </ol>
+      </SettingsSection>
 
       {preview && (
         <Card>
@@ -198,7 +205,7 @@ export function ImportClient() {
                       <ul className="mt-1 text-2xs text-danger">
                         {r.errors.map((e, i) => (
                           <li key={i}>
-                            <Num>{e.field}</Num>: {t(`import.err.${e.code}` as MessageKey)}
+                            <bdi>{columnName(e.field, locale)}</bdi>: {t(`import.err.${e.code}` as MessageKey)}
                           </li>
                         ))}
                       </ul>

@@ -11,6 +11,7 @@ import { openSearch } from "./global-search";
 import { QuickCreate } from "./quick-create";
 import { UserMenu } from "./user-menu";
 import { useMember } from "./member-context";
+import { BellMenu } from "./bell";
 import { RailLabel, ROW } from "./rail";
 
 /** Every destination this role has. Used by the sidebar and the phone menu. */
@@ -174,6 +175,7 @@ export function Sidebar({ startFolded }: { startFolded: boolean }) {
             </kbd>
           </RailLabel>
         </button>
+        <BellMenu variant="sidebar" />
         <QuickCreate />
       </div>
       <div

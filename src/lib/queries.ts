@@ -275,3 +275,8 @@ export function openServiceJobs(jobs: ServiceJob[]): ServiceJob[] {
     .filter((j) => j.status !== "delivered")
     .sort((a, b) => (a.date < b.date ? 1 : -1));
 }
+
+/** Whether any amount is stored yet. From then on the main currency is fixed: every rate and total is in it. */
+export function hasMoneyRecords(db: Database): boolean {
+  return [db.salesInvoices, db.quotes, db.purchaseOrders, db.payments, db.expenses, db.cashEntries].some((x) => x.length > 0);
+}

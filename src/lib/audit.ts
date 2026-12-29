@@ -60,6 +60,10 @@ function toRow(r: Record<string, unknown>): AuditRow {
 
 export async function listAudit(opts: {
   collection?: string;
+  /** Any of these, for a reader who follows several kinds. */
+  collections?: string[];
+  /** Only what happened after this moment. */
+  since?: string;
   recordId?: string;
   actorId?: string;
   /** Keyset cursor: only entries older than this id. */
@@ -73,6 +77,8 @@ export async function listAudit(opts: {
       .filter(
         (r) =>
           (!opts.collection || r.collection === opts.collection) &&
+          (!opts.collections || opts.collections.includes(r.collection)) &&
+          (!opts.since || r.at > opts.since) &&
           (!opts.recordId || r.recordId === opts.recordId) &&
           (!opts.actorId || r.actorId === opts.actorId) &&
           (!opts.beforeId || r.id < opts.beforeId),
@@ -83,6 +89,8 @@ export async function listAudit(opts: {
   const rows = await sql`
     select * from erp.audit_log
     where (${opts.collection ?? null}::text is null or collection = ${opts.collection ?? null})
+      and (${opts.collections ?? null}::text[] is null or collection = any(${opts.collections ?? null}::text[]))
+      and (${opts.since ?? null}::timestamptz is null or at > ${opts.since ?? null}::timestamptz)
       and (${opts.recordId ?? null}::text is null or record_id = ${opts.recordId ?? null})
       and (${opts.actorId ?? null}::text is null or actor_id = ${opts.actorId ?? null})
       and (${opts.beforeId ?? null}::bigint is null or id < ${opts.beforeId ?? null})

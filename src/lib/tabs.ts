@@ -42,7 +42,10 @@ export const REPORT_TABS: TabDef[] = [
 ];
 
 export const SETTINGS_TABS: TabDef[] = [
-  { href: "/settings", labelKey: "tab.general" },
+  { href: "/settings", labelKey: "settings.company" },
+  { href: "/settings/money", labelKey: "settings.money" },
+  { href: "/settings/documents", labelKey: "settings.documents" },
+  { href: "/settings/look", labelKey: "settings.look" },
   { href: "/settings/warehouses", labelKey: "nav.warehouses" },
   { href: "/settings/users", labelKey: "nav.users" },
   { href: "/settings/import", labelKey: "nav.import" },

@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { Brand, Sidebar } from "@/components/app/sidebar";
 import { BottomNav } from "@/components/app/bottom-nav";
 import { GlobalSearch } from "@/components/app/global-search";
+import { BellProvider } from "@/components/app/bell";
 import { Topbar } from "@/components/app/topbar";
 import { snapshot } from "@/lib/data/repository";
 import { getI18n } from "@/lib/i18n/server";
@@ -36,6 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <MemberProvider
       member={{ id: member.user.id, name: member.user.name, email: member.email, role: member.role }}
     >
+      <BellProvider>
       <div className="flex min-h-dvh">
         <Sidebar startFolded={folded} />
         <div className="app-column flex-1 min-w-0 flex flex-col">
@@ -59,6 +61,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
       <BottomNav />
       <GlobalSearch entries={search} />
+      </BellProvider>
     </MemberProvider>
     </LocaleProvider>
   );

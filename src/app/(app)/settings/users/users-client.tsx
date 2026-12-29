@@ -6,12 +6,10 @@ import { useT } from "@/lib/i18n/context";
 import type { MessageKey } from "@/lib/i18n";
 import { ROLES } from "@/lib/permissions";
 import { saveUser, deleteUser, issueAccountLink } from "@/app/actions/admin";
-import { PageHeader } from "@/components/ui/page";
+import { SettingsSection } from "@/components/app/settings-nav";
 import { Badge, Button, Dot, Field, Input, Num, Select, type Tone } from "@/components/ui/primitives";
 import { DataTable, type Column } from "@/components/ui/table";
 import { Modal, Confirm } from "@/components/ui/modal";
-import { PageTabs } from "@/components/ui/tabs";
-import { SETTINGS_TABS } from "@/lib/tabs";
 import { IconPlus, IconTrash } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 
@@ -182,28 +180,13 @@ export function UsersClient({
       sort: (r) => r.user.email,
       render: (r) => <Num className="text-muted text-2xs">{r.user.email || "—"}</Num>,
     },
-    {
-      key: "jobs",
-      header: t("nav.service"),
-      align: "end",
-      width: "90px",
-      tertiary: true,
-      sort: (r) => r.jobsCount,
-      render: (r) => <Num className="text-muted">{r.jobsCount}</Num>,
-    },
   ];
 
   const canIssue = editing && editing.user.active && form.email.trim();
 
   return (
     <>
-      <PageHeader
-        title={t("page.users.title")}
-        subtitle={t("page.users.subtitle")}
-      />
-
-      <PageTabs tabs={SETTINGS_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
-
+      <SettingsSection title={t("page.users.title")} hint={t("users.hint")}>
       <DataTable<UserRow>
         rows={rows}
         columns={columns}
@@ -218,12 +201,12 @@ export function UsersClient({
         }
         emptyTitle={t("empty.none")}
       />
+      </SettingsSection>
 
       <Modal
         open={open}
         onClose={() => setOpen(false)}
         title={editing ? editing.user.name : t("page.users.new")}
-        description={t("users.roleHelp")}
         footer={
           <div className="flex flex-wrap items-center gap-2">
             {editing && !isSelf && (
@@ -258,7 +241,7 @@ export function UsersClient({
           <Field label={t("label.phone")}>
             <Input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </Field>
-          <Field label={t("label.role")} required>
+          <Field label={t("label.role")} required hint={t(`roleHint.${form.role}`)} className="sm:col-span-2">
             <Select
               value={form.role}
               disabled={isSelf}

@@ -7,6 +7,7 @@ import { endAllSessions, guard } from "@/lib/auth/server";
 import { emailAccountLink, issueToken } from "@/lib/auth/links";
 import { database } from "@/lib/data/store";
 import { mailEnabled } from "@/lib/mail";
+import { hasMoneyRecords } from "@/lib/queries";
 import { settingsPatch, userInput } from "@/lib/inputs";
 import { parse } from "@/lib/validate";
 import { attempt, fail, ok, type Result } from "./shared";
@@ -145,6 +146,10 @@ async function updateSettingsImpl(patch: Partial<Settings>): Promise<Result> {
   const clean = parsed.data;
   if (clean.companyName !== undefined && !clean.companyName.trim()) {
     return fail("msg.requiredField");
+  }
+  if (clean.baseCurrency) {
+    const db = await snapshot();
+    if (clean.baseCurrency !== db.settings.baseCurrency && hasMoneyRecords(db)) return fail("settings.baseLocked");
   }
   await saveSettings(clean);
   // Currency, tax rate and company details appear on nearly every screen.

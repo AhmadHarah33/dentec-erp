@@ -7,11 +7,10 @@ import type { MessageKey } from "@/lib/i18n";
 import { localName } from "@/lib/labels";
 import { formatMoney, formatNumber } from "@/lib/money";
 import { deleteWarehouse, saveWarehouse } from "@/app/actions/stock";
-import { PageHeader, EmptyState } from "@/components/ui/page";
+import { EmptyState } from "@/components/ui/page";
+import { SettingsSection } from "@/components/app/settings-nav";
 import { Badge, Button, Card, Field, Input, Num } from "@/components/ui/primitives";
 import { Modal, Confirm } from "@/components/ui/modal";
-import { PageTabs } from "@/components/ui/tabs";
-import { SETTINGS_TABS } from "@/lib/tabs";
 import { IconEdit, IconPlus, IconTrash } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 
@@ -94,19 +93,16 @@ export function WarehousesClient({
 
   return (
     <>
-      <PageHeader
+      <SettingsSection
         title={t("page.warehouses.title")}
-        subtitle={t("page.warehouses.subtitle")}
-        actions={
+        hint={t("page.warehouses.subtitle")}
+        action={
           <Button variant="primary" onClick={openNew}>
-            <IconPlus />
+            <IconPlus size={18} />
             {t("page.warehouses.new")}
           </Button>
         }
-      />
-
-      <PageTabs tabs={SETTINGS_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
-
+      >
       {rows.length === 0 ? (
         <Card>
           <EmptyState
@@ -119,7 +115,7 @@ export function WarehousesClient({
           />
         </Card>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-3">
           {rows.map(({ warehouse, lines, units, value }) => (
             <Card key={warehouse.id} className="p-3 group">
               <div className="flex items-start justify-between gap-2 mb-3">
@@ -137,7 +133,7 @@ export function WarehousesClient({
                     {warehouse.location || "—"}
                   </p>
                 </div>
-                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
+                <div className="flex items-center gap-1 shrink-0">
                   <Button
                     size="sm"
                     variant="ghost"
@@ -185,6 +181,7 @@ export function WarehousesClient({
           ))}
         </div>
       )}
+      </SettingsSection>
 
       <Modal
         open={open}

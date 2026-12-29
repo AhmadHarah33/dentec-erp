@@ -1,3 +1,4 @@
+import { DEMO } from "@/lib/demo";
 import { snapshot } from "@/lib/data/repository";
 import { accountStates, requireAccess } from "@/lib/auth/server";
 import { mailEnabled } from "@/lib/mail";
@@ -18,7 +19,9 @@ export default async function UsersPage() {
         ? "active"
         : state?.pendingInvite
           ? "invited"
-          : "none";
+          : DEMO
+            ? "active" // the demo has no passwords; everyone gets in
+            : "none";
     return { user, access, jobsCount: db.serviceJobs.filter((job) => job.technicianId === user.id).length };
   });
 

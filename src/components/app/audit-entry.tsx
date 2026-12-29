@@ -1,83 +1,61 @@
 "use client";
 
-import { useT } from "@/lib/i18n/context";
+import Link from "next/link";
 import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n/context";
 import { formatDateTime } from "@/lib/dates";
 import { Badge, Num } from "@/components/ui/primitives";
-import type { AuditRow } from "@/lib/audit";
-
-/** Fields that exist only to link records or carry bookkeeping; not worth a line. */
-const HIDDEN = new Set(["id", "lines", "parts"]);
-
-function useFieldLabel() {
-  const t = useT();
-  return (field: string) => {
-    for (const key of [`label.${field}`, `audit.field.${field}`]) {
-      const text = t(key as MessageKey);
-      if (text !== key) return text;
-    }
-    return field;
-  };
-}
-
-function useValue() {
-  const t = useT();
-  return (v: unknown): string => {
-    if (v === null || v === undefined || v === "") return "—";
-    if (typeof v === "boolean") return t(v ? "audit.yes" : "audit.no");
-    if (typeof v === "number" || typeof v === "string") return String(v);
-    const json = JSON.stringify(v);
-    return json.length > 60 ? json.slice(0, 57) + "…" : json;
-  };
-}
+import type { AuditLine } from "@/lib/audit-words";
 
 const ACTION_TONE = { insert: "success", update: "accent", delete: "danger" } as const;
 
-/** One audit-log row: when, who, what happened, and for updates the old → new values. */
+/** One line of the log: who did what to which record, when, and for a change the old value and the new. */
 export function AuditEntry({
   entry,
-  locale,
   showRecord,
 }: {
-  entry: AuditRow;
-  locale: string;
-  /** Show which record changed (the Activity page); a record's own history omits it. */
+  entry: AuditLine;
+  /** Say which record it was (the activity page); a record's own history leaves it out. */
   showRecord?: boolean;
 }) {
-  const t = useT();
-  const fieldLabel = useFieldLabel();
-  const show = useValue();
-
-  const changed = Object.keys(entry.after ?? entry.before ?? {}).filter((k) => !HIDDEN.has(k));
-  const linesChanged = !!entry.after && "lines" in entry.after;
-
+  const { t, locale } = useLocale();
+  const name = (
+    <>
+      {entry.kind} {entry.title && <bdi className="font-semibold">{entry.title}</bdi>}
+    </>
+  );
   return (
-    <div className="px-4 py-3 text-xs">
+    <li className="py-3 hairline-b last:border-b-0 text-xs">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Badge tone={ACTION_TONE[entry.action]}>{t(`audit.${entry.action}` as MessageKey)}</Badge>
-        {showRecord && (
-          <span className="font-medium">
-            {t(`audit.c.${entry.collection}` as MessageKey)}
-            {entry.label && <span className="text-muted"> · <Num>{entry.label}</Num></span>}
-          </span>
-        )}
-        <span className="text-muted">{entry.actorName || t("audit.system")}</span>
-        <Num className="text-2xs text-faint ms-auto">{formatDateTime(entry.at, locale)}</Num>
+        {showRecord &&
+          (entry.href ? (
+            <Link href={entry.href} className="hover:text-accent max-md:min-h-11 inline-flex items-center gap-1">
+              {name}
+            </Link>
+          ) : (
+            <span>{name}</span>
+          ))}
+        <span className="text-muted">
+          <bdi>{entry.who}</bdi>
+        </span>
+        <Num className="text-2xs text-muted ms-auto">{formatDateTime(entry.at, locale)}</Num>
       </div>
-
-      {entry.action === "update" && (changed.length > 0 || linesChanged) && (
-        <ul className="mt-2 space-y-1 text-2xs text-muted">
-          {changed.map((k) => (
-            <li key={k} className="flex flex-wrap gap-x-2">
-              <span className="text-ink">{fieldLabel(k)}</span>
-              <span>
-                <Num>{show(entry.before?.[k])}</Num> → <Num className="text-ink">{show(entry.after?.[k])}</Num>
-              </span>
+      {entry.changes.length > 0 && (
+        <ul className="mt-2 grid gap-1 text-2xs text-muted">
+          {entry.changes.map((c) => (
+            <li key={c.field}>
+              <span className="text-ink">{c.field}</span>
+              {c.to && (
+                <>
+                  {": "}
+                  {t("audit.fromTo", { from: `\u2068${c.from}\u2069`, to: `\u2068${c.to}\u2069` })}
+                </>
+              )}
             </li>
           ))}
-          {linesChanged && <li className="text-ink">{t("audit.linesChanged")}</li>}
         </ul>
       )}
-    </div>
+    </li>
   );
 }

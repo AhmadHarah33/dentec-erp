@@ -97,3 +97,17 @@ export function supplierForms(db: Database, role: Role, supplierId: ID): MoneyFo
 function noForms(db: Database): MoneyForms {
   return { customers: [], suppliers: [], invoices: [], people: [], base: db.settings.baseCurrency, currencies: [] };
 }
+
+/** Currencies some box or record is in: these cannot be taken off the list. */
+export function usedCurrencies(db: Database): CurrencyCode[] {
+  return [
+    ...new Set([
+      ...db.salesInvoices.map((i) => i.currency),
+      ...db.quotes.map((q) => q.currency),
+      ...db.purchaseOrders.map((o) => o.currency),
+      ...db.payments.map((p) => p.currency),
+      ...db.expenses.map((e) => e.currency),
+      ...db.cashEntries.map((c) => c.currency),
+    ]),
+  ];
+}

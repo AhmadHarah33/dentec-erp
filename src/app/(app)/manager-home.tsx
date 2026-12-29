@@ -1,4 +1,5 @@
 import type { CurrencyCode, Database } from "@/lib/data/types";
+import { placeOf, titleOf } from "@/lib/audit-words";
 import { listAudit, jobArrivals, type AuditRow } from "@/lib/audit";
 import { getI18n } from "@/lib/i18n/server";
 import { withNames, type MessageKey } from "@/lib/i18n";
@@ -131,30 +132,6 @@ export async function ManagerHome({ db, period }: { db: Database; period?: strin
   );
 }
 
-/** Where a record of each kind is opened. */
-const PLACE: Record<string, (id: string) => string> = {
-  settings: () => "/settings",
-  users: () => "/settings/users",
-  categories: () => "/categories",
-  items: () => "/products",
-  warehouses: () => "/settings/warehouses",
-  customers: () => "/customers",
-  suppliers: () => "/suppliers",
-  quotes: (id) => `/quotes/${id}`,
-  purchaseOrders: (id) => `/purchases/${id}`,
-  salesInvoices: (id) => `/invoices/${id}`,
-  payments: () => "/accounting/payments",
-  expenses: () => "/accounting/expenses",
-  serviceJobs: (id) => `/service/${id}`,
-};
-
-const LISTED: Record<string, string> = {
-  quotes: "/quotes",
-  purchaseOrders: "/purchases",
-  salesInvoices: "/invoices",
-  serviceJobs: "/service",
-};
-
 /** The log as sentences, under the day each thing happened. */
 function byDay(
   log: AuditRow[],
@@ -194,14 +171,10 @@ function byDay(
         typeof stage === "string"
           ? t("mgr.act.moved", { what, stage: t(serviceKey(stage as Parameters<typeof serviceKey>[0])) })
           : t(`mgr.act.${r.action}`, { what }),
-      // Payments have no name of their own: their label is only an id.
-      target: r.label && r.label !== r.recordId && r.collection !== "settings" ? r.label : undefined,
+      target: titleOf(r, db, locale, t) || undefined,
       amount: typeof money === "number" ? formatMoneyWhole(money, used, locale) : undefined,
       time: new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit" }).format(new Date(r.at)),
-      href:
-        r.action === "delete" && LISTED[r.collection]
-          ? LISTED[r.collection]
-          : (PLACE[r.collection]?.(r.recordId) ?? "/settings/activity"),
+      href: placeOf(r, db) ?? "/settings/activity",
     });
   }
   return days;

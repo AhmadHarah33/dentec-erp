@@ -33,6 +33,8 @@ interface DemoState {
   arrivals?: Record<string, string>;
   /** The activity log, newest first. */
   log?: AuditRow[];
+  /** User id → when they last opened the bell. */
+  bellSeen?: Record<string, string>;
 }
 
 const KEY = Symbol.for("dentec.demo-store");
@@ -151,3 +153,5 @@ export async function demoMutate<T>(fn: (db: Database) => T | Promise<T>, actor:
 }
 
 export const demoJobArrivals = (): Record<string, string> => state.arrivals ?? {};
+
+export const demoBellSeen = (): Record<string, string> => (state.bellSeen ??= {});

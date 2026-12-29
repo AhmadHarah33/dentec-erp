@@ -330,13 +330,22 @@ async function main() {
   });
 
   await check("the audit log refuses an edit and a delete", async () => {
-    const sql = postgres(url, { max: 1 });
-    try {
-      await assert.rejects(sql`update erp.audit_log set label = 'x'`);
-      await assert.rejects(sql`delete from erp.audit_log`);
-    } finally {
-      await sql.end();
-    }
+    // One connection per statement: PGlite's socket server can answer the
+    // query after a failed one with an empty reply, which looks like success.
+    const alone = async <T>(run: (sql: postgres.Sql) => Promise<T>) => {
+      const sql = postgres(url, { max: 1 });
+      try {
+        return await run(sql);
+      } finally {
+        await sql.end();
+      }
+    };
+    const all = () => alone(async (sql) => [...(await sql`select id, label from erp.audit_log order by id`)]);
+    const before = await all();
+    assert.ok(before.length > 0);
+    await assert.rejects(alone(async (sql) => sql`update erp.audit_log set label = 'x'`));
+    await assert.rejects(alone(async (sql) => sql`delete from erp.audit_log`));
+    assert.deepEqual(await all(), before);
   });
 
   await closeDb();
