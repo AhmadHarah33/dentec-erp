@@ -100,7 +100,9 @@ export function ItemsClient({
 }: Props) {
   const t = useT();
   // Courtesy only: the server action refuses on its own.
-  const canEdit = useCan("catalog", "edit");
+  const canEdit = useCan("catalog", "limited");
+  // Deleting an item and arranging the categories stay with the owner.
+  const canManage = useCan("catalog", "edit");
   const toast = useToast();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
@@ -359,7 +361,7 @@ export function ItemsClient({
               />
               {t("label.inactive")}
             </label>
-            {canEdit && (
+            {canManage && (
               <Button size="sm" onClick={openNewCategory}>
                 <IconTag />
                 {t("page.categories.new")}
@@ -384,7 +386,7 @@ export function ItemsClient({
         title={editing ? localName(editing, locale) : newLabel}
         footer={
           <>
-            {editing && (
+            {editing && canManage && (
               <Button
                 variant="danger"
                 className="me-auto"

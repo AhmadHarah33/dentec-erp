@@ -1276,7 +1276,7 @@ const tr: Record<MessageKey, string> = {
   "settings.mersis": "MERSİS no",
   "users.hint": "Kimler girebilir ve ne görür.",
   "roleHint.owner": "Her şeyi görür ve değiştirir.",
-  "roleHint.accountant": "Fatura, alış, kasa ve raporlar. Ayarları değiştiremez.",
+  "roleHint.accountant": "Fatura, alış, kasa ve raporlar; ürün ekler, fiyat değiştirir. Ayarları değiştiremez.",
   "roleHint.sales": "Teklif, fatura ve müşteriler. Alış fiyatı ve kârı görmez.",
   "roleHint.technician": "Servis, kendi teklifleri ve fatura taslakları. Alış fiyatı ve kârı görmez.",
   "roleHint.service_lead": "Tüm servis, kendi teklif ve taslakları. Alış fiyatı ve kârı görmez.",

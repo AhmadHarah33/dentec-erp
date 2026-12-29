@@ -1206,7 +1206,7 @@ const en: Record<MessageKey, string> = {
   "settings.mersis": "MERSIS number",
   "users.hint": "Who can sign in, and what they see.",
   "roleHint.owner": "Sees and changes everything.",
-  "roleHint.accountant": "Invoices, purchases, cash and reports. No settings.",
+  "roleHint.accountant": "Invoices, purchases, cash and reports; adds items and changes prices. No settings.",
   "roleHint.sales": "Quotes, invoices and customers. No purchase prices or profit.",
   "roleHint.technician": "Repairs, and their own quotes and draft invoices. No purchase prices or profit.",
   "roleHint.service_lead": "All repairs, and their own quotes and draft invoices. No purchase prices or profit.",

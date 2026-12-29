@@ -234,6 +234,14 @@ async function main() {
     t("sales cannot record a payment", !(await payOn(inv, 1)).ok);
     t("sales cannot adjust stock", !(await stock.adjustStock({ itemId: item, warehouseId: wh, qtyDelta: 1, date: today, note: "" })).ok);
     t("sales cannot edit the catalog", !(await catalog.saveItem(null, itemInput("NOPE") as never)).ok);
+    as("accountant");
+    const added = ok(await catalog.saveItem(null, itemInput("ACC-1") as never)) as string;
+    t("the accountant adds an item and changes its price", (await catalog.saveItem(added, itemInput("ACC-1", { price: 77 }) as never)).ok &&
+      (await getDb()).items.find((x) => x.id === added)!.price === 77);
+    t("the accountant cannot delete an item", !(await catalog.deleteItem(added)).ok);
+    t("the accountant cannot touch categories", !(await catalog.saveCategory(null, { nameAr: "x", nameTr: "", parentId: null, appliesTo: "both" } as never)).ok);
+    t("the accountant cannot change settings", !(await admin.updateSettings({ companyName: "x" })).ok);
+    as("sales");
     as("viewer");
     t("viewer cannot edit anything", !(await catalog.saveItem(null, itemInput("NOPE2") as never)).ok);
     as("service_lead");

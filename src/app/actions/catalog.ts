@@ -78,7 +78,7 @@ async function deleteCategoryImpl(id: string): Promise<Result> {
 /* ------------------------------------------------------------------ */
 
 async function saveItemImpl(id: string | null, input: ItemInput): Promise<Result<string>> {
-  const gate = await guard("catalog", "edit");
+  const gate = await guard("catalog", "limited");
   if (!gate.ok) return gate;
   const parsed = parse(() => itemInput(input));
   if (!parsed.ok) return parsed;

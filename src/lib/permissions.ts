@@ -35,6 +35,8 @@ const RANK: Record<Level, number> = { none: 0, own: 1, view: 2, limited: 3, edit
  * `own` on invoices: write quotes and draft invoices and see one's own; not
  * issue them (technicians, who also sell).
  * `limited` means, per area:
+ *   catalog  — add items and edit them, prices included; not delete one, nor
+ *              touch the categories (accountant)
  *   invoices — create, edit and issue drafts; not void, record payments or
  *              delete anything issued (sales)
  *   reports  — no cost, margin or stock valuation (sales, service_lead)
@@ -52,7 +54,7 @@ export const MATRIX: Record<Role, Record<Area, Level>> = {
     settings: "edit",
   },
   accountant: {
-    catalog: "view",
+    catalog: "limited",
     inventory: "view",
     customers: "edit",
     purchasing: "edit",
