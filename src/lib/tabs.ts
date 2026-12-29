@@ -35,6 +35,12 @@ export const ACCOUNTING_TABS: TabDef[] = [
   { href: "/accounting/rates", labelKey: "rates.title" },
 ];
 
+export const REPORT_TABS: TabDef[] = [
+  { href: "/reports", labelKey: "report.profit" },
+  { href: "/reports/sales", labelKey: "report.sales" },
+  { href: "/reports/stock", labelKey: "report.stock" },
+];
+
 export const SETTINGS_TABS: TabDef[] = [
   { href: "/settings", labelKey: "tab.general" },
   { href: "/settings/warehouses", labelKey: "nav.warehouses" },

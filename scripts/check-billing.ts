@@ -14,6 +14,7 @@ import { formatArabicPlural, formatArabicDuration, AR_NOUNS, countedNoun, counte
 import { buildUblPayload } from "../src/lib/billing/ubl-tr";
 import { computeTotals, taxBreakdown } from "../src/lib/money";
 import { moneyFlow, moneyMetrics, repairsNow } from "../src/lib/manager";
+import { profitByMonth, salesBy } from "../src/lib/reports";
 import { cashMove, expensesByType, forgottenRepairs, unpaidInvoices } from "../src/lib/accountant";
 import { openQuotes, quoteState } from "../src/lib/quotes";
 import { fold, found, openDrafts, quietCustomers, sellable } from "../src/lib/sales";
@@ -287,6 +288,31 @@ eq("open quotes, soonest first", openQuotes(offers, "2026-06-10").map((x) => [x.
   ["b", "expired", -1, 24], ["c", "draft", 0, 24], ["a", "sent", 10, 24],
 ]);
 eq("the last day still counts", quoteState({ status: "sent", validUntil: "2026-06-10" }, "2026-06-10"), "sent");
+
+console.log("\n-- Reports --");
+const year = {
+  items: [{ id: "m", cost: 40, itemType: "product" }],
+  serviceJobs: [],
+  salesInvoices: [
+    { ...saleOf("1", "x", "paid", "2026-01-10", "m", 2), sellerId: "u" },
+    { ...saleOf("2", "x", "issued", "2026-03-01", "m", 1), sellerId: null },
+    saleOf("3", "x", "draft", "2026-01-11", "m", 9),
+    saleOf("4", "x", "paid", "2025-12-31", "m", 9),
+  ],
+  expenses: [
+    { date: "2026-01-31", category: "rent", amount: 100, fxRate: 0.5 },
+    { date: "2026-03-05", category: "transport", amount: 7, fxRate: 1 },
+  ],
+} as unknown as Database;
+const pl = profitByMonth(year, 2026);
+const plLine = (key: string) => pl.find((r) => r.key === key)!;
+const flow = moneyFlow(year, "2026-01-01", "2026-12-31");
+eq("profit agrees with the dashboard", plLine("net").total, flow.profit);
+eq("goods by month", plLine("goods").months.slice(0, 3), [80, 0, 40]);
+eq("expenses by month, in the main currency", plLine("expenses").months.slice(0, 3), [50, 0, 7]);
+const sold = salesBy(year, "seller", "2026-01-01", "2026-12-31");
+eq("sales by seller, drafts and last year left out", sold.map((r) => [r.id, r.invoices, r.units, r.cost]), [["u", 1, 2, 80], ["", 1, 1, 40]]);
+eq("sales tables add up to the profit report", sold.reduce((s, r) => s + r.net, 0), plLine("sales").total);
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILURES`);
 process.exit(fails === 0 ? 0 : 1);

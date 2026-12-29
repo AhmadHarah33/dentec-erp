@@ -97,9 +97,9 @@ export function ListToolbar({
 
   return (
     <div className="mb-3 no-print">
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {onQuery && (
-          <div className="relative flex-1 min-w-0 md:max-w-80">
+          <div className="relative flex-1 min-w-32 md:max-w-80">
             <IconSearch
               size={18}
               className="absolute start-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none"

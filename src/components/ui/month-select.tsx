@@ -20,7 +20,7 @@ export function MonthSelect({ dates, value, onChange }: { dates: string[]; value
     [dates, value],
   );
   return (
-    <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label={t("label.month")} className="w-auto min-w-40">
+    <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label={t("label.month")} className="w-auto min-w-0 md:min-w-40">
       <option value="">{t("label.allMonths")}</option>
       {months.map((m) => (
         <option key={m} value={m}>
