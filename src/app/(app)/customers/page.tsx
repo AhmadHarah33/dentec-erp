@@ -19,7 +19,6 @@ export default async function CustomersPage() {
     <PartiesClient
       which="customers"
       title={t("page.customers.title")}
-      subtitle={t("page.customers.subtitle")}
       newLabel={t("page.customers.new")}
       rows={rows}
       currency={db.settings.baseCurrency}

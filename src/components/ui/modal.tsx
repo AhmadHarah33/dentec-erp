@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { useT } from "@/lib/i18n/context";
 import { Button } from "./primitives";
 import { IconClose } from "./icons";
+import { Grabber } from "./drawer";
 
 export function Modal({
   open,
@@ -50,9 +51,9 @@ export function Modal({
   } as const;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:p-8 no-print">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-start justify-center sm:overflow-y-auto sm:p-8 no-print">
       <div
-        className="anim-fade fixed inset-0 bg-ink/45 backdrop-blur-[2px]"
+        className="anim-fade fixed inset-0 bg-ink/35"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -61,12 +62,17 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         className={cn(
-          "anim-rise relative w-full bg-surface border border-line rounded-lg shadow-modal my-auto",
+          "relative w-full bg-surface shadow-modal flex flex-col",
+          // Phone: a sheet from the bottom that scrolls inside itself, so its
+          // buttons never leave the screen. Wider: a centred dialog.
+          "anim-sheet max-h-[92dvh] rounded-t-sheet",
+          "sm:anim-rise sm:max-h-none sm:rounded-lg sm:border sm:border-line sm:my-auto",
           widths[width],
         )}
       >
-        <div className="flex items-start justify-between gap-4 px-5 h-14 hairline-b">
-          <div className="min-w-0 self-center">
+        <Grabber />
+        <div className="flex items-center justify-between gap-4 px-4 sm:px-5 min-h-[60px] py-2 hairline-b shrink-0">
+          <div className="min-w-0">
             <h2 className="text-sm font-semibold truncate">{title}</h2>
             {description && (
               <p className="text-2xs text-muted mt-0.5 truncate">{description}</p>
@@ -76,16 +82,16 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label={t("action.close")}
-            className="self-center text-faint hover:text-ink transition-colors p-1 -me-1"
+            className="shrink-0 grid place-items-center size-11 -me-2 rounded-sm text-muted hover:text-ink hover:bg-sunken transition-colors"
           >
-            <IconClose />
+            <IconClose size={22} />
           </button>
         </div>
 
-        <div className="p-5">{children}</div>
+        <div className="p-4 sm:p-5 max-sm:overflow-y-auto overscroll-contain">{children}</div>
 
         {footer && (
-          <div className="flex items-center justify-end gap-2 px-5 h-14 hairline-t bg-sunken/60">
+          <div className="flex items-center sm:justify-end gap-2 px-4 sm:px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] hairline-t shrink-0 max-sm:[&>*]:flex-1">
             {footer}
           </div>
         )}

@@ -4,13 +4,17 @@ import { useMemo, useState } from "react";
 import type { CurrencyCode, PurchaseOrder, Supplier, Warehouse } from "@/lib/data/types";
 import { useT } from "@/lib/i18n/context";
 import { localName, PURCHASE_TONE, PURCHASE_STATUSES, purchaseKey } from "@/lib/labels";
-import { formatMoney, formatMoneyCompact } from "@/lib/money";
-import { IconCart, IconCheck, IconCoins } from "@/components/ui/icons";
+import { formatMoney } from "@/lib/money";
+import { countedPhrase } from "@/lib/plural";
+import type { Locale } from "@/lib/i18n";
+import { IconPlus } from "@/components/ui/icons";
 import { purchaseTotalBase } from "@/lib/queries";
 import { formatDate } from "@/lib/dates";
-import { PageHeader, StatTile } from "@/components/ui/page";
-import { Badge, Input, Num, Select, LinkButton } from "@/components/ui/primitives";
-import { DataTable, type Column } from "@/components/ui/table";
+import { PageHeader } from "@/components/ui/page";
+import { PageTabs } from "@/components/ui/tabs";
+import { PURCHASING_TABS } from "@/lib/tabs";
+import { Badge, Num, Select, LinkButton } from "@/components/ui/primitives";
+import { DataTable, type Column, type RowGroup } from "@/components/ui/table";
 import { Drawer, DrawerSection } from "@/components/ui/drawer";
 import { DetailRow } from "@/components/ui/page";
 import { DateInput } from "@/components/ui/date-input";
@@ -18,16 +22,18 @@ import { useCan } from "@/components/app/member-context";
 
 export function PurchasesClient({
   orders,
+  itemNames,
   suppliers,
   warehouses,
   currency,
   locale,
 }: {
   orders: PurchaseOrder[];
+  itemNames: Record<string, string>;
   suppliers: Supplier[];
   warehouses: Warehouse[];
   currency: CurrencyCode;
-  locale: string;
+  locale: Locale;
 }) {
   const t = useT();
   const canEdit = useCan("purchasing", "edit");
@@ -51,34 +57,39 @@ export function PurchasesClient({
     [orders, status, from, to],
   );
 
-  const totalValue = useMemo(() => rows.reduce((s, o) => s + purchaseTotalBase(o), 0), [rows]);
-  const orderedCount = useMemo(() => rows.filter((o) => o.status === "ordered").length, [rows]);
+  const waiting = useMemo(
+    () => orders.filter((o) => o.status === "ordered" || o.status === "partial"),
+    [orders],
+  );
+
+  // What is still on its way comes before what has arrived.
+  const groups: RowGroup[] = (["partial", "ordered", "draft", "received", "cancelled"] as const).map(
+    (s) => ({ key: s, label: t(purchaseKey(s)), tone: PURCHASE_TONE[s] }),
+  );
 
   const columns: Column<PurchaseOrder>[] = [
     {
+      key: "supplier",
+      header: t("label.supplier"),
+      sort: (r) => supplierById.get(r.supplierId)?.name ?? "",
+      search: (r) => `${supplierById.get(r.supplierId)?.name ?? ""} ${r.number}`,
+      render: (r) => supplierById.get(r.supplierId)?.name ?? "—",
+    },
+    {
       key: "number",
       header: t("label.number"),
-      width: "100px",
-      secondary: true,
+      width: "140px",
+      phone: "meta",
       sort: (r) => r.number,
-      search: (r) => r.number,
-      render: (r) => <Num className="font-medium">{r.number}</Num>,
+      render: (r) => <Num className="text-muted text-2xs">{r.number}</Num>,
     },
     {
       key: "date",
       header: t("label.date"),
       width: "110px",
-      secondary: true,
+      phone: "meta",
       sort: (r) => r.date,
-      search: (r) => r.date,
       render: (r) => <Num className="text-muted text-2xs">{formatDate(r.date, locale)}</Num>,
-    },
-    {
-      key: "supplier",
-      header: t("label.supplier"),
-      sort: (r) => supplierById.get(r.supplierId)?.name ?? "",
-      search: (r) => supplierById.get(r.supplierId)?.name ?? "",
-      render: (r) => supplierById.get(r.supplierId)?.name ?? "—",
     },
     {
       key: "warehouse",
@@ -114,7 +125,7 @@ export function PurchasesClient({
       width: "120px",
       align: "end",
       sort: (r) => purchaseTotalBase(r),
-      render: (r) => <Num className="font-medium">{money(purchaseTotalBase(r))}</Num>,
+      render: (r) => <Num className="font-semibold">{money(purchaseTotalBase(r))}</Num>,
     },
   ];
 
@@ -122,38 +133,40 @@ export function PurchasesClient({
     <>
       <PageHeader
         title={t("page.purchases.title")}
-        subtitle={t("page.purchases.subtitle")}
-        actions={
-          canEdit && (
-            <LinkButton href="/purchases/new" variant="primary">
-              {t("page.purchases.new")}
-            </LinkButton>
+        subtitle={
+          waiting.length > 0 ? (
+            <>
+              {t("lead.awaitingDelivery", { d: countedPhrase(locale, "order", waiting.length) })}
+              {" "}
+              <Num className="font-semibold text-ink">
+                {money(waiting.reduce((s, o) => s + purchaseTotalBase(o), 0))}
+              </Num>
+            </>
+          ) : (
+            t("page.purchases.subtitle")
           )
         }
       />
-
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-        <StatTile label={t("nav.purchases")} value={String(rows.length)} icon={IconCart} />
-        <StatTile
-          label={t("label.total")}
-          value={formatMoneyCompact(totalValue, currency, locale)}
-          icon={IconCoins}
-        />
-        <StatTile
-          label={t("status.ordered")}
-          value={String(orderedCount)}
-          icon={IconCheck}
-          tone={orderedCount > 0 ? "accent" : "success"}
-          chip={orderedCount === 0 ? t("dash.tileGood") : undefined}
-        />
-      </div>
+      <PageTabs tabs={PURCHASING_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
 
       <DataTable
         rows={rows}
         columns={columns}
         rowKey={(r) => r.id}
         onRowClick={(r) => setViewing(r)}
-        pageSize={40}
+        avatar={(r) => supplierById.get(r.supplierId)?.name ?? "—"}
+        groups={groups}
+        groupOf={(r) => r.status}
+        folded={["cancelled"]}
+        filtersActive={Boolean(status || from || to)}
+        action={
+          canEdit && (
+            <LinkButton href="/purchases/new" variant="primary">
+              <IconPlus size={18} />
+              {t("page.purchases.new")}
+            </LinkButton>
+          )
+        }
         emptyTitle={t("empty.purchases")}
         filters={
           <>
@@ -228,9 +241,10 @@ export function PurchasesClient({
 
             <DrawerSection title={t("label.lines")}>
               {viewing.lines.map((line) => (
-                <DetailRow key={line.id} label={line.description || "—"}>
+                <DetailRow key={line.id} label={line.description || (line.itemId && itemNames[line.itemId]) || "—"}>
                   <Num>
-                    {line.qty} × {money(line.unitPrice)}
+                    {/* Prices are in the order's own currency, not the books'. */}
+                    {line.qty} × {formatMoney(line.unitPrice, viewing.currency, locale)}
                   </Num>
                 </DetailRow>
               ))}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, useEffect, useRef } from "react";
 import type {
   Customer,
   CurrencyCode,
@@ -75,6 +75,11 @@ export function JobClient({
   locale: string;
 }) {
   const t = useT();
+  // Keeps the current step in view on a phone, where the strip scrolls.
+  const currentStep = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    currentStep.current?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [job.status]);
   // A technician runs the job; raising its invoice and ordering its parts
   // belong to other areas of the permission table.
   const canEdit = useCan("service", "edit");
@@ -282,10 +287,11 @@ export function JobClient({
           return (
             <button
               key={status}
+              ref={isCurrentStatus ? currentStep : undefined}
               onClick={() => submitChangeStatus(status)}
               aria-current={isCurrentStatus ? "step" : undefined}
               className={`
-                flex-shrink-0 h-10 px-3.5 rounded-sm border text-xs font-medium
+                flex-shrink-0 h-11 md:h-10 px-3.5 rounded-sm border text-xs font-medium
                 transition-colors
                 ${
                   isCurrentStatus

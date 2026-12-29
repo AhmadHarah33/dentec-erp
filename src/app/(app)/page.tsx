@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { snapshot } from "@/lib/data/repository";
 import { getI18n } from "@/lib/i18n/server";
 import { requireMember } from "@/lib/auth/server";
@@ -10,13 +11,13 @@ import {
   overdueInvoices,
   openServiceJobs,
   paymentBase,
-  purchaseTotalBase,
   salesByItem,
   salesByMonth,
   totalReceivables,
 } from "@/lib/queries";
-import { formatMoney, formatMoneyCompact, formatNumber } from "@/lib/money";
+import { formatMoney, formatNumber } from "@/lib/money";
 import {
+  daysBetween,
   daysOverdue,
   formatDateLong,
   formatMonth,
@@ -26,23 +27,22 @@ import {
   today,
 } from "@/lib/dates";
 import { PageHeader, EmptyState } from "@/components/ui/page";
-import { Card, LinkButton, Num } from "@/components/ui/primitives";
+import { Avatar, Badge, LinkButton, Num } from "@/components/ui/primitives";
 import {
-  KpiTile,
-  DashCard,
+  FigureRow,
+  HomeSection,
   PeriodToggle,
+  QuickAction,
   RankedList,
-  AttentionCard,
-  AttentionRow,
+  WaitingRow,
 } from "@/components/ui/dashboard";
 import { TrendBars } from "@/components/ui/dashboard-chart";
 import {
   IconCart,
-  IconCheck,
-  IconCoins,
   IconDocument,
   IconLayers,
-  IconPlus,
+  IconReceipt,
+  IconUsers,
   IconWrench,
 } from "@/components/ui/icons";
 import { SERVICE_TONE, serviceKey } from "@/lib/labels";
@@ -50,18 +50,18 @@ import { SetupChecklist } from "@/components/app/setup-checklist";
 import { countedPhrase, type CountedNoun } from "@/lib/plural";
 
 /**
- * The dashboard is a queue, not a report.
+ * The home page is a queue, not a report.
  *
- * The tiles are the things that can be wrong, the middle band is the work
- * waiting on you — each row a link straight to the record that clears it —
- * and performance sits below, because "how was last month" is never the
+ * Top to bottom: the few things this person records all day, the single most
+ * pressing record with the button that clears it, then counts of what else is
+ * waiting, each one opening exactly those rows. How the month is going sits to
+ * the side on a desktop and below on a phone, because that is never the
  * question you open the app to answer.
  *
- * The view role reorders this and nothing else. Accounting leads with money
- * and drops the workshop; service leads with the workshop and drops revenue
- * figures it has no use for. The focus follows the signed-in person's role
- * (`dashboardFocus`); what each role may open is enforced by the pages and
- * actions themselves, and the buttons here only offer what the role can do.
+ * What leads depends on the person's role (`dashboardFocus`): money for the
+ * owner and the accountant, the workshop for a technician. What each role may
+ * open is enforced by the pages and actions themselves; this page only offers
+ * what the role can do.
  */
 export default async function DashboardPage({
   searchParams,
@@ -78,7 +78,6 @@ export default async function DashboardPage({
   const trendMonths = period === "6" ? 6 : 12;
 
   const money = (n: number) => formatMoney(n, baseCurrency, locale);
-  const compact = (n: number) => formatMoneyCompact(n, baseCurrency, locale);
   const count = (n: number) => formatNumber(n, locale, 0);
 
   const index = buildStockIndex(db.stockMoves);
@@ -90,7 +89,6 @@ export default async function DashboardPage({
   /* ---- Attention -------------------------------------------------- */
 
   const overdue = overdueInvoices(db);
-  const overdueAmount = overdue.reduce((s, i) => s + invoiceOutstanding(i, db.payments), 0);
   const oldestOverdue = overdue.length > 0 ? daysOverdue(overdue[0].dueDate) : 0;
 
   const low = lowStock(db.items, index);
@@ -105,7 +103,8 @@ export default async function DashboardPage({
   const pendingPOs = db.purchaseOrders.filter(
     (p) => p.status === "ordered" || p.status === "partial",
   );
-  const pendingValue = pendingPOs.reduce((s, p) => s + purchaseTotalBase(p), 0);
+  const readyJobs = jobs.filter((j) => j.status === "done").length;
+  const drafts = db.salesInvoices.filter((i) => i.status === "draft").length;
 
   /* ---- Money ------------------------------------------------------ */
 
@@ -125,340 +124,197 @@ export default async function DashboardPage({
     .reduce((s, p) => s + paymentBase(p), 0);
 
   const receivables = totalReceivables(db);
-  const stockTotal = stockValue(db.items, index);
   const trend = salesByMonth(db.salesInvoices, trendMonths);
-  const yearTotal = trend.reduce((s, p) => s + p.sales, 0);
-  const peakSales = Math.max(...trend.map((p) => p.sales), 0);
-  const top = salesByItem(db).slice(0, 6);
+  const top = salesByItem(db).slice(0, 5);
 
-    /** A counted phrase, digits and noun — see `src/lib/plural.ts`. */
+  /** A counted phrase, digits and noun — see `src/lib/plural.ts`. */
   const counted = (noun: CountedNoun, n: number) => ({
     d: countedPhrase(locale, noun, n),
   });
 
-const itemName = (item: { nameAr: string; nameTr: string }) =>
+  const itemName = (item: { nameAr: string; nameTr: string }) =>
     locale === "tr" && item.nameTr ? item.nameTr : item.nameAr;
   const customerName = (id: string) => db.customers.find((c) => c.id === id)?.name ?? "—";
 
   /* ---- What this role leads with ---------------------------------- */
 
-  const showMoney = role !== "service" && (allowed("finance", "view") || allowed("invoices", "view"));
+  const showMoney = role !== "service" && allowed("invoices", "view");
+  const lateInvoice = showMoney ? overdue[0] : undefined;
 
-  const overdueTile = (
-    <KpiTile
-      key="overdue"
-      label={t("dash.overdueAmount")}
-      value={compact(overdueAmount)}
-      icon={IconCoins}
-      href="/accounting"
-      tone={overdue.length > 0 ? "danger" : "success"}
-      chip={overdue.length > 0 ? t("dash.tileBad") : t("dash.tileGood")}
-      meta={overdue.length > 0 ? t("dash.oldestOverdue", counted("day", oldestOverdue)) : undefined}
-    />
-  );
+  // A technician's own work first; anyone else sees the job that waited longest.
+  const mine = jobs.filter((j) => j.technicianId === member.user.id);
+  const workable = (role === "service" && mine.length > 0 ? mine : jobs)
+    .filter((j) => j.status !== "done")
+    .sort((a, b) =>
+      a.status === b.status || (a.status !== "in_progress" && b.status !== "in_progress")
+        ? a.date.localeCompare(b.date)
+        : a.status === "in_progress"
+          ? -1
+          : 1,
+    );
+  const leadJob = lateInvoice ? undefined : workable[0];
+  const canWork = allowed("service", "edit");
 
-  const lowStockTile = (
-    <KpiTile
-      key="low"
-      label={t("dash.belowMinimum")}
-      value={count(low.length)}
-      icon={IconLayers}
-      href="/inventory"
-      tone={outOfStock > 0 ? "danger" : low.length > 0 ? "warn" : "success"}
-      chip={
-        outOfStock > 0
-          ? t("dash.tileCritical")
-          : low.length > 0
-            ? t("dash.tileWatch")
-            : t("dash.tileGood")
-      }
-      meta={outOfStock > 0 ? t("dash.outOfStock", { n: outOfStock }) : undefined}
-    />
-  );
+  const waiting = [
+    overdue.length > 1 &&
+      showMoney && {
+        n: overdue.length,
+        label: t("dash.overdueInvoices"),
+        action: t("action.view"),
+        href: "/invoices?status=overdue",
+        tone: "danger" as const,
+      },
+    low.length > 0 && {
+      n: low.length,
+      label: t("home.toReorder"),
+      action: allowed("purchasing", "edit") ? t("home.order") : t("action.view"),
+      href: "/inventory?low=1",
+      tone: outOfStock > 0 ? ("danger" as const) : ("warn" as const),
+    },
+    awaitingParts > 0 && {
+      n: awaitingParts,
+      label: t("home.jobsAwaitingParts"),
+      action: t("action.view"),
+      href: "/service",
+      tone: "warn" as const,
+    },
+    readyJobs > 0 && {
+      n: readyJobs,
+      label: t("home.jobsReady"),
+      action: canWork ? t("home.deliver") : t("action.view"),
+      href: "/service",
+      tone: "ink" as const,
+    },
+    drafts > 0 &&
+      showMoney && {
+        n: drafts,
+        label: t("home.draftInvoices"),
+        action: t("home.review"),
+        href: "/invoices?status=draft",
+        tone: "ink" as const,
+      },
+    pendingPOs.length > 0 &&
+      allowed("purchasing", "view") && {
+        n: pendingPOs.length,
+        label: t("dash.pendingPurchases"),
+        action: t("action.view"),
+        href: "/purchases",
+        tone: "ink" as const,
+      },
+  ].filter((x) => x !== false);
 
-  const jobsTile = (
-    <KpiTile
-      key="jobs"
-      label={t("dash.openJobsCount")}
-      value={count(jobs.length)}
-      icon={IconWrench}
-      href="/service"
-      tone={awaitingParts > 0 ? "warn" : jobs.length > 0 ? "accent" : "success"}
-      chip={
-        awaitingParts > 0
-          ? t("dash.tileWatch")
-          : jobs.length === 0
-            ? t("dash.tileGood")
-            : undefined
-      }
-      meta={awaitingParts > 0 ? t("dash.awaitingParts", { n: awaitingParts }) : undefined}
-    />
-  );
+  const actions = [
+    allowed("invoices", "limited") && {
+      href: "/invoices/new",
+      label: t("home.invoice"),
+      icon: <IconDocument size={24} />,
+    },
+    allowed("finance", "edit") && {
+      href: "/accounting?new=expense",
+      label: t("home.expense"),
+      icon: <IconReceipt size={24} />,
+    },
+    canWork && {
+      href: "/service?new=job",
+      label: t("home.job"),
+      icon: <IconWrench size={24} />,
+    },
+    allowed("purchasing", "edit") &&
+      !canWork && {
+        href: "/purchases/new",
+        label: t("dash.newPurchase"),
+        icon: <IconCart size={24} />,
+      },
+    { href: "/inventory", label: t("nav.stock"), icon: <IconLayers size={24} /> },
+    { href: "/customers", label: t("nav.customers"), icon: <IconUsers size={24} /> },
+  ]
+    .filter((x) => x !== false)
+    .slice(0, 4);
 
-  const purchasesTile = (
-    <KpiTile
-      key="po"
-      label={t("dash.pendingPurchases")}
-      value={count(pendingPOs.length)}
-      icon={IconCart}
-      href="/purchases"
-      tone={pendingPOs.length > 0 ? "accent" : "success"}
-      chip={pendingPOs.length === 0 ? t("dash.tileGood") : undefined}
-      meta={
-        pendingPOs.length > 0 ? t("dash.pendingValue", { v: compact(pendingValue) }) : undefined
-      }
-    />
-  );
-
-  const tiles =
-    role === "accounting"
-      ? [
-          overdueTile,
-          <KpiTile
-            key="recv"
-            label={t("dash.receivables")}
-            value={compact(receivables)}
-            icon={IconDocument}
-            href="/accounting"
-            tone="accent"
-          />,
-          <KpiTile
-            key="cash"
-            label={t("page.accounting.cashIn")}
-            value={compact(collected)}
-            icon={IconCoins}
-            href="/accounting"
-            tone="success"
-            meta={t("report.thisMonth")}
-          />,
-          purchasesTile,
-        ]
-      : role === "service"
-        ? [
-            jobsTile,
-            <KpiTile
-              key="await"
-              label={t("service.awaiting_parts")}
-              value={count(awaitingParts)}
-              icon={IconLayers}
-              href="/service"
-              tone={awaitingParts > 0 ? "warn" : "success"}
-              chip={awaitingParts > 0 ? t("dash.tileWatch") : t("dash.tileGood")}
-            />,
-            lowStockTile,
-            <KpiTile
-              key="done"
-              label={t("service.delivered")}
-              value={count(deliveredThisMonth)}
-              icon={IconCheck}
-              href="/service"
-              tone="success"
-              meta={t("report.thisMonth")}
-            />,
-          ]
-        : [overdueTile, lowStockTile, jobsTile, purchasesTile];
-
-  const overdueList = (
-    <AttentionCard
-      key="overdue"
-      title={t("dash.overdueInvoices")}
-      count={overdue.length}
-      href="/accounting"
-      viewAllLabel={t("dash.viewAll")}
-      emptyTitle={t("empty.none")}
-    >
-      {overdue.slice(0, 5).map((inv) => (
-        <AttentionRow
-          key={inv.id}
-          href={"/invoices/" + inv.id}
-          title={customerName(inv.customerId)}
-          subtitle={inv.number + " · " + t("dash.daysLate", counted("day", daysOverdue(inv.dueDate)))}
-          value={money(invoiceOutstanding(inv, db.payments))}
-          valueTone="danger"
-        />
-      ))}
-    </AttentionCard>
-  );
-
-  const lowList = (
-    <AttentionCard
-      key="low"
-      title={t("dash.belowMinimum")}
-      count={low.length}
-      href="/inventory"
-      viewAllLabel={t("dash.viewAll")}
-      emptyTitle={t("empty.none")}
-    >
-      {low.slice(0, 5).map((row) => (
-        <AttentionRow
-          key={row.item.id}
-          href="/inventory"
-          title={itemName(row.item)}
-          subtitle={row.item.sku}
-          value={count(row.qty)}
-          valueTone={row.health === "out" ? "danger" : "warn"}
-        />
-      ))}
-    </AttentionCard>
-  );
-
-  const jobsList = (
-    <AttentionCard
-      key="jobs"
-      title={t("dash.openJobs")}
-      count={jobs.length}
-      href="/service"
-      viewAllLabel={t("dash.viewAll")}
-      emptyTitle={t("empty.none")}
-    >
-      {jobs.slice(0, 5).map((job) => (
-        <AttentionRow
-          key={job.id}
-          href={"/service/" + job.id}
-          title={job.machineLabel || customerName(job.customerId)}
-          status={t(serviceKey(job.status))}
-          statusTone={SERVICE_TONE[job.status]}
-        />
-      ))}
-    </AttentionCard>
-  );
-
-  const purchasesList = (
-    <AttentionCard
-      key="po"
-      title={t("dash.pendingPurchases")}
-      count={pendingPOs.length}
-      href="/purchases"
-      viewAllLabel={t("dash.viewAll")}
-      emptyTitle={t("empty.none")}
-    >
-      {pendingPOs.slice(0, 5).map((po) => (
-        <AttentionRow
-          key={po.id}
-          href={"/purchases/" + po.id}
-          title={db.suppliers.find((s) => s.id === po.supplierId)?.name ?? "—"}
-          value={money(purchaseTotalBase(po))}
-        />
-      ))}
-    </AttentionCard>
-  );
-
-  const lists =
-    role === "accounting"
-      ? [
-          { node: overdueList, empty: overdue.length === 0 },
-          { node: purchasesList, empty: pendingPOs.length === 0 },
-        ]
-      : role === "service"
-        ? [
-            { node: jobsList, empty: jobs.length === 0 },
-            { node: lowList, empty: low.length === 0 },
-          ]
-        : [
-            { node: overdueList, empty: overdue.length === 0 },
-            { node: lowList, empty: low.length === 0 },
-            { node: jobsList, empty: jobs.length === 0 },
-          ];
-
-  const nothingWaiting = lists.every((l) => l.empty);
-  const listCols = lists.length === 2 ? "lg:grid-cols-2" : "lg:grid-cols-3";
+  const card = "border border-line rounded-lg shadow-card p-4";
 
   return (
     <>
       <PageHeader
-        title={t("dash.title")}
+        title={`${t("dash.greeting")}${locale === "ar" ? "،" : ","} ${member.user.name.split(" ")[0]}`}
         subtitle={formatDateLong(now, locale)}
-        actions={
-          <>
-            {role === "service" || !allowed("invoices", "limited") ? (
-              allowed("service", "edit") && (
-                <LinkButton href="/service" variant="primary">
-                  <IconPlus />
-                  {t("dash.newJob")}
-                </LinkButton>
-              )
-            ) : (
-              <LinkButton href="/invoices/new" variant="primary">
-                <IconPlus />
-                {t("dash.newInvoice")}
-              </LinkButton>
-            )}
-            {/* cn() is a plain join, so a `hidden` utility on LinkButton would
-                lose to the `inline-flex` in its base class. Wrap instead. */}
-            <span className="hidden sm:flex items-center gap-2">
-              {role === "accounting" && allowed("finance", "edit") && (
-                <LinkButton href="/accounting">{t("page.accounting.newPayment")}</LinkButton>
-              )}
-              {role !== "accounting" && allowed("purchasing", "edit") && (
-                <LinkButton href="/purchases/new">{t("dash.newPurchase")}</LinkButton>
-              )}
-              {role === "owner" && allowed("service", "edit") && (
-                <LinkButton href="/service">{t("dash.newJob")}</LinkButton>
-              )}
-            </span>
-          </>
-        }
       />
 
       {denied && (
-        <p role="status" className="text-xs text-warn bg-warn-soft border border-warn-line rounded-sm px-4 py-3 mb-6">
+        <p role="status" className="text-xs text-warn bg-warn-soft rounded-sm px-4 py-3 mb-6">
           {t("auth.denied")}
         </p>
       )}
 
       {member.role === "owner" && <SetupChecklist db={db} t={t} />}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">{tiles}</div>
-
-      <h2 className="text-sm font-semibold mb-4">{t("dash.needsAttention")}</h2>
-
-      {nothingWaiting ? (
-        <Card className="mb-8">
-          <EmptyState title={t("dash.allClear")} hint={t("dash.allClearHint")} />
-        </Card>
-      ) : (
-        <div className={"grid grid-cols-1 gap-4 mb-8 " + listCols}>{lists.map((l) => l.node)}</div>
-      )}
-
-      {showMoney ? (
-        <>
-          <h2 className="text-sm font-semibold mb-4">{t("dash.performance")}</h2>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-            <KpiTile
-              label={t("dash.salesThisMonth")}
-              value={compact(monthSales)}
-              delta={monthSales > 0 ? delta : undefined}
-              meta={
-                monthSales > 0 && delta !== undefined
-                  ? t("dash.vsSamePeriod")
-                  : t("dash.fromInvoices", counted("invoice", monthInvoices.length))
-              }
-              href="/invoices"
-            />
-            <KpiTile
-              label={t("dash.collectedThisMonth")}
-              value={compact(collected)}
-              href="/accounting"
-            />
-            <KpiTile
-              label={t("dash.receivables")}
-              value={compact(receivables)}
-              href="/accounting"
-            />
-            {seesCost(member.role) && (
-              <KpiTile
-                label={t("dash.stockValue")}
-                value={compact(stockTotal)}
-                meta={t("dash.atStandardCost")}
-                href="/inventory"
-              />
-            )}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_330px] gap-x-14 gap-y-8 items-start">
+        <div className="min-w-0 flex flex-col gap-8">
+          <div className="grid grid-cols-4 gap-1">
+            {actions.map((a) => (
+              <QuickAction key={a.href} {...a} />
+            ))}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <DashCard
-              className="lg:col-span-2"
+          {lateInvoice && (
+            <section className={card} aria-label={t("home.mostImportant")}>
+              <div className="flex items-center gap-2 text-2xs text-muted">
+                <Badge tone="danger">{t("dash.daysLate", counted("day", oldestOverdue))}</Badge>
+                {t("home.mostImportant")}
+              </div>
+              <h2 className="mt-2 text-xl font-semibold text-balance">
+                <bdi>{customerName(lateInvoice.customerId)}</bdi>{" "}
+                {t("home.owes")} <Num>{money(invoiceOutstanding(lateInvoice, db.payments))}</Num>
+              </h2>
+              <p className="text-2xs text-muted mt-0.5">
+                {t("home.invoice")} <Num>{lateInvoice.number}</Num>
+              </p>
+              <div className="flex gap-2 mt-3.5 [&>*]:flex-1">
+                {allowed("finance", "edit") && (
+                  <LinkButton href={`/invoices/${lateInvoice.id}?new=payment`} variant="primary">
+                    {t("action.recordPayment")}
+                  </LinkButton>
+                )}
+                <LinkButton href={"/invoices/" + lateInvoice.id}>{t("home.openInvoice")}</LinkButton>
+              </div>
+            </section>
+          )}
+
+          {leadJob && (
+            <section className={card} aria-label={t("home.mostImportant")}>
+              <div className="flex items-center gap-2 text-2xs text-muted">
+                <Badge tone={SERVICE_TONE[leadJob.status]}>{t(serviceKey(leadJob.status))}</Badge>
+                {t("service.daysOpen", counted("day", daysBetween(leadJob.date, now)))}
+              </div>
+              <h2 className="mt-2 text-xl font-semibold text-balance">
+                {leadJob.machineLabel || leadJob.reportedFault || customerName(leadJob.customerId)}
+              </h2>
+              <p className="text-2xs text-muted mt-0.5">
+                <bdi>{customerName(leadJob.customerId)}</bdi>
+              </p>
+              {leadJob.machineLabel && leadJob.reportedFault && <p className="text-xs mt-2">{leadJob.reportedFault}</p>}
+              <div className="flex gap-2 mt-3.5 [&>*]:flex-1">
+                <LinkButton href={"/service/" + leadJob.id} variant="primary">
+                  {t("home.openJob")}
+                </LinkButton>
+              </div>
+            </section>
+          )}
+
+          <HomeSection title={t("home.waiting")}>
+            {waiting.length === 0 ? (
+              <EmptyState compact title={t("dash.allClear")} hint={t("dash.allClearHint")} />
+            ) : (
+              <ul>
+                {waiting.map((w) => (
+                  <WaitingRow key={w.label} {...w} />
+                ))}
+              </ul>
+            )}
+          </HomeSection>
+
+          {showMoney && (
+            <HomeSection
               title={t("dash.salesTrend")}
               action={
                 <PeriodToggle
@@ -472,59 +328,114 @@ const itemName = (item: { nameAr: string; nameTr: string }) =>
                 />
               }
             >
-              {/* The card leads with the figure the shape is made of. */}
-              <div className="flex items-baseline gap-2 mb-6">
-                <Num className="text-2xl font-bold tracking-tight leading-none">
-                  {compact(yearTotal)}
-                </Num>
-                <span className="text-2xs text-muted">{t("dash.periodTotal")}</span>
-              </div>
-              <TrendBars
-                points={trend.map((p) => ({
-                  label: formatMonth(p.month, locale),
-                  tick: formatMonthTick(p.month, locale),
-                  value: p.sales,
-                  meta: t("dash.fromInvoices", counted("invoice", p.count)),
-                  highlight: p.month === thisMonth || (p.sales === peakSales && p.sales > 0),
-                }))}
-                currency={baseCurrency}
-                locale={locale}
-              />
-            </DashCard>
-
-            <DashCard title={t("dash.topItems")}>
-              {top.length === 0 ? (
-                <EmptyState compact title={t("empty.invoices")} />
-              ) : (
-                <RankedList
-                  points={top.map((r) => ({
-                    label: r.item ? itemName(r.item) : "—",
-                    value: r.revenue,
+              <div className="pt-6">
+                <TrendBars
+                  points={trend.map((p) => ({
+                    label: formatMonth(p.month, locale),
+                    tick: formatMonthTick(p.month, locale),
+                    value: p.sales,
+                    meta: t("dash.fromInvoices", counted("invoice", p.count)),
+                    highlight: p.month === thisMonth,
                   }))}
                   currency={baseCurrency}
                   locale={locale}
                 />
+              </div>
+            </HomeSection>
+          )}
+
+          {!showMoney && jobs.length > 0 && (
+            <HomeSection title={t("dash.openJobs")} href="/service" linkLabel={t("dash.viewAll")}>
+              <ul>
+                {workable.slice(0, 6).map((job) => (
+                  <li key={job.id}>
+                    <Link
+                      href={"/service/" + job.id}
+                      className="flex items-center gap-3 min-h-16 py-2 hairline-b hover:bg-sunken transition-colors"
+                    >
+                      <Avatar name={customerName(job.customerId)} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs font-medium truncate">
+                          {job.machineLabel || job.reportedFault || customerName(job.customerId)}
+                        </span>
+                        <span className="block text-2xs text-muted truncate">
+                          {customerName(job.customerId)}
+                        </span>
+                      </span>
+                      <Badge tone={SERVICE_TONE[job.status]}>{t(serviceKey(job.status))}</Badge>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </HomeSection>
+          )}
+        </div>
+
+        <div className="min-w-0 flex flex-col gap-8">
+          {showMoney ? (
+            <>
+              <HomeSection
+                title={t("home.thisMonth")}
+                href={allowed("finance", "view") ? "/accounting" : undefined}
+                linkLabel={t("nav.accounting")}
+              >
+                <FigureRow
+                  label={t("nav.sales")}
+                  value={money(monthSales)}
+                  delta={monthSales > 0 ? delta : undefined}
+                  meta={monthSales > 0 && delta !== undefined ? t("dash.vsSamePeriod") : undefined}
+                />
+                <FigureRow label={t("home.collected")} value={money(collected)} />
+                <FigureRow label={t("home.owedByCustomers")} value={money(receivables)} />
+                {seesCost(member.role) && (
+                  <FigureRow
+                    label={t("dash.stockValue")}
+                    value={money(stockValue(db.items, index))}
+                    meta={t("dash.atStandardCost")}
+                  />
+                )}
+              </HomeSection>
+              {top.length > 0 && (
+                <HomeSection title={t("dash.topItems")}>
+                  <div className="pt-3">
+                    <RankedList
+                      points={top.map((r) => ({
+                        label: r.item ? itemName(r.item) : "—",
+                        value: r.revenue,
+                      }))}
+                      currency={baseCurrency}
+                      locale={locale}
+                    />
+                  </div>
+                </HomeSection>
               )}
-            </DashCard>
-          </div>
-        </>
-      ) : (
-        /* Service gets the stock picture where the money picture would be. */
-        <>
-          <h2 className="text-sm font-semibold mb-4">{t("dash.performance")}</h2>
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-            {seesCost(member.role) && (
-              <KpiTile
-                label={t("dash.stockValue")}
-                value={compact(stockTotal)}
-                meta={t("dash.atStandardCost")}
-              />
-            )}
-            <KpiTile label={t("dash.pendingPurchases")} value={count(pendingPOs.length)} />
-            <KpiTile label={t("service.delivered")} value={count(deliveredThisMonth)} />
-          </div>
-        </>
-      )}
+            </>
+          ) : (
+            <>
+              <HomeSection title={t("home.thisMonth")}>
+                <FigureRow label={t("home.jobsDelivered")} value={count(deliveredThisMonth)} />
+                <FigureRow label={t("dash.openJobs")} value={count(jobs.length)} />
+              </HomeSection>
+              {low.length > 0 && (
+                <HomeSection
+                  title={t("dash.belowMinimum")}
+                  href="/inventory?low=1"
+                  linkLabel={t("dash.viewAll")}
+                >
+                  {low.slice(0, 5).map((row) => (
+                    <FigureRow
+                      key={row.item.id}
+                      label={itemName(row.item)}
+                      value={count(row.qty)}
+                      tone={row.health === "out" ? "danger" : "warn"}
+                    />
+                  ))}
+                </HomeSection>
+              )}
+            </>
+          )}
+        </div>
+      </div>
     </>
   );
 }

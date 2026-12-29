@@ -19,7 +19,6 @@ export default async function SuppliersPage() {
     <PartiesClient
       which="suppliers"
       title={t("page.suppliers.title")}
-      subtitle={t("page.suppliers.subtitle")}
       newLabel={t("page.suppliers.new")}
       rows={rows}
       currency={db.settings.baseCurrency}

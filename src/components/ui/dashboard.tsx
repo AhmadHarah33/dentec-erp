@@ -3,51 +3,132 @@ import Link from "next/link";
 import type { CurrencyCode } from "@/lib/data/types";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
-import { Dot, Num, type Tone } from "./primitives";
-import { ListCard, StatTile } from "./page";
+import { LinkButton, Num } from "./primitives";
 
-/**
- * Dashboard building blocks.
- *
- * These used to be a second visual system — ring shadows, tinted head bands,
- * uppercase micro-labels — that made the landing page look unlike every page
- * behind it. They are now thin names over the shared kit, so the dashboard
- * and the pages it links to read as one product.
- */
-
-/** The dashboard's KPI tile is the app's KPI tile. */
-export const KpiTile = StatTile;
-
-/** A titled card for the dashboard's chart and ranking panels. */
-export function DashCard({
+/** A quiet heading over unboxed content. The home page is made of these. */
+export function HomeSection({
   title,
-  meta,
+  href,
+  linkLabel,
   action,
   children,
-  className,
 }: {
   title: string;
-  meta?: string;
+  href?: string;
+  linkLabel?: string;
   action?: ReactNode;
   children: ReactNode;
-  className?: string;
 }) {
   return (
-    <section
-      className={cn(
-        "border border-line bg-surface rounded-lg shadow-card flex flex-col min-w-0",
-        className,
-      )}
-    >
-      <div className="flex items-center justify-between gap-3 px-4 sm:px-5 min-h-12 py-2 hairline-b">
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold truncate">{title}</h2>
-          {meta && <p className="text-2xs text-faint truncate">{meta}</p>}
-        </div>
+    <section className="min-w-0">
+      <div className="flex items-center justify-between gap-3 min-h-11">
+        <h2 className="text-xs font-semibold text-muted">{title}</h2>
+        {href && (
+          <Link
+            href={href}
+            className="text-2xs text-muted hover:text-ink h-11 inline-flex items-center px-1"
+          >
+            {linkLabel}
+          </Link>
+        )}
         {action}
       </div>
-      <div className="p-4 sm:p-5 flex-1">{children}</div>
+      {children}
     </section>
+  );
+}
+
+/** Something recorded many times a day: a glyph and one word, no box. */
+export function QuickAction({
+  href,
+  label,
+  icon,
+}: {
+  href: string;
+  label: string;
+  icon: ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className="flex flex-col items-center gap-2 py-3 rounded-sm text-2xs font-medium text-center hover:bg-sunken active:bg-sunken transition-colors duration-[var(--dur-swift)]"
+    >
+      {icon}
+      {label}
+    </Link>
+  );
+}
+
+/** How many of something are waiting, and the button that opens exactly those. */
+export function WaitingRow({
+  n,
+  label,
+  action,
+  href,
+  tone,
+}: {
+  n: number;
+  label: string;
+  action: string;
+  href: string;
+  tone: "danger" | "warn" | "ink";
+}) {
+  return (
+    <li className="flex items-center gap-3 min-h-14 py-1.5 hairline-b">
+      <Num
+        className={cn(
+          "w-8 shrink-0 text-center text-xl font-semibold",
+          tone === "danger" ? "text-danger" : tone === "warn" ? "text-warn" : "text-ink",
+        )}
+      >
+        {n}
+      </Num>
+      <span className="flex-1 min-w-0 text-xs">{label}</span>
+      <LinkButton href={href} size="sm" aria-label={`${action}: ${label}`}>
+        {action}
+      </LinkButton>
+    </li>
+  );
+}
+
+/** One line of a short list of figures. */
+export function FigureRow({
+  label,
+  value,
+  meta,
+  delta,
+  tone,
+}: {
+  label: string;
+  value: string;
+  meta?: string;
+  delta?: number;
+  tone?: "danger" | "warn";
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 min-h-12 py-2 hairline-b">
+      <span className="min-w-0 text-xs">
+        <span className="block truncate">{label}</span>
+        {meta && (
+          <span className="block text-2xs text-muted">
+            {typeof delta === "number" && (
+              <Num className={cn("font-semibold me-1.5", delta < 0 ? "text-danger" : "text-success")}>
+                {delta < 0 ? "▼" : "▲"} {Math.abs(delta).toFixed(1)}%
+              </Num>
+            )}
+            {meta}
+          </span>
+        )}
+      </span>
+      <Num
+        className={cn(
+          "shrink-0 text-base font-semibold",
+          tone === "danger" ? "text-danger" : tone === "warn" ? "text-warn" : "",
+        )}
+      >
+        {value}
+      </Num>
+    </div>
   );
 }
 
@@ -72,7 +153,7 @@ export function PeriodToggle<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="inline-flex items-center gap-0.5 p-0.5 rounded-sm border border-line bg-sunken no-print"
+      className="inline-flex items-center gap-1 no-print"
     >
       {options.map((o) => {
         const active = o.value === value;
@@ -84,8 +165,8 @@ export function PeriodToggle<T extends string>({
             aria-selected={active}
             scroll={false}
             className={cn(
-              "h-8 px-3 grid place-items-center rounded-xs text-2xs font-medium transition-colors duration-[var(--dur-swift)]",
-              active ? "bg-surface text-ink shadow-card font-semibold" : "text-muted hover:text-ink",
+              "h-11 md:h-9 px-3 grid place-items-center rounded-sm text-2xs font-medium transition-colors duration-[var(--dur-swift)]",
+              active ? "bg-sunken text-ink font-semibold" : "text-muted hover:text-ink",
             )}
           >
             {o.label}
@@ -93,93 +174,6 @@ export function PeriodToggle<T extends string>({
         );
       })}
     </div>
-  );
-}
-
-/** A queue card for the dashboard's "needs attention" band. */
-export function AttentionCard({
-  title,
-  count,
-  tone = "neutral",
-  href,
-  viewAllLabel,
-  emptyTitle,
-  children,
-}: {
-  title: string;
-  count?: number;
-  tone?: Tone;
-  href?: string;
-  viewAllLabel?: string;
-  emptyTitle?: string;
-  children?: ReactNode;
-}) {
-  return (
-    <ListCard
-      title={title}
-      count={count}
-      tone={tone}
-      href={href}
-      viewAllLabel={viewAllLabel}
-      emptyTitle={emptyTitle}
-    >
-      {children}
-    </ListCard>
-  );
-}
-
-/**
- * One row inside an `AttentionCard`: the thing, and the single fact that
- * decides whether it needs you now — an amount, or a status dot.
- */
-export function AttentionRow({
-  href,
-  title,
-  subtitle,
-  value,
-  valueTone = "neutral",
-  status,
-  statusTone = "neutral",
-}: {
-  href: string;
-  title: string;
-  subtitle?: string;
-  value?: string;
-  valueTone?: "neutral" | "danger" | "warn" | "success";
-  status?: string;
-  statusTone?: Tone;
-}) {
-  const valueColor =
-    valueTone === "danger"
-      ? "text-danger"
-      : valueTone === "warn"
-        ? "text-warn"
-        : valueTone === "success"
-          ? "text-success"
-          : "text-ink";
-
-  return (
-    <li>
-      <Link
-        href={href}
-        className="flex items-center gap-3 px-4 sm:px-5 min-h-12 py-2 hover:bg-sunken active:bg-sunken transition-colors duration-[var(--dur-swift)]"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block text-xs font-medium truncate">
-            <span className="[unicode-bidi:plaintext]">{title}</span>
-          </span>
-          {subtitle && <span className="block text-2xs text-faint truncate">{subtitle}</span>}
-        </span>
-        {status && (
-          <span className="text-2xs text-muted shrink-0">
-            <Dot tone={statusTone}>{status}</Dot>
-          </span>
-        )}
-        {value && (
-          <Num className={cn("text-xs font-semibold shrink-0", valueColor)}>{value}</Num>
-        )}
-      </Link>
-    </li>
   );
 }
 

@@ -1,22 +1,23 @@
 /**
- * A deliberately small icon set. Hand-drawn on a 16px grid at 1.25 stroke so
- * they sit at the same visual weight as the hairline borders — imported icon
- * packs come in heavier and make the UI look busier than it is.
+ * The icon set: Tabler Icons v3.31.0, outline (MIT licence, tabler.io/icons).
+ * Paths are copied in as they ship rather than installed as a package, so only
+ * the glyphs in use reach the browser. To add one, copy its paths from the
+ * same version; do not draw new ones by hand.
  */
 
 import type { SVGProps } from "react";
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
 
-function Icon({ size = 14, children, ...props }: IconProps) {
+function Icon({ size = 16, children, ...props }: IconProps) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 16 16"
+      viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.25}
+      strokeWidth={1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -27,216 +28,329 @@ function Icon({ size = 14, children, ...props }: IconProps) {
   );
 }
 
+/* search */
 export const IconSearch = (p: IconProps) => (
   <Icon {...p}>
-    <circle cx="7" cy="7" r="4.25" />
-    <path d="M10.2 10.2 13.5 13.5" />
+    <path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" />
+    <path d="M21 21l-6 -6" />
   </Icon>
 );
 
+/* calendar */
 export const IconCalendar = (p: IconProps) => (
   <Icon {...p}>
-    <rect x="2.75" y="3.75" width="10.5" height="9.5" rx="1.5" />
-    <path d="M2.75 6.75h10.5M5.5 2.5v2.25M10.5 2.5v2.25" />
+    <path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12z" />
+    <path d="M16 3v4" />
+    <path d="M8 3v4" />
+    <path d="M4 11h16" />
+    <path d="M11 15h1" />
+    <path d="M12 15v3" />
   </Icon>
 );
 
+/* plus */
 export const IconPlus = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M8 3.25v9.5M3.25 8h9.5" />
+    <path d="M12 5l0 14" />
+    <path d="M5 12l14 0" />
   </Icon>
 );
 
+/* x */
 export const IconClose = (p: IconProps) => (
   <Icon {...p}>
-    <path d="m4 4 8 8M12 4l-8 8" />
+    <path d="M18 6l-12 12" />
+    <path d="M6 6l12 12" />
   </Icon>
 );
 
+/* check */
 export const IconCheck = (p: IconProps) => (
   <Icon {...p}>
-    <path d="m3.5 8.5 3 3 6-7" />
+    <path d="M5 12l5 5l10 -10" />
   </Icon>
 );
 
+/* chevron-down */
 export const IconChevronDown = (p: IconProps) => (
   <Icon {...p}>
-    <path d="m4 6 4 4 4-4" />
+    <path d="M6 9l6 6l6 -6" />
   </Icon>
 );
 
+/* chevron-right */
 export const IconChevronEnd = (p: IconProps) => (
   <Icon {...p}>
-    <path d="m6 4 4 4-4 4" />
+    <path d="M9 6l6 6l-6 6" />
   </Icon>
 );
 
+/* chevron-left */
 export const IconChevronStart = (p: IconProps) => (
   <Icon {...p}>
-    <path d="m10 4-4 4 4 4" />
+    <path d="M15 6l-6 6l6 6" />
   </Icon>
 );
 
+/* arrow-up */
 export const IconArrowUp = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7" />
+    <path d="M12 5l0 14" />
+    <path d="M18 11l-6 -6" />
+    <path d="M6 11l6 -6" />
   </Icon>
 );
 
+/* arrow-down */
 export const IconArrowDown = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M8 3.5v9M4.5 9 8 12.5 11.5 9" />
+    <path d="M12 5l0 14" />
+    <path d="M18 13l-6 6" />
+    <path d="M6 13l6 6" />
   </Icon>
 );
 
+/* pencil */
 export const IconEdit = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M11 2.75 13.25 5 5.5 12.75 2.5 13.5l.75-3z" />
+    <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+    <path d="M13.5 6.5l4 4" />
   </Icon>
 );
 
+/* trash */
 export const IconTrash = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M2.75 4.25h10.5M6 4.25V2.75h4v1.5M4 4.25l.6 9h6.8l.6-9" />
+    <path d="M4 7l16 0" />
+    <path d="M10 11l0 6" />
+    <path d="M14 11l0 6" />
+    <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+    <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
   </Icon>
 );
 
+/* printer */
 export const IconPrint = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M4.5 6V2.5h7V6M4.5 12H3a.75.75 0 0 1-.75-.75V7A1 1 0 0 1 3.25 6h9.5A1 1 0 0 1 13.75 7v4.25A.75.75 0 0 1 13 12h-1.5" />
-    <path d="M4.5 9.5h7v4h-7z" />
+    <path d="M17 17h2a2 2 0 0 0 2 -2v-4a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h2" />
+    <path d="M17 9v-4a2 2 0 0 0 -2 -2h-6a2 2 0 0 0 -2 2v4" />
+    <path d="M7 13m0 2a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2z" />
   </Icon>
 );
 
+/* download */
 export const IconDownload = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M8 2.5v7.5M5 7.25 8 10.25l3-3" />
-    <path d="M2.75 11.5v1a1 1 0 0 0 1 1h8.5a1 1 0 0 0 1-1v-1" />
+    <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" />
+    <path d="M7 11l5 5l5 -5" />
+    <path d="M12 4l0 12" />
   </Icon>
 );
 
+/* alert-triangle */
 export const IconAlert = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M8 2.5 14.5 13.5h-13z" />
-    <path d="M8 6.5v3M8 11.6v.01" />
+    <path d="M12 9v4" />
+    <path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z" />
+    <path d="M12 16h.01" />
   </Icon>
 );
 
+/* world */
 export const IconGlobe = (p: IconProps) => (
   <Icon {...p}>
-    <circle cx="8" cy="8" r="5.75" />
-    <path d="M2.5 8h11M8 2.25c1.6 1.7 2.4 3.6 2.4 5.75S9.6 12.05 8 13.75c-1.6-1.7-2.4-3.6-2.4-5.75S6.4 3.95 8 2.25" />
+    <path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" />
+    <path d="M3.6 9h16.8" />
+    <path d="M3.6 15h16.8" />
+    <path d="M11.5 3a17 17 0 0 0 0 18" />
+    <path d="M12.5 3a17 17 0 0 1 0 18" />
   </Icon>
 );
 
-/* ------------------------------------------------------------------ */
-/* Navigation                                                          */
-/* ------------------------------------------------------------------ */
-/*
- * One glyph per sidebar destination, drawn on the same 16px grid at the same
- * 1.25 stroke as the set above. A label alone makes a long sidebar hard to
- * scan; an imported pack would sit heavier than these hairlines.
- */
-
+/* home */
 export const IconDashboard = (p: IconProps) => (
   <Icon {...p}>
-    <rect x="2.25" y="2.25" width="5" height="5" rx="1" />
-    <rect x="8.75" y="2.25" width="5" height="3" rx="1" />
-    <rect x="8.75" y="6.75" width="5" height="7" rx="1" />
-    <rect x="2.25" y="8.75" width="5" height="5" rx="1" />
+    <path d="M5 12l-2 0l9 -9l9 9l-2 0" />
+    <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7" />
+    <path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6" />
   </Icon>
 );
 
+/* tag */
 export const IconTag = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M8.4 2.4H13.6v5.2l-6 6-5.2-5.2 6-6Z" />
-    <circle cx="11" cy="5" r="0.9" />
+    <path d="M7.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+    <path d="M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592 -5.592a2.41 2.41 0 0 0 0 -3.408l-7.71 -7.71a2 2 0 0 0 -1.414 -.586h-5.172a3 3 0 0 0 -3 3z" />
   </Icon>
 );
 
+/* dental */
 export const IconTooth = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M4.4 2.6c-1.4 0-2.2 1.2-2.1 2.7.1 1.7.7 2.4.9 3.9.3 1.5.2 3.6 1.3 3.6 1 0 .9-2 1.2-3.1.2-.7.6-1.1 1.2-1.1s1 .4 1.2 1.1c.3 1.1.3 3.1 1.3 3.1 1 0 1-2.1 1.3-3.6.2-1.5.8-2.2.9-3.9.1-1.5-.7-2.7-2.1-2.7-1 0-1.5.5-2.6.5s-1.5-.5-2.5-.5Z" />
+    <path d="M12 5.5c-1.074 -.586 -2.583 -1.5 -4 -1.5c-2.1 0 -4 1.247 -4 5c0 4.899 1.056 8.41 2.671 10.537c.573 .756 1.97 .521 2.567 -.236c.398 -.505 .819 -1.439 1.262 -2.801c.292 -.771 .892 -1.504 1.5 -1.5c.602 0 1.21 .737 1.5 1.5c.443 1.362 .864 2.295 1.262 2.8c.597 .759 2 .993 2.567 .237c1.615 -2.127 2.671 -5.637 2.671 -10.537c0 -3.74 -1.908 -5 -4 -5c-1.423 0 -2.92 .911 -4 1.5z" />
+    <path d="M12 5.5l3 1.5" />
   </Icon>
 );
 
+/* tool */
 export const IconWrench = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M10.4 2.4a3.2 3.2 0 0 0-3 4.3l-4.3 4.3a1.3 1.3 0 0 0 1.9 1.9l4.3-4.3a3.2 3.2 0 0 0 4.1-3.9l-1.9 1.9-1.8-.4-.4-1.8 1.9-1.9a3.2 3.2 0 0 0-.8-.1Z" />
+    <path d="M7 10h3v-3l-3.5 -3.5a6 6 0 0 1 8 8l6 6a2 2 0 0 1 -3 3l-6 -6a6 6 0 0 1 -8 -8l3.5 3.5" />
   </Icon>
 );
 
+/* package */
 export const IconLayers = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M8 2.2 14 5.3 8 8.4 2 5.3l6-3.1Z" />
-    <path d="m2 8.3 6 3.1 6-3.1M2 11.1l6 3.1 6-3.1" />
+    <path d="M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5" />
+    <path d="M12 12l8 -4.5" />
+    <path d="M12 12l0 9" />
+    <path d="M12 12l-8 -4.5" />
+    <path d="M16 5.25l-8 4.5" />
   </Icon>
 );
 
+/* building-warehouse */
 export const IconWarehouse = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M2.2 6.6 8 2.6l5.8 4v6.8H2.2V6.6Z" />
-    <path d="M5.4 13.4V8.6h5.2v4.8" />
+    <path d="M3 21v-13l9 -4l9 4v13" />
+    <path d="M13 13h4v8h-10v-6h6" />
+    <path d="M13 21v-9a1 1 0 0 0 -1 -1h-2a1 1 0 0 0 -1 1v3" />
   </Icon>
 );
 
+/* file-text */
 export const IconDocument = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M4 2.4h5l3 3v8.2H4V2.4Z" />
-    <path d="M9 2.4v3h3M6 8.4h4M6 10.9h4" />
+    <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+    <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z" />
+    <path d="M9 9l1 0" />
+    <path d="M9 13l6 0" />
+    <path d="M9 17l6 0" />
   </Icon>
 );
 
+/* receipt */
+export const IconReceipt = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2m4 -14h6m-6 4h6m-2 4h2" />
+  </Icon>
+);
+
+/* shopping-cart */
 export const IconCart = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M1.9 2.6h1.7l1.6 7.1h6.4l1.5-5.1H4.2" />
-    <circle cx="5.8" cy="12.6" r="1" />
-    <circle cx="11.2" cy="12.6" r="1" />
+    <path d="M6 19m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M17 19m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M17 17h-11v-14h-2" />
+    <path d="M6 5l14 1l-1 7h-13" />
   </Icon>
 );
 
+/* users */
 export const IconUsers = (p: IconProps) => (
   <Icon {...p}>
-    <circle cx="6.2" cy="5.6" r="2.4" />
-    <path d="M2.2 13.2c0-2.2 1.8-3.6 4-3.6s4 1.4 4 3.6" />
-    <path d="M10.6 3.5a2.3 2.3 0 0 1 0 4.4M11.4 9.9c1.5.4 2.5 1.6 2.5 3.3" />
+    <path d="M9 7m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
+    <path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2" />
+    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    <path d="M21 21v-2a4 4 0 0 0 -3 -3.85" />
   </Icon>
 );
 
+/* truck */
 export const IconTruck = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M1.9 3.9h7.2v7H1.9v-7Z" />
-    <path d="M9.1 6.4h2.6l2.4 2.3v2.2h-5" />
-    <circle cx="4.5" cy="12.1" r="1.1" />
-    <circle cx="11.3" cy="12.1" r="1.1" />
+    <path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M5 17h-2v-11a1 1 0 0 1 1 -1h9v12m-4 0h6m4 0h2v-6h-8m0 -5h5l3 5" />
   </Icon>
 );
 
+/* wallet */
 export const IconCoins = (p: IconProps) => (
   <Icon {...p}>
-    <ellipse cx="8" cy="4.3" rx="5" ry="1.9" />
-    <path d="M3 4.3v3.4c0 1 2.2 1.9 5 1.9s5-.9 5-1.9V4.3" />
-    <path d="M3 7.7v3.4c0 1 2.2 1.9 5 1.9s5-.9 5-1.9V7.7" />
+    <path d="M17 8v-3a1 1 0 0 0 -1 -1h-10a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1 -1 1h-12a2 2 0 0 1 -2 -2v-12" />
+    <path d="M20 12v4h-4a2 2 0 0 1 0 -4h4" />
   </Icon>
 );
 
+/* chart-bar */
 export const IconChart = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M2.4 13.2h11.2" />
-    <path d="M4.4 13.2V8M7.5 13.2V4.6M10.6 13.2V9.8M13.6 13.2V6.4" />
+    <path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" />
+    <path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" />
+    <path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" />
+    <path d="M4 20h14" />
   </Icon>
 );
 
+/* user */
 export const IconUser = (p: IconProps) => (
   <Icon {...p}>
-    <circle cx="8" cy="5.4" r="2.6" />
-    <path d="M3.2 13.4c0-2.4 2.1-4 4.8-4s4.8 1.6 4.8 4" />
+    <path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0" />
+    <path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2" />
   </Icon>
 );
 
+/* settings */
 export const IconSettings = (p: IconProps) => (
   <Icon {...p}>
-    <circle cx="8" cy="8" r="2.1" />
-    <path d="M8 1.9v1.6M8 12.5v1.6M13.3 8h-1.6M4.3 8H2.7M11.7 4.3l-1.1 1.1M5.4 10.6l-1.1 1.1M11.7 11.7l-1.1-1.1M5.4 5.4 4.3 4.3" />
+    <path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z" />
+    <path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />
+  </Icon>
+);
+
+/* menu-2 */
+export const IconMenu = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 6l16 0" />
+    <path d="M4 12l16 0" />
+    <path d="M4 18l16 0" />
+  </Icon>
+);
+
+/* adjustments-horizontal */
+export const IconFilter = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M14 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M4 6l8 0" />
+    <path d="M16 6l4 0" />
+    <path d="M8 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M4 12l2 0" />
+    <path d="M10 12l10 0" />
+    <path d="M17 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M4 18l11 0" />
+    <path d="M19 18l1 0" />
+  </Icon>
+);
+
+/* list */
+export const IconList = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M9 6l11 0" />
+    <path d="M9 12l11 0" />
+    <path d="M9 18l11 0" />
+    <path d="M5 6l0 .01" />
+    <path d="M5 12l0 .01" />
+    <path d="M5 18l0 .01" />
+  </Icon>
+);
+
+/* layout-kanban */
+export const IconBoard = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 4l6 0" />
+    <path d="M14 4l6 0" />
+    <path d="M4 8m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z" />
+    <path d="M14 8m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z" />
+  </Icon>
+);
+
+/* dots-vertical */
+export const IconDots = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+    <path d="M12 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+    <path d="M12 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
   </Icon>
 );

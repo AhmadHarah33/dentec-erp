@@ -5,9 +5,14 @@ import { InventoryClient, type InventoryRow } from "./inventory-client";
 import { requireAccess } from "@/lib/auth/server";
 import { seesCost } from "@/lib/permissions";
 
-export default async function InventoryPage() {
+export default async function InventoryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ low?: string }>;
+}) {
   const member = await requireAccess("inventory", "view");
   const { locale } = await getI18n();
+  const { low } = await searchParams;
   const db = await snapshot();
   const index = buildStockIndex(db.stockMoves);
   const showCost = seesCost(member.role);
@@ -32,6 +37,7 @@ export default async function InventoryPage() {
       categories={db.categories}
       showCost={showCost}
       currency={db.settings.baseCurrency}
+      startLow={low === "1"}
       locale={locale}
     />
   );

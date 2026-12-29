@@ -19,7 +19,7 @@ import type {
 export const INVOICE_TONE: Record<InvoiceStatus, Tone> = {
   draft: "muted",
   issued: "accent",
-  partial: "warn",
+  partial: "progress",
   paid: "success",
   void: "muted",
 };
@@ -36,7 +36,7 @@ export const SERVICE_TONE: Record<ServiceStatus, Tone> = {
   received: "neutral",
   diagnosed: "accent",
   awaiting_parts: "warn",
-  in_progress: "accent",
+  in_progress: "progress",
   done: "success",
   delivered: "muted",
 };

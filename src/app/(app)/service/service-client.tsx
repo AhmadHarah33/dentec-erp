@@ -4,18 +4,24 @@ import { useMemo, useState, useTransition } from "react";
 import type { Customer, Item, MachineUnit, ServiceJob, User } from "@/lib/data/types";
 import { warrantyState } from "@/lib/warranty";
 import { useT } from "@/lib/i18n/context";
-import type { MessageKey } from "@/lib/i18n";
-import { localName } from "@/lib/labels";
-import { formatNumber } from "@/lib/money";
-import { today, isInMonth, startOfMonth } from "@/lib/dates";
+import type { Locale, MessageKey } from "@/lib/i18n";
+import { localName, SERVICE_STATUSES, SERVICE_TONE, serviceKey } from "@/lib/labels";
+import { countedPhrase } from "@/lib/plural";
+import { daysBetween, today } from "@/lib/dates";
 import { saveJob } from "@/app/actions/service";
-import { PageHeader, StatTile, Toolbar } from "@/components/ui/page";
-import { IconCheck, IconLayers, IconPlus, IconSearch, IconWrench } from "@/components/ui/icons";
+import { PageHeader } from "@/components/ui/page";
+import { IconButton, LeadAction, ListToolbar } from "@/components/ui/list-toolbar";
+import { DataTable, type Column, type RowGroup } from "@/components/ui/table";
+import { IconBoard, IconList, IconPlus } from "@/components/ui/icons";
+import { useRouter } from "next/navigation";
+import { useOpenFromUrl } from "@/lib/use-open-from-url";
 import {
   Button,
   Field,
   Input,
+  Num,
   NumberInput,
+  Segmented,
   Select,
   Textarea,
 } from "@/components/ui/primitives";
@@ -23,7 +29,7 @@ import { Modal } from "@/components/ui/modal";
 import { ServiceBoard } from "@/components/app/service-board";
 import { DateInput } from "@/components/ui/date-input";
 import { useToast } from "@/components/ui/toast";
-import { useCan } from "@/components/app/member-context";
+import { useCan, useMember } from "@/components/app/member-context";
 
 /**
  * The workshop, shaped like the workshop.
@@ -50,14 +56,19 @@ export function ServiceClient({
   units: MachineUnit[];
   /** Job id → how many distinct parts it is short. Computed on the server. */
   shortages: Record<string, number>;
-  locale: string;
+  locale: Locale;
 }) {
   const t = useT();
   const canEdit = useCan("service", "edit");
+  const member = useMember();
+  const router = useRouter();
   const toast = useToast();
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState("");
   const [technicianFilter, setTechnicianFilter] = useState("");
+  const [whose, setWhose] = useState<"all" | "mine">("all");
+  const [onlyShort, setOnlyShort] = useState(false);
+  const [view, setView] = useState<"board" | "list">("board");
   const [showDelivered, setShowDelivered] = useState(false);
   const [newJobOpen, setNewJobOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,21 +109,14 @@ export function ServiceClient({
     });
   }
 
-  const stats = useMemo(() => {
-    const open = jobs.filter((j) => j.status !== "delivered");
-    return {
-      open: open.length,
-      awaiting: jobs.filter((j) => j.status === "awaiting_parts").length,
-      short: open.filter((j) => (shortages[j.id] ?? 0) > 0).length,
-      deliveredMonth: jobs.filter(
-        (j) => j.status === "delivered" && isInMonth(j.date, startOfMonth()),
-      ).length,
-    };
-  }, [jobs, shortages]);
+  const open = jobs.filter((j) => j.status !== "delivered");
+  const short = open.filter((j) => (shortages[j.id] ?? 0) > 0).length;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return jobs.filter((j) => {
+      if (whose === "mine" && j.technicianId !== member.id) return false;
+      if (onlyShort && !(shortages[j.id] > 0)) return false;
       if (technicianFilter && j.technicianId !== technicianFilter) return false;
       if (!q) return true;
       const customer = customers.find((c) => c.id === j.customerId)?.name ?? "";
@@ -123,7 +127,7 @@ export function ServiceClient({
         customer.toLowerCase().includes(q)
       );
     });
-  }, [jobs, customers, query, technicianFilter]);
+  }, [jobs, customers, query, technicianFilter, whose, onlyShort, shortages, member.id]);
 
   function submitNewJob() {
     setError(null);
@@ -167,109 +171,173 @@ export function ServiceClient({
   }
 
   const productItems = items.filter((i) => i.itemType === "product");
-  const count = (n: number) => formatNumber(n, locale, 0);
+  const customerName = (id: string) => customers.find((c) => c.id === id)?.name ?? "—";
+
+  function openNewJob() {
+    setError(null);
+    setNewJobOpen(true);
+  }
+  useOpenFromUrl("job", () => {
+    if (canEdit) openNewJob();
+  });
+
+  const columns: Column<ServiceJob>[] = [
+    {
+      key: "machine",
+      header: t("label.machine"),
+      sort: (j) => j.machineLabel,
+      render: (j) => j.machineLabel || j.reportedFault || customerName(j.customerId),
+    },
+    {
+      key: "customer",
+      header: t("label.customer"),
+      width: "220px",
+      phone: "meta",
+      sort: (j) => customerName(j.customerId),
+      render: (j) => (
+        <span className="block md:max-w-52 truncate text-2xs text-muted">
+          {customerName(j.customerId)}
+        </span>
+      ),
+    },
+    {
+      key: "technician",
+      header: t("label.technician"),
+      width: "150px",
+      tertiary: true,
+      render: (j) => (
+        <span className="text-2xs text-muted">
+          {users.find((u) => u.id === j.technicianId)?.name ?? "—"}
+        </span>
+      ),
+    },
+    {
+      key: "number",
+      header: t("label.number"),
+      width: "140px",
+      tertiary: true,
+      sort: (j) => j.number,
+      render: (j) => <Num className="text-2xs text-muted">{j.number}</Num>,
+    },
+    {
+      key: "age",
+      header: t("label.date"),
+      width: "120px",
+      phone: "tag",
+      sort: (j) => j.date,
+      render: (j) => (
+        <span className="text-2xs text-muted">
+          {t("service.daysOpen", { d: countedPhrase(locale, "day", daysBetween(j.date, today())) })}
+        </span>
+      ),
+    },
+  ];
+  const groups: RowGroup[] = SERVICE_STATUSES.map((s) => ({
+    key: s,
+    label: t(serviceKey(s)),
+    tone: SERVICE_TONE[s],
+  }));
+
+  const viewSwitch = (["board", "list"] as const).map((v) => (
+    <IconButton key={v} label={t(`service.${v}`)} active={view === v} onClick={() => setView(v)}>
+      {v === "board" ? <IconBoard size={20} /> : <IconList size={20} />}
+    </IconButton>
+  ));
 
   return (
     <>
       <PageHeader
         title={t("page.service.title")}
-        subtitle={t("service.dragHint")}
-        actions={
-          canEdit && (
-<Button
-            variant="primary"
-            onClick={() => {
-              setError(null);
-              setNewJobOpen(true);
-            }}
-          >
-            <IconPlus />
-            {t("page.service.new")}
-          </Button>
-)
+        subtitle={
+          <>
+            {t("lead.openJobs", { d: countedPhrase(locale, "job", open.length) })}{" "}
+            {short > 0 && (
+              <LeadAction tone="warn" pressed={onlyShort} onClick={() => setOnlyShort((v) => !v)}>
+                {t("lead.jobsShort", { d: countedPhrase(locale, "job", short) })}
+              </LeadAction>
+            )}
+          </>
         }
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatTile
-          label={t("dash.openJobs")}
-          value={count(stats.open)}
-          icon={IconWrench}
-          tone={stats.open > 0 ? "accent" : "success"}
+      <div className="mb-3 pb-2 hairline-b flex items-center justify-between">
+        <Segmented
+          value={whose}
+          onChange={setWhose}
+          ariaLabel={t("label.technician")}
+          options={[
+            { value: "all", label: t("label.all") },
+            { value: "mine", label: t("service.mine") },
+          ]}
         />
-        {/* On a phone the board itself is the answer to both of these, and
-            four tiles push the work below the fold. */}
-        <div className="hidden sm:block">
-          <StatTile
-            label={t("service.awaiting_parts")}
-            value={count(stats.awaiting)}
-            icon={IconLayers}
-            tone={stats.awaiting > 0 ? "warn" : "success"}
-            chip={stats.awaiting > 0 ? t("dash.tileWatch") : t("dash.tileGood")}
-          />
-        </div>
-        <StatTile
-          label={t("service.partsShort")}
-          value={count(stats.short)}
-          icon={IconLayers}
-          tone={stats.short > 0 ? "danger" : "success"}
-          chip={stats.short > 0 ? t("dash.tileBad") : t("service.noShortage")}
-        />
-        <div className="hidden sm:block">
-          <StatTile
-            label={t("service.delivered")}
-            value={count(stats.deliveredMonth)}
-            icon={IconCheck}
-            tone="success"
-            meta={t("report.thisMonth")}
-          />
-        </div>
+        <div className="flex gap-1">{viewSwitch}</div>
       </div>
 
-      <Toolbar>
-        <div className="relative flex-1 min-w-40 max-w-72">
-          <IconSearch
-            size={15}
-            className="absolute start-3 top-1/2 -translate-y-1/2 text-faint pointer-events-none"
-          />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("msg.searchPlaceholder")}
-            aria-label={t("action.search")}
-            className="ps-9"
-          />
-        </div>
-        <Select
-          value={technicianFilter}
-          onChange={(e) => setTechnicianFilter(e.target.value)}
-          className="w-40"
-          aria-label={t("label.technician")}
-        >
-          <option value="">{t("label.all")}</option>
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.name}
-            </option>
-          ))}
-        </Select>
-        <Button
-          variant={showDelivered ? "primary" : "default"}
-          onClick={() => setShowDelivered((s) => !s)}
-          aria-pressed={showDelivered}
-        >
-          {t("service.delivered")}
-        </Button>
-      </Toolbar>
-
-      <ServiceBoard
-        jobs={filtered}
-        customers={customers}
-        users={users}
-        shortages={shortages}
-        showDelivered={showDelivered}
-        readOnly={!canEdit}
+      <ListToolbar
+        query={query}
+        onQuery={setQuery}
+        filtersActive={Boolean(technicianFilter || showDelivered)}
+        filters={
+          <>
+            <Select
+              value={technicianFilter}
+              onChange={(e) => setTechnicianFilter(e.target.value)}
+              className="w-48"
+              aria-label={t("label.technician")}
+            >
+              <option value="">
+                {t("label.technician")}: {t("label.all")}
+              </option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
+                </option>
+              ))}
+            </Select>
+            <label className="flex items-center gap-2 h-11 md:h-10 text-xs cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showDelivered}
+                onChange={(e) => setShowDelivered(e.target.checked)}
+                className="accent-[var(--color-accent)]"
+              />
+              {t("service.showDelivered")}
+            </label>
+          </>
+        }
+        action={
+          canEdit && (
+            <Button variant="primary" onClick={openNewJob}>
+              <IconPlus size={18} />
+              {t("home.job")}
+            </Button>
+          )
+        }
       />
+
+      {view === "board" ? (
+        <ServiceBoard
+          jobs={filtered}
+          customers={customers}
+          users={users}
+          shortages={shortages}
+          showDelivered={showDelivered}
+          readOnly={!canEdit}
+          onNew={canEdit ? openNewJob : undefined}
+        />
+      ) : (
+        <DataTable
+          rows={showDelivered ? filtered : filtered.filter((j) => j.status !== "delivered")}
+          columns={columns}
+          rowKey={(j) => j.id}
+          onRowClick={(j) => router.push("/service/" + j.id)}
+          searchable={false}
+          avatar={(j) => customerName(j.customerId)}
+          groups={groups}
+          groupOf={(j) => j.status}
+          emptyTitle={t("empty.service")}
+        />
+      )}
 
       {/* New Job Modal -------------------------------------------- */}
       <Modal

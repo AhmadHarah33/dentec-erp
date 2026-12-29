@@ -157,7 +157,8 @@ export function UsersClient({
     {
       key: "role",
       header: t("label.role"),
-      width: "120px",
+      width: "140px",
+      phone: "tag",
       sort: (r) => r.user.role,
       render: (r) => <Badge tone="muted">{t(`role.${r.user.role}` as MessageKey)}</Badge>,
     },
@@ -165,6 +166,7 @@ export function UsersClient({
       key: "access",
       header: t("users.access"),
       width: "150px",
+      phone: "meta",
       sort: (r) => r.access,
       render: (r) => (
         <span className="text-2xs text-muted">
@@ -175,6 +177,7 @@ export function UsersClient({
     {
       key: "email",
       header: t("label.email"),
+      width: "240px",
       tertiary: true,
       sort: (r) => r.user.email,
       render: (r) => <Num className="text-muted text-2xs">{r.user.email || "—"}</Num>,
@@ -183,8 +186,8 @@ export function UsersClient({
       key: "jobs",
       header: t("nav.service"),
       align: "end",
-      width: "80px",
-      secondary: true,
+      width: "90px",
+      tertiary: true,
       sort: (r) => r.jobsCount,
       render: (r) => <Num className="text-muted">{r.jobsCount}</Num>,
     },
@@ -197,12 +200,6 @@ export function UsersClient({
       <PageHeader
         title={t("page.users.title")}
         subtitle={t("page.users.subtitle")}
-        actions={
-          <Button variant="primary" onClick={openNew}>
-            <IconPlus />
-            {t("page.users.new")}
-          </Button>
-        }
       />
 
       <PageTabs tabs={SETTINGS_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
@@ -212,6 +209,13 @@ export function UsersClient({
         columns={columns}
         rowKey={(r) => r.user.id}
         onRowClick={openEdit}
+        avatar={(r) => r.user.name}
+        action={
+          <Button variant="primary" onClick={openNew}>
+            <IconPlus size={18} />
+            {t("page.users.new")}
+          </Button>
+        }
         emptyTitle={t("empty.none")}
       />
 

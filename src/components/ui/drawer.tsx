@@ -56,7 +56,7 @@ export function Drawer({
   return (
     <div className="fixed inset-0 z-50 no-print">
       <div
-        className="anim-fade absolute inset-0 bg-ink/35 backdrop-blur-[2px]"
+        className="anim-fade absolute inset-0 bg-ink/35"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -72,13 +72,14 @@ export function Drawer({
           "anim-sheet sm:anim-slide-end",
           // Phone: a sheet rising from the bottom, capped so the list behind
           // it stays visible and the dialog still reads as temporary.
-          "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-lg border-t border-line",
+          "inset-x-0 bottom-0 max-h-[88dvh] rounded-t-sheet",
           // Tablet and up: a panel down the inline end, full height.
-          "sm:inset-y-0 sm:start-auto sm:end-0 sm:bottom-auto sm:w-[26rem] sm:max-h-none",
-          "sm:rounded-none sm:border-t-0 sm:border-s sm:border-line",
+          "sm:inset-y-0 sm:start-auto sm:end-0 sm:w-[26rem] sm:max-h-none",
+          "sm:rounded-none sm:border-s sm:border-line",
         )}
       >
-        <div className="flex items-start gap-3 px-5 py-4 hairline-b shrink-0">
+        <Grabber />
+        <div className="flex items-center gap-3 px-4 sm:px-5 min-h-[60px] py-2 hairline-b shrink-0">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 min-w-0">
               <h2 className="text-sm font-semibold truncate">{title}</h2>
@@ -90,16 +91,16 @@ export function Drawer({
             type="button"
             onClick={onClose}
             aria-label={t("action.close")}
-            className="shrink-0 text-faint hover:text-ink transition-colors p-1 -me-1"
+            className="shrink-0 grid place-items-center size-11 -me-2 rounded-sm text-muted hover:text-ink hover:bg-sunken transition-colors"
           >
-            <IconClose />
+            <IconClose size={22} />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-2">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5 py-2">{children}</div>
 
         {footer && (
-          <div className="flex items-center gap-2 px-5 py-3 hairline-t bg-sunken/60 shrink-0">
+          <div className="flex items-center justify-between gap-2 px-4 sm:px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] hairline-t shrink-0 max-sm:[&>*]:flex-1">
             {footer}
           </div>
         )}
@@ -108,12 +109,22 @@ export function Drawer({
   );
 }
 
+/** The short bar at the top of a phone sheet that says it came from below. */
+export function Grabber() {
+  return (
+    <span
+      aria-hidden="true"
+      className="sm:hidden shrink-0 self-center mt-2 h-1 w-9 rounded-full bg-line-strong"
+    />
+  );
+}
+
 /** A block of labelled values inside a drawer, hairline-separated. */
 export function DrawerSection({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section className="py-2">
       {title && (
-        <h3 className="text-2xs font-semibold text-faint uppercase tracking-wider mb-1 pt-2">
+        <h3 className="text-xs font-semibold text-muted mb-1 pt-2">
           {title}
         </h3>
       )}

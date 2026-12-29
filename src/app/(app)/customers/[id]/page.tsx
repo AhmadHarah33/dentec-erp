@@ -14,7 +14,6 @@ import { formatDate } from "@/lib/dates";
 import { INVOICE_TONE, SERVICE_TONE, invoiceKey, serviceKey } from "@/lib/labels";
 import { PageHeader, StatTile, DetailRow, EmptyState } from "@/components/ui/page";
 import { Badge, Card, CardHeader, Num, LinkButton } from "@/components/ui/primitives";
-import { IconCoins, IconChart, IconCheck, IconDocument } from "@/components/ui/icons";
 import type { MessageKey } from "@/lib/i18n";
 import { requireAccess } from "@/lib/auth/server";
 import { can } from "@/lib/permissions";
@@ -97,7 +96,6 @@ export default async function CustomerPage({
         <StatTile
           label={t("label.balance")}
           value={money(balance)}
-          icon={IconCoins}
           tone={overLimit ? "danger" : balance > 0.005 ? "accent" : "success"}
           chip={overLimit ? t("dash.tileBad") : undefined}
           meta={
@@ -107,12 +105,11 @@ export default async function CustomerPage({
           }
         />
         )}
-        {seeInvoices && <StatTile label={t("report.revenue")} value={money(billed)} icon={IconChart} />}
+        {seeInvoices && <StatTile label={t("report.revenue")} value={money(billed)} />}
         {seeMoney && (
         <StatTile
           label={t("label.paid")}
           value={money(received)}
-          icon={IconCheck}
           tone="success"
         />
         )}
@@ -120,7 +117,6 @@ export default async function CustomerPage({
         <StatTile
           label={t("nav.invoices")}
           value={String(invoices.length)}
-          icon={IconDocument}
         />
         )}
       </div>

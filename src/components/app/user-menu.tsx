@@ -5,23 +5,27 @@ import { useT } from "@/lib/i18n/context";
 import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { signOut } from "@/app/actions/auth";
+import { LocaleToggle } from "./locale-toggle";
 import { useMember } from "./member-context";
 
 function initials(name: string): string {
+  // Two Arabic initials side by side read as a word; one is enough.
+  if (/[\u0600-\u06FF]/.test(name)) return name.trim()[0];
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "•";
 }
 
 /**
- * Who is signed in, and the way out. `block` is the full-width form used at
- * the foot of the mobile navigation drawer.
+ * Who is signed in, the language, and the way out. `sidebar` is the row at the
+ * foot of the sidebar and opens upwards; `phone` is the circle in the top bar.
  */
-export function UserMenu({ variant = "compact" }: { variant?: "compact" | "block" }) {
+export function UserMenu({ variant }: { variant: "sidebar" | "phone" }) {
   const t = useT();
   const member = useMember();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const roleLabel = t(`role.${member.role}` as MessageKey);
+  const sidebar = variant === "sidebar";
 
   useEffect(() => {
     if (!open) return;
@@ -36,69 +40,53 @@ export function UserMenu({ variant = "compact" }: { variant?: "compact" | "block
     };
   }, [open]);
 
-  const avatar = (
-    <span className="grid place-items-center size-8 rounded-full bg-accent text-white text-2xs font-semibold shrink-0">
-      {initials(member.name)}
-    </span>
-  );
-
-  const signOutForm = (
-    <form action={signOut}>
-      <button
-        type="submit"
-        className="w-full h-10 px-3 text-start text-xs text-danger hover:bg-danger-soft rounded-sm transition-colors"
-      >
-        {t("auth.signOut")}
-      </button>
-    </form>
-  );
-
-  if (variant === "block") {
-    return (
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-3">
-          {avatar}
-          <div className="min-w-0">
-            <div className="text-xs font-semibold truncate">{member.name}</div>
-            <div className="text-2xs text-faint truncate">{roleLabel}</div>
-          </div>
-        </div>
-        {signOutForm}
-      </div>
-    );
-  }
-
   return (
     <div ref={ref} className="relative">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        aria-haspopup="menu"
+        aria-haspopup="true"
         aria-expanded={open}
+        aria-label={sidebar ? undefined : member.name}
         className={cn(
-          "flex items-center gap-2 h-10 ps-1 pe-3 rounded-full border border-line bg-surface hover:bg-sunken transition-colors",
-          open && "bg-sunken",
+          "flex items-center gap-2.5 rounded-sm transition-colors",
+          sidebar ? "w-full h-12 px-2 hover:bg-press/60" : "size-11 justify-center",
+          open && sidebar && "bg-press/60",
         )}
       >
-        {avatar}
-        <span className="hidden md:block text-start leading-tight max-w-36">
-          <span className="block text-2xs font-semibold truncate">{member.name}</span>
-          <span className="block text-2xs text-faint truncate">{roleLabel}</span>
+        <span className="grid place-items-center size-8 rounded-full border border-accent text-accent bg-surface text-2xs font-semibold shrink-0">
+          {initials(member.name)}
         </span>
+        {sidebar && (
+          <span className="min-w-0 text-start leading-tight">
+            <span className="block text-xs font-semibold truncate">{member.name}</span>
+            <span className="block text-2xs text-muted truncate">{roleLabel}</span>
+          </span>
+        )}
       </button>
       {open && (
         <div
-          role="menu"
-          className="anim-pop-end absolute z-40 top-12 end-0 w-60 bg-surface border border-line rounded-sm shadow-pop p-1.5"
+          className={cn(
+            "anim-pop absolute z-40 start-0 w-64 bg-surface border border-line rounded-lg shadow-pop p-2",
+            sidebar ? "bottom-full mb-2" : "top-full mt-1",
+          )}
         >
-          <div className="px-3 py-2.5 mb-1 hairline-b">
+          <div className="px-2 pt-1 pb-3">
             <div className="text-xs font-semibold truncate">{member.name}</div>
-            <div className="text-2xs text-faint truncate" dir="ltr">
-              {member.email}
+            <div className="text-2xs text-faint truncate text-start">
+              <span dir="ltr">{member.email}</span>
             </div>
-            <div className="text-2xs text-muted mt-1">{roleLabel}</div>
+            {!sidebar && <div className="text-2xs text-muted">{roleLabel}</div>}
           </div>
-          {signOutForm}
+          <LocaleToggle />
+          <form action={signOut} className="hairline-t mt-2 pt-2">
+            <button
+              type="submit"
+              className="w-full h-11 md:h-10 px-2 text-start text-xs text-danger hover:bg-danger-soft rounded-sm transition-colors"
+            >
+              {t("auth.signOut")}
+            </button>
+          </form>
         </div>
       )}
     </div>

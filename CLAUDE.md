@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Dentec ERP — Next.js 15 App Router, TypeScript, Tailwind v4. Arabic-first RTL,
-set in Cairo, white surfaces on a navy accent taken from the logo.
+set in IBM Plex Sans Arabic with Inter, white surfaces, navy accent from the logo.
 
 ## Before writing code
 
@@ -28,14 +28,14 @@ npx tsc --noEmit       # must be silent before you call anything done
 - **Elevation is two faint steps only**: `shadow-card`, `shadow-pop`,
   `shadow-modal`. Everything else separates with 1px hairlines and whitespace.
 - **`text-brand` (`#1b2350`) is the logo navy and belongs to the wordmark
-  only. `accent` (`#1a224d`, the same logo navy) is the working colour** —
+  only. `accent` (`#27388c`, the logo navy lifted) is the working colour** —
   filled buttons, active nav, links, chart data.
 - **A status never picks its own colour.** Map it to a `Tone` in
   `src/lib/labels.ts` and let the `Badge` render it.
 - **Never use a bare `<input type="date">`** — use `DateInput`; the native
   one paints in the OS locale (`mm/dd/yyyy` on English Windows).
 - **Do not hardcode type sizes.** The scale lives in the `@theme` block of
-  `globals.css`; `text-xs` is 14px body, `text-2xs` is 13px meta.
+  `globals.css`; `text-xs` is 15px body, `text-2xs` is 13px meta.
 - **Never pass a function from a server page to a client component.** Pass
   `currency` and `locale` strings and format inside the client.
 
@@ -62,8 +62,9 @@ npx tsc --noEmit       # must be silent before you call anything done
 - **A row opens a drawer, not a page.** Lists pass `onRowClick` to
   `DataTable`; the drawer is read-only and its footer links to the full page.
   Editing navigates. See `src/components/ui/drawer.tsx`.
-- **The sidebar holds thirteen destinations.** Configuration goes under
-  `/settings` as a tab; a second view of the same data is a tab on its page.
+- **Navigation holds nine destinations** (`src/lib/nav.ts`): a sidebar on a
+  desktop, a bottom bar on a phone. Configuration goes under `/settings` as a
+  tab; a second view of the same data is a tab on its page.
 - **Roles are enforced on the server** (see Scope boundaries below). The old
   cookie-based view role is retired.
 - **Service jobs are a board, not a table.** Cards must support both drag and

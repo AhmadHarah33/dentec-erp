@@ -12,7 +12,6 @@ import { formatDate } from "@/lib/dates";
 import { PURCHASE_TONE, purchaseKey } from "@/lib/labels";
 import { PageHeader, StatTile, DetailRow, EmptyState } from "@/components/ui/page";
 import { Badge, Card, CardHeader, Num, LinkButton } from "@/components/ui/primitives";
-import { IconCart, IconChart, IconCheck, IconCoins } from "@/components/ui/icons";
 import type { MessageKey } from "@/lib/i18n";
 import { requireAccess } from "@/lib/auth/server";
 import { RecordHistory } from "@/components/app/record-history";
@@ -64,17 +63,15 @@ export default async function SupplierPage({
         <StatTile
           label={t("label.balance")}
           value={money(balance)}
-          icon={IconCoins}
           tone={balance > 0.005 ? "warn" : "success"}
         />
-        <StatTile label={t("label.amount")} value={money(totalPurchased)} icon={IconChart} />
+        <StatTile label={t("label.amount")} value={money(totalPurchased)} />
         <StatTile
           label={t("label.paid")}
           value={money(totalPaid)}
-          icon={IconCheck}
           tone="success"
         />
-        <StatTile label={t("nav.purchases")} value={String(orders.length)} icon={IconCart} />
+        <StatTile label={t("nav.purchases")} value={String(orders.length)} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

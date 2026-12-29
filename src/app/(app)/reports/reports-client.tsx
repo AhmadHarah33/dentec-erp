@@ -4,7 +4,6 @@ import { useState, useMemo } from "react";
 import type { CurrencyCode, Customer, Item, SalesInvoice } from "@/lib/data/types";
 import { useT } from "@/lib/i18n/context";
 import { formatMoney, formatMoneyCompact, formatNumber, round2 } from "@/lib/money";
-import { IconChart, IconCoins, IconDocument } from "@/components/ui/icons";
 import { formatMonth, today, daysBetween, addDays } from "@/lib/dates";
 import { salesByMonth, salesByItem, salesByCustomer, invoiceTotalBase, isLive } from "@/lib/queries";
 import { localName } from "@/lib/labels";
@@ -12,12 +11,10 @@ import { PageHeader, StatTile, Toolbar, EmptyState } from "@/components/ui/page"
 import {
   Card,
   CardHeader,
-  Input,
   Segmented,
   Num,
 } from "@/components/ui/primitives";
 import { LineChart, BarList } from "@/components/ui/charts";
-import { IconCart } from "@/components/ui/icons";
 import type { MessageKey } from "@/lib/i18n";
 import { countedPhrase } from "@/lib/plural";
 import type { Locale } from "@/lib/i18n";
@@ -173,14 +170,12 @@ export function ReportsClient({
         <StatTile
           label={t("report.revenue")}
           value={formatMoneyCompact(salesData.totalRevenue, currency, locale)}
-          icon={IconCoins}
           tone="success"
         />
         {full && (
         <StatTile
             label={t("report.grossProfit")}
             value={formatMoneyCompact(salesData.totalProfit, currency, locale)}
-            icon={IconChart}
             meta={`${fmt(salesData.grossMargin, 1)}%`}
             tone={salesData.totalProfit > 0 ? "success" : "danger"}
             chip={salesData.totalProfit > 0 ? t("dash.tileGood") : t("dash.tileBad")}
@@ -189,12 +184,10 @@ export function ReportsClient({
         <StatTile
           label={t("page.invoices.title")}
           value={fmt(salesData.invoiceCount, 0)}
-          icon={IconDocument}
         />
         <StatTile
           label={t("report.avgInvoice")}
           value={formatMoneyCompact(salesData.avgInvoice, currency, locale)}
-          icon={IconCart}
         />
       </div>
 

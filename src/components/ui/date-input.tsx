@@ -61,7 +61,7 @@ export function DateInput({
   }
 
   return (
-    <div className={cn("relative h-10 min-w-36", className)}>
+    <div className={cn("relative h-11 md:h-10 min-w-36", className)}>
       <input
         ref={ref}
         id={id}

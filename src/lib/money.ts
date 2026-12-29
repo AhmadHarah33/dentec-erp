@@ -238,6 +238,9 @@ export function formatMoneyCompact(
   if (Math.abs(n) < 10_000) return formatMoney(n, currency, locale);
   const text = withSymbol(n, currency, locale, {
     notation: "compact",
+    // Node and browsers disagree on "71" against "71.0"; pin it, or the page
+    // re-renders on load.
+    minimumFractionDigits: 0,
     maximumFractionDigits: 1,
   });
   return ARABIC_LETTER.test(text) ? RLM + text : text;

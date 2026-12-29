@@ -11,7 +11,15 @@ export interface TabDef {
 
 export const STOCK_TABS: TabDef[] = [
   { href: "/inventory", labelKey: "tab.stock" },
+  { href: "/products", labelKey: "nav.products" },
+  { href: "/spare-parts", labelKey: "nav.spareParts" },
+  { href: "/categories", labelKey: "nav.categories" },
   { href: "/inventory/moves", labelKey: "tab.moves" },
+];
+
+export const PURCHASING_TABS: TabDef[] = [
+  { href: "/purchases", labelKey: "nav.purchases" },
+  { href: "/suppliers", labelKey: "nav.suppliers" },
 ];
 
 export const SETTINGS_TABS: TabDef[] = [

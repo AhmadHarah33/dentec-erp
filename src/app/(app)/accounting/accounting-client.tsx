@@ -21,7 +21,7 @@ import { formatMoney, formatMoneyCompact } from "@/lib/money";
 import { formatDate, today } from "@/lib/dates";
 import { savePayment, deletePayment, saveExpense, deleteExpense } from "@/app/actions/finance";
 import { PageHeader, StatTile } from "@/components/ui/page";
-import { IconCoins, IconArrowDown, IconArrowUp, IconDocument, IconPlus } from "@/components/ui/icons";
+import { IconPlus } from "@/components/ui/icons";
 import {
   Badge,
   Button,
@@ -39,6 +39,7 @@ import { StackBar } from "@/components/ui/charts";
 import { paymentBase, expenseBase } from "@/lib/queries";
 import { DateInput } from "@/components/ui/date-input";
 import { useToast } from "@/components/ui/toast";
+import { useOpenFromUrl } from "@/lib/use-open-from-url";
 import { useCan } from "@/components/app/member-context";
 
 interface PaymentForm {
@@ -285,7 +286,7 @@ export function AccountingClient({
       amount: 0,
       currency,
       fxRate: 1,
-      method: "",
+      method: "cash",
       description: "",
     });
     setExpenseError(null);
@@ -306,6 +307,16 @@ export function AccountingClient({
     setExpenseError(null);
     setExpenseModalOpen(true);
   }
+
+  // The home page's quick actions land here with the form already asked for.
+  useOpenFromUrl("expense", () => {
+    setActiveTab("expenses");
+    if (canEdit) openNewExpense();
+  });
+  useOpenFromUrl("payment", () => {
+    setActiveTab("payments");
+    if (canEdit) openNewPayment();
+  });
 
   function handleExpenseCurrencyChange(code: CurrencyCode) {
     const newRate = currencies.find((c) => c.code === code)?.rate ?? 1;
@@ -355,25 +366,18 @@ export function AccountingClient({
       key: "date",
       header: t("label.date"),
       width: "110px",
+      phone: "meta",
       sort: (p) => p.date + p.createdAt,
-      render: (p) => (
-        <button
-          onClick={() => canEdit && openEditPayment(p)}
-          disabled={!canEdit}
-          className="text-2xs text-muted hover:text-accent hover:underline text-start"
-        >
-          <Num>{formatDate(p.date, locale)}</Num>
-        </button>
-      ),
+      render: (p) => <Num className="text-2xs text-muted">{formatDate(p.date, locale)}</Num>,
     },
     {
       key: "direction",
       header: t("label.type"),
       width: "90px",
-      secondary: true,
+      phone: "tag",
       sort: (p) => p.direction,
       render: (p) => (
-        <Badge tone={p.direction === "in" ? "accent" : "neutral"}>
+        <Badge tone={p.direction === "in" ? "success" : "neutral"}>
           {t(p.direction === "in" ? "payment.in" : "payment.out")}
         </Badge>
       ),
@@ -406,8 +410,8 @@ export function AccountingClient({
     {
       key: "invoice",
       header: t("label.number"),
-      width: "110px",
-      secondary: true,
+      width: "130px",
+      phone: "meta",
       render: (p) => {
         const invoice = p.invoiceId ? invoiceById.get(p.invoiceId) : null;
         return invoice ? <Num className="text-2xs">{invoice.number}</Num> : <span className="text-faint text-2xs">—</span>;
@@ -440,7 +444,7 @@ export function AccountingClient({
         const base = paymentBase(p);
         return (
           <div>
-            <Num className="font-medium">
+            <Num className="font-semibold">
               {p.currency === currency
                 ? money(p.amount)
                 : `${formatMoney(p.amount, p.currency, locale)}`}
@@ -460,21 +464,15 @@ export function AccountingClient({
       key: "date",
       header: t("label.date"),
       width: "110px",
+      phone: "meta",
       sort: (e) => e.date + e.createdAt,
-      render: (e) => (
-        <button
-          onClick={() => canEdit && openEditExpense(e)}
-          disabled={!canEdit}
-          className="text-2xs text-muted hover:text-accent hover:underline text-start"
-        >
-          <Num>{formatDate(e.date, locale)}</Num>
-        </button>
-      ),
+      render: (e) => <Num className="text-2xs text-muted">{formatDate(e.date, locale)}</Num>,
     },
     {
       key: "category",
       header: t("label.category"),
-      width: "100px",
+      width: "120px",
+      phone: "meta",
       sort: (e) => e.category,
       render: (e) => (
         <Badge tone="neutral">{t(`expense.${e.category}`)}</Badge>
@@ -505,7 +503,7 @@ export function AccountingClient({
         const base = expenseBase(e);
         return (
           <div>
-            <Num className="font-medium">
+            <Num className="font-semibold">
               {e.currency === currency
                 ? money(e.amount)
                 : `${formatMoney(e.amount, e.currency, locale)}`}
@@ -579,50 +577,32 @@ export function AccountingClient({
       <PageHeader
         title={t("page.accounting.title")}
         subtitle={t("page.accounting.subtitle")}
-        actions={
-          // The add button follows the tab. It used to exist only inside the
-          // empty-list message, so once one payment was recorded there was no
-          // way to record a second.
-          canEdit && activeTab !== "aging" && (
-            <Button
-              variant="primary"
-              onClick={activeTab === "payments" ? openNewPayment : openNewExpense}
-            >
-              <IconPlus />
-              {t(activeTab === "payments" ? "page.accounting.newPayment" : "page.accounting.newExpense")}
-            </Button>
-          )
-        }
       />
 
       {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-5">
         <StatTile
           label={t("page.accounting.cashIn")}
           value={compact(cashIn)}
-          icon={IconArrowDown}
           tone="success"
         />
         <StatTile
           label={t("page.accounting.cashOut")}
           value={compact(cashOut)}
-          icon={IconArrowUp}
         />
         <StatTile
           label={t("page.accounting.expensesTotal")}
           value={compact(expensesTotal)}
-          icon={IconDocument}
         />
         <StatTile
           label={t("page.accounting.netCash")}
           value={compact(netCash)}
-          icon={IconCoins}
           tone={netCash < 0 ? "danger" : "success"}
           chip={netCash < 0 ? t("dash.tileBad") : t("dash.tileGood")}
         />
       </div>
 
-      <div className="mb-6">
+      <div className="-mx-4 px-4 lg:mx-0 lg:px-0 mb-4 pb-2 hairline-b overflow-x-auto [scrollbar-width:none]">
         <Segmented
           value={activeTab}
           onChange={setActiveTab}
@@ -641,6 +621,16 @@ export function AccountingClient({
           rows={filteredPayments}
           columns={paymentColumns}
           rowKey={(p) => p.id}
+          onRowClick={canEdit ? openEditPayment : undefined}
+          filtersActive={Boolean(paymentDirection || paymentMethod || paymentFrom || paymentTo)}
+          action={
+            canEdit && (
+              <Button variant="primary" onClick={openNewPayment}>
+                <IconPlus size={18} />
+                {t("page.accounting.newPayment")}
+              </Button>
+            )
+          }
           pageSize={30}
           emptyTitle={t("empty.payments")}
           emptyAction={
@@ -700,6 +690,16 @@ export function AccountingClient({
           rows={filteredExpenses}
           columns={expenseColumns}
           rowKey={(e) => e.id}
+          onRowClick={canEdit ? openEditExpense : undefined}
+          filtersActive={Boolean(expenseCategory || expenseFrom || expenseTo)}
+          action={
+            canEdit && (
+              <Button variant="primary" onClick={openNewExpense}>
+                <IconPlus size={18} />
+                {t("page.accounting.newExpense")}
+              </Button>
+            )
+          }
           pageSize={30}
           emptyTitle={t("empty.expenses")}
           emptyAction={
@@ -794,7 +794,7 @@ export function AccountingClient({
                       </td>
                     ))}
                     <td className="text-end pe-2">
-                      <Num className="font-medium">{money(row.total)}</Num>
+                      <Num className="font-semibold">{money(row.total)}</Num>
                     </td>
                   </tr>
                 ))}
@@ -1002,35 +1002,11 @@ export function AccountingClient({
           </div>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label={t("label.date")} required>
-            <DateInput
-              value={expenseForm.date}
-              onChange={(v) => setExpenseForm({ ...expenseForm, date: v })}
-            />
-          </Field>
-          <Field label={t("label.category")} required>
-            <Select
-              value={expenseForm.category}
-              onChange={(e) => setExpenseForm({ ...expenseForm, category: e.target.value })}
-            >
-              <option value="">—</option>
-              {EXPENSE_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {t(`expense.${cat}`)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={t("label.description")} required className="sm:col-span-2">
-            <Textarea
-              value={expenseForm.description}
-              onChange={(e) => setExpenseForm({ ...expenseForm, description: e.target.value })}
-              rows={2}
-            />
-          </Field>
+          {/* In the order it is known at the till: how much, what for, how paid. */}
           <Field label={t("label.amount")} required>
             <NumberInput
-              value={expenseForm.amount}
+              autoFocus
+              value={expenseForm.amount || ""}
               onChange={(e) =>
                 setExpenseForm({ ...expenseForm, amount: e.target.valueAsNumber || 0 })
               }
@@ -1048,13 +1024,28 @@ export function AccountingClient({
               ))}
             </Select>
           </Field>
-          <Field label={t("label.fxRate")} required>
-            <NumberInput
-              value={expenseForm.fxRate}
-              onChange={(e) =>
-                setExpenseForm({ ...expenseForm, fxRate: e.target.valueAsNumber || 1 })
-              }
-            />
+          {expenseForm.currency !== currency && (
+            <Field label={t("label.fxRate")} required>
+              <NumberInput
+                value={expenseForm.fxRate}
+                onChange={(e) =>
+                  setExpenseForm({ ...expenseForm, fxRate: e.target.valueAsNumber || 1 })
+                }
+              />
+            </Field>
+          )}
+          <Field label={t("label.category")} required>
+            <Select
+              value={expenseForm.category}
+              onChange={(e) => setExpenseForm({ ...expenseForm, category: e.target.value })}
+            >
+              <option value="">—</option>
+              {EXPENSE_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {t(`expense.${cat}`)}
+                </option>
+              ))}
+            </Select>
           </Field>
           <Field label={t("label.method")} required>
             <Select
@@ -1068,6 +1059,18 @@ export function AccountingClient({
                 </option>
               ))}
             </Select>
+          </Field>
+          <Field label={t("label.description")} required className="sm:col-span-2">
+            <Input
+              value={expenseForm.description}
+              onChange={(e) => setExpenseForm({ ...expenseForm, description: e.target.value })}
+            />
+          </Field>
+          <Field label={t("label.date")} required>
+            <DateInput
+              value={expenseForm.date}
+              onChange={(v) => setExpenseForm({ ...expenseForm, date: v })}
+            />
           </Field>
         </div>
       </Modal>

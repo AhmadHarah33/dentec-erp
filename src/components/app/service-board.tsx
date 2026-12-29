@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/lib/i18n/context";
 import type { Customer, ServiceJob, ServiceStatus, User } from "@/lib/data/types";
-import { serviceKey } from "@/lib/labels";
+import { SERVICE_TONE, serviceKey } from "@/lib/labels";
 import { daysBetween, today } from "@/lib/dates";
 import { formatNumber } from "@/lib/money";
 import { countedPhrase } from "@/lib/plural";
 import { setJobStatus } from "@/app/actions/service";
-import { Badge, Num } from "@/components/ui/primitives";
-import { IconAlert, IconChevronDown, IconCheck, IconLayers } from "@/components/ui/icons";
+import { Avatar, Badge, Dot, Num } from "@/components/ui/primitives";
+import { IconCheck, IconDots, IconPlus } from "@/components/ui/icons";
 import { animateSpring, prefersReducedMotion, project } from "@/lib/motion/spring";
 
 /**
@@ -29,15 +30,9 @@ const COLUMNS: ServiceStatus[] = [
 
 const ALL_STATUSES: ServiceStatus[] = [...COLUMNS, "delivered"];
 
-/** The accent stripe at the top of each column, so stages read before words do. */
-const COLUMN_BAR: Record<ServiceStatus, string> = {
-  received: "bg-line-strong",
-  diagnosed: "bg-accent",
-  awaiting_parts: "bg-warn",
-  in_progress: "bg-accent",
-  done: "bg-success",
-  delivered: "bg-faint",
-};
+/** The move menu's size, used to keep it on screen: a label and six rows. */
+const MENU_WIDTH = 208;
+const MENU_HEIGHT = 300;
 
 /** Pixels of pointer travel before a press commits to a drag, not a click. */
 const DRAG_THRESHOLD = 6;
@@ -78,6 +73,7 @@ export function ServiceBoard({
   shortages,
   showDelivered,
   readOnly = false,
+  onNew,
 }: {
   jobs: ServiceJob[];
   customers: Customer[];
@@ -87,6 +83,8 @@ export function ServiceBoard({
   showDelivered: boolean;
   /** For roles that may look but not move: no drag, no move menu. */
   readOnly?: boolean;
+  /** Opens the new-job form; every job starts in the first column. */
+  onNew?: () => void;
 }) {
   const { t, locale } = useLocale();
   const [, startTransition] = useTransition();
@@ -338,30 +336,36 @@ export function ServiceBoard({
                 else columnRefs.current.delete(status);
               }}
               className={cn(
-                "shrink-0 snap-start w-[78vw] sm:w-64 lg:w-auto lg:flex-1 lg:min-w-0",
-                "rounded-lg border bg-sunken/50 transition-colors",
-                over === status ? "border-accent bg-accent-soft/50" : "border-line",
+                "shrink-0 snap-center w-[300px] max-w-[82vw] xl:w-auto xl:flex-1 xl:min-w-0",
+                "rounded-lg transition-colors",
+                over === status ? "bg-accent-soft" : "bg-sunken",
               )}
             >
-              <div className="flex items-center gap-2 h-11 px-3">
-                <span className={cn("size-2 rounded-full shrink-0", COLUMN_BAR[status])} />
-                <h3 className="text-xs font-semibold truncate">{t(serviceKey(status))}</h3>
-                <span className="ms-auto text-2xs font-semibold text-muted bg-surface border border-line rounded-full px-2 h-5 grid place-items-center shrink-0">
-                  <Num>{formatNumber(cards.length, locale, 0)}</Num>
-                </span>
+              <div className="flex items-center gap-2 h-12 ps-3 pe-1.5">
+                <h3>
+                  <Badge tone={SERVICE_TONE[status]}>{t(serviceKey(status))}</Badge>
+                </h3>
+                <Num className="text-2xs text-muted">{formatNumber(cards.length, locale, 0)}</Num>
+                {onNew && status === "received" && (
+                  <button
+                    type="button"
+                    onClick={onNew}
+                    aria-label={t("page.service.new")}
+                    className="ms-auto grid place-items-center size-11 md:size-9 rounded-sm text-muted hover:text-ink hover:bg-press transition-colors"
+                  >
+                    <IconPlus size={18} />
+                  </button>
+                )}
               </div>
 
               {/* A tall column even when empty: a 0-item stage still has to be a
                   drop target big enough to aim a dragged card at. */}
-              <div className="px-2 pb-2 flex flex-col gap-2 min-h-[260px]">
+              <div className="px-2 pb-2 flex flex-col gap-2 min-h-32 xl:min-h-[260px]">
                 {cards.length === 0 ? (
                   <div
                     className={cn(
-                      "flex-1 grid place-items-center rounded-md border border-dashed",
-                      "text-2xs text-faint text-center px-3 transition-colors",
-                      over === status
-                        ? "border-accent bg-accent-soft/60 text-accent"
-                        : "border-line",
+                      "flex-1 grid place-items-center text-2xs text-center px-3",
+                      over === status ? "text-accent" : "text-faint",
                     )}
                   >
                     {t("service.emptyColumn")}
@@ -426,7 +430,31 @@ function JobCard({
   readOnly: boolean;
 }) {
   const { t, locale } = useLocale();
-  const [menu, setMenu] = useState(false);
+  // Where the move menu opens. It is drawn at the top of the page, not inside
+  // the card, because the board scrolls sideways and would cut it off.
+  const [menu, setMenu] = useState<{ top: number; left: number } | null>(null);
+
+  function openMenu(button: HTMLElement) {
+    const r = button.getBoundingClientRect();
+    const roomBelow = window.innerHeight - MENU_HEIGHT - (window.innerWidth < 1024 ? 76 : 12);
+    const start = document.documentElement.dir === "rtl" ? r.left : r.right - MENU_WIDTH;
+    setMenu({
+      top: Math.max(12, Math.min(r.bottom + 4, roomBelow)),
+      left: Math.max(12, Math.min(start, window.innerWidth - MENU_WIDTH - 12)),
+    });
+  }
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [menu]);
 
   const customer = customers.find((c) => c.id === job.customerId)?.name ?? "—";
   const tech = users.find((u) => u.id === job.technicianId);
@@ -437,7 +465,7 @@ function JobCard({
       ref={cardRef}
       onPointerDown={onPointerDown}
       className={cn(
-        "relative bg-surface border border-line rounded-sm p-3 flex flex-col gap-2.5",
+        "relative bg-surface border border-line rounded-lg p-3 flex flex-col gap-2",
         "select-none touch-pan-y",
         dragging
           ? "shadow-pop cursor-grabbing"
@@ -449,57 +477,53 @@ function JobCard({
     >
       <div className="flex items-start gap-2">
         <Link
+          // The browser would otherwise start dragging the link itself and
+          // cancel the card drag.
+          draggable={false}
           href={"/service/" + job.id}
-          className="min-w-0 flex-1 hover:text-accent transition-colors"
+          className="min-w-0 flex-1 py-0.5 hover:text-accent transition-colors"
         >
-          <div className="text-xs font-semibold leading-snug line-clamp-2">{job.machineLabel || customer}</div>
+          <div className="text-xs font-medium leading-snug line-clamp-2">{job.machineLabel || job.reportedFault || customer}</div>
           <div className="text-2xs text-muted truncate">{customer}</div>
         </Link>
         {/* Touch has no drag, so every card also carries an explicit move menu. */}
         {!readOnly && (
-<button
+          <button
           type="button"
-          onClick={() => setMenu((m) => !m)}
+          onClick={(e) => openMenu(e.currentTarget)}
           aria-haspopup="menu"
-          aria-expanded={menu}
+          aria-expanded={menu !== null}
           aria-label={t("service.moveTo")}
-          className="shrink-0 grid place-items-center size-8 -m-1.5 rounded-sm text-faint hover:text-ink hover:bg-sunken transition-colors"
+          className="shrink-0 grid place-items-center size-11 md:size-8 -m-2.5 md:-m-1.5 rounded-sm text-muted hover:text-ink hover:bg-sunken transition-colors"
         >
-          <IconChevronDown size={14} />
-        </button>
-)}
+          <IconDots size={18} />
+          </button>
+        )}
       </div>
 
-      <div className="flex items-center justify-between gap-x-3 gap-y-0.5 flex-wrap text-2xs text-faint">
-        <Num>{job.number}</Num>
-        <span>{t("service.daysOpen", { d: countedPhrase(locale, "day", age) })}</span>
-      </div>
-
-      {(short > 0 || job.underWarranty || tech) && (
+      {(short > 0 || job.underWarranty) && (
         <div className="flex items-center gap-1.5 flex-wrap">
-          {short > 0 && (
-            <Badge tone="warn">
-              <IconAlert size={11} className="me-1 shrink-0" />
-              {t("service.shortageOf", { n: short })}
-            </Badge>
-          )}
+          {short > 0 && <Badge tone="warn">{t("service.shortageOf", { n: short })}</Badge>}
           {job.underWarranty && <Badge tone="muted">{t("label.warranty")}</Badge>}
-          {job.parts.length > 0 && short === 0 && (
-            <Badge tone="muted">
-              <IconLayers size={11} className="me-1" />
-              <Num>{job.parts.length}</Num>
-            </Badge>
-          )}
-          {tech && <span className="text-2xs text-faint truncate">{tech.name}</span>}
         </div>
       )}
 
-      {menu && (
-        <>
-          <div className="fixed inset-0 z-30" onClick={() => setMenu(false)} aria-hidden="true" />
+      <div className="flex items-center gap-2 text-2xs text-muted">
+        {tech && <Avatar person name={tech.name} />}
+        <span className="flex-1 min-w-0 truncate">{tech?.name}</span>
+        <span className="shrink-0">
+          {t("service.daysOpen", { d: countedPhrase(locale, "day", age) })}
+        </span>
+      </div>
+
+      {menu && createPortal(
+        // React events bubble through a portal; keep them from starting a drag.
+        <div onPointerDown={(e) => e.stopPropagation()}>
+          <div className="fixed inset-0 z-50" onClick={() => setMenu(null)} aria-hidden="true" />
           <div
             role="menu"
-            className="anim-pop-end absolute z-40 top-9 end-2 w-44 bg-surface border border-line rounded-sm shadow-pop overflow-hidden"
+            style={menu}
+            className="anim-pop-end fixed z-50 w-52 bg-surface border border-line rounded-sm shadow-pop overflow-hidden"
           >
             <p className="px-3 pt-2 pb-1 text-2xs text-faint">{t("service.moveTo")}</p>
             {ALL_STATUSES.map((s) => (
@@ -509,21 +533,23 @@ function JobCard({
                 role="menuitemradio"
                 aria-checked={s === job.status}
                 onClick={() => {
-                  setMenu(false);
+                  setMenu(null);
                   onMove(job.id, s);
                 }}
                 className={cn(
-                  "w-full flex items-center gap-2 px-3 h-9 text-2xs text-start transition-colors",
+                  "w-full flex items-center gap-2 px-3 h-11 md:h-9 text-2xs text-start transition-colors",
                   s === job.status ? "bg-accent-soft text-accent font-semibold" : "hover:bg-sunken",
                 )}
               >
-                <span className={cn("size-1.5 rounded-full shrink-0", COLUMN_BAR[s])} />
-                <span className="flex-1 truncate">{t(serviceKey(s))}</span>
+                <span className="flex-1 truncate">
+                  <Dot tone={SERVICE_TONE[s]}>{t(serviceKey(s))}</Dot>
+                </span>
                 {s === job.status && <IconCheck size={12} />}
               </button>
             ))}
           </div>
-        </>
+        </div>,
+        document.body,
       )}
     </div>
   );

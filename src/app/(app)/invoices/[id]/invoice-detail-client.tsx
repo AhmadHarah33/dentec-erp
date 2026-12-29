@@ -40,6 +40,7 @@ import { IconPrint } from "@/components/ui/icons";
 import { DownloadPdfButton } from "@/components/app/download-pdf";
 import { InvoiceBilling } from "@/components/app/invoice-billing";
 import { DateInput } from "@/components/ui/date-input";
+import { useOpenFromUrl } from "@/lib/use-open-from-url";
 import { useCan } from "@/components/app/member-context";
 import { RecordHistory } from "@/components/app/record-history";
 
@@ -132,6 +133,11 @@ export function InvoiceDetailClient({
     method: "cash" as PaymentMethod,
     reference: "",
     note: "",
+  });
+
+  // "Record payment" on the home page lands here with the form open.
+  useOpenFromUrl("payment", () => {
+    if (!isDraft && !isVoid && !settled && canPay) setPaying(true);
   });
 
   function run(action: () => Promise<{ ok: boolean; errorKey?: string; detail?: string }>) {

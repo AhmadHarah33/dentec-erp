@@ -16,10 +16,12 @@ import {
 import { useT } from "@/lib/i18n/context";
 import type { MessageKey } from "@/lib/i18n";
 import { PARTY_KINDS } from "@/lib/labels";
-import { formatMoney, formatMoneyCompact } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { saveParty } from "@/app/actions/parties";
-import { PageHeader, StatTile } from "@/components/ui/page";
-import { IconAlert, IconCoins, IconUsers } from "@/components/ui/icons";
+import { PageHeader } from "@/components/ui/page";
+import { LeadAction } from "@/components/ui/list-toolbar";
+import { PageTabs } from "@/components/ui/tabs";
+import { PURCHASING_TABS } from "@/lib/tabs";
 import {
   Badge,
   Button,
@@ -67,7 +69,6 @@ const BLANK = {
 export function PartiesClient({
   which,
   title,
-  subtitle,
   newLabel,
   rows,
   currency,
@@ -75,7 +76,6 @@ export function PartiesClient({
 }: {
   which: "customers" | "suppliers";
   title: string;
-  subtitle: string;
   newLabel: string;
   rows: PartyRow[];
   currency: CurrencyCode;
@@ -94,24 +94,16 @@ export function PartiesClient({
   const [form, setForm] = useState(BLANK);
   const [error, setError] = useState<string | null>(null);
   const [showInactive, setShowInactive] = useState(false);
+  const [onlyOver, setOnlyOver] = useState(false);
 
   const money = (n: number) => formatMoney(n, currency, locale);
-  const compact = (n: number) => formatMoneyCompact(n, currency, locale);
+  const isOver = (r: PartyRow) => r.party.creditLimit > 0 && r.balance > r.party.creditLimit;
   const visible = useMemo(
-    () => rows.filter((r) => showInactive || r.party.active),
-    [rows, showInactive],
+    () => rows.filter((r) => (showInactive || r.party.active) && (!onlyOver || isOver(r))),
+    [rows, showInactive, onlyOver],
   );
-
-  const totals = useMemo(
-    () => ({
-      count: visible.length,
-      owed: visible.reduce((s, r) => s + Math.max(r.balance, 0), 0),
-      overLimit: visible.filter(
-        (r) => r.party.creditLimit > 0 && r.balance > r.party.creditLimit,
-      ).length,
-    }),
-    [visible],
-  );
+  const owed = useMemo(() => rows.reduce((s, r) => s + Math.max(r.balance, 0), 0), [rows]);
+  const overLimit = useMemo(() => rows.filter((r) => r.party.active && isOver(r)).length, [rows]);
 
   function openNew() {
     // Suggest the next code in the existing series so numbering stays tidy.
@@ -173,19 +165,11 @@ export function PartiesClient({
 
   const columns: Column<PartyRow>[] = [
     {
-      key: "code",
-      header: t("label.code"),
-      width: "90px",
-      sort: (r) => r.party.code,
-      search: (r) => r.party.code,
-      render: (r) => <Num className="text-muted text-2xs">{r.party.code}</Num>,
-    },
-    {
       key: "name",
       header: t("label.name"),
       sort: (r) => r.party.name,
       search: (r) =>
-        `${r.party.name} ${r.party.contactPerson} ${r.party.phone} ${r.party.email} ${r.party.city}`,
+        `${r.party.name} ${r.party.code} ${r.party.contactPerson} ${r.party.phone} ${r.party.email} ${r.party.city}`,
       render: (r) => (
         <span className={r.party.active ? "" : "text-muted line-through"}>{r.party.name}</span>
       ),
@@ -193,23 +177,25 @@ export function PartiesClient({
     {
       key: "kind",
       header: t("label.type"),
-      width: "90px",
-      secondary: true,
+      width: "100px",
+      phone: "meta",
       sort: (r) => r.party.kind,
-      render: (r) => <Badge tone="muted">{t(`kind.${r.party.kind}` as MessageKey)}</Badge>,
+      render: (r) => (
+        <span className="text-muted text-2xs">{t(`kind.${r.party.kind}` as MessageKey)}</span>
+      ),
     },
     {
       key: "city",
       header: t("label.city"),
-      width: "110px",
-      tertiary: true,
+      width: "120px",
+      phone: "meta",
       sort: (r) => r.party.city,
       render: (r) => <span className="text-muted text-2xs">{r.party.city || "—"}</span>,
     },
     {
       key: "phone",
       header: t("label.phone"),
-      width: "140px",
+      width: "160px",
       tertiary: true,
       render: (r) => <Num className="text-muted text-2xs">{r.party.phone || "—"}</Num>,
     },
@@ -229,7 +215,7 @@ export function PartiesClient({
       width: "130px",
       sort: (r) => r.balance,
       render: (r) => {
-        const over = r.party.creditLimit > 0 && r.balance > r.party.creditLimit;
+        const over = isOver(r);
         return (
           <Num
             className={
@@ -253,39 +239,38 @@ export function PartiesClient({
     <>
       <PageHeader
         title={title}
-        subtitle={subtitle}
-        actions={
-          canEdit && (
-            <Button variant="primary" onClick={openNew}>
-              <IconPlus />
-              {newLabel}
-            </Button>
-          )
+        subtitle={
+          <>
+            {t(isCustomer ? "lead.owedToUs" : "lead.weOwe")}{" "}
+            <Num className="font-semibold text-ink">{money(owed)}</Num>
+            {". "}
+            {overLimit > 0 && (
+              <LeadAction pressed={onlyOver} onClick={() => setOnlyOver((v) => !v)}>
+                {t("lead.overLimit", { n: overLimit })}
+              </LeadAction>
+            )}
+          </>
         }
       />
-
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-        <StatTile label={title} value={String(totals.count)} icon={IconUsers} />
-        <StatTile
-          label={which === "customers" ? t("dash.receivables") : t("label.balance")}
-          value={compact(totals.owed)}
-          icon={IconCoins}
-          tone={totals.owed > 0 ? "warn" : "success"}
-        />
-        <StatTile
-          label={t("label.creditLimit")}
-          value={String(totals.overLimit)}
-          icon={IconAlert}
-          tone={totals.overLimit > 0 ? "danger" : "success"}
-          chip={totals.overLimit > 0 ? t("dash.tileBad") : t("dash.tileGood")}
-        />
-      </div>
+      {!isCustomer && (
+        <PageTabs tabs={PURCHASING_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
+      )}
 
       <DataTable
         rows={visible}
         columns={columns}
         rowKey={(r) => r.party.id}
         onRowClick={(r) => setViewing(r)}
+        avatar={(r) => r.party.name}
+        filtersActive={showInactive || onlyOver}
+        action={
+          canEdit && (
+            <Button variant="primary" onClick={openNew}>
+              <IconPlus size={18} />
+              {newLabel}
+            </Button>
+          )
+        }
         emptyTitle={which === "customers" ? t("empty.customers") : t("empty.suppliers")}
         emptyAction={
           canEdit && (
@@ -295,7 +280,7 @@ export function PartiesClient({
           )
         }
         filters={
-          <label className="flex items-center gap-1.5 text-2xs text-muted cursor-pointer">
+          <label className="flex items-center gap-2 h-11 md:h-10 text-xs cursor-pointer">
             <input
               type="checkbox"
               checked={showInactive}

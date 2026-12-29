@@ -1,16 +1,17 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { useT } from "@/lib/i18n/context";
-import { Button, Input } from "./primitives";
+import { Avatar, Badge, Button, Num, type Tone } from "./primitives";
 import { EmptyState } from "./page";
+import { ListToolbar } from "./list-toolbar";
 import {
   IconArrowDown,
   IconArrowUp,
+  IconChevronDown,
   IconChevronEnd,
   IconChevronStart,
-  IconSearch,
 } from "./icons";
 
 export interface Column<T> {
@@ -26,21 +27,33 @@ export interface Column<T> {
   width?: string;
   /**
    * Column priority. A table should show the four or five columns you actually
-   * scan; the rest are one row-click away on the detail page.
+   * scan; the rest are one row-click away in the drawer.
    *
-   *   (default)        always visible
-   *   secondary: true  hidden below `md` — useful on a phone, not essential
+   *   (default)        always visible in the table
    *   tertiary: true   hidden below `xl` — reference data, rarely scanned
+   *
+   * Below `md` there is no table at all: see `phone`.
    */
-  secondary?: boolean;
   tertiary?: boolean;
+  /**
+   * Where the column goes in the two-line row a phone shows instead of a
+   * table. The column without a `width` is always the first line. The last
+   * `align: "end"` column is the figure at the end unless another is marked.
+   *
+   *   "meta"   on the muted second line
+   *   "tag"    a status badge under the figure
+   *   "value"  the figure at the end of the row
+   */
+  phone?: "meta" | "tag" | "value";
+  /** What the phone row shows here, when it should differ from the table. */
+  phoneRender?: (row: T) => ReactNode;
 }
 
-/** The responsive class for a column's priority. */
-function priorityClass<T>(c: Column<T>): string | false {
-  if (c.tertiary) return "hidden xl:table-cell";
-  if (c.secondary) return "hidden md:table-cell";
-  return false;
+/** One heading in a grouped list: a status tag and how many rows it holds. */
+export interface RowGroup {
+  key: string;
+  label: string;
+  tone: Tone;
 }
 
 interface Props<T> {
@@ -54,14 +67,30 @@ interface Props<T> {
   onRowClick?: (row: T) => void;
   searchable?: boolean;
   filters?: ReactNode;
+  /** True while any filter is narrowing the list; puts a dot on the icon. */
+  filtersActive?: boolean;
+  /** Icon buttons for the toolbar, beside the filter. */
+  extra?: ReactNode;
+  /** The page's main action, at the end of the toolbar. */
+  action?: ReactNode;
   emptyTitle?: string;
   emptyHint?: string;
   emptyAction?: ReactNode;
   pageSize?: number;
-  /** Rendered under the last row — totals, notes. */
-  footer?: ReactNode;
-  dense?: boolean;
+  /** The name behind the letter tile that leads each row. */
+  avatar?: (row: T) => string;
+  /**
+   * Groups the rows under status headings, in the order `groups` lists them.
+   * Sorting by a column header drops the headings until the sort is cleared.
+   */
+  groups?: RowGroup[];
+  groupOf?: (row: T) => string;
+  /** Groups that start folded — finished work, usually. */
+  folded?: string[];
 }
+
+/** Rows shown per group before "show all". */
+const GROUP_PREVIEW = 8;
 
 export function DataTable<T>({
   rows,
@@ -70,18 +99,25 @@ export function DataTable<T>({
   onRowClick,
   searchable = true,
   filters,
+  filtersActive,
+  extra,
+  action,
   emptyTitle,
   emptyHint,
   emptyAction,
   pageSize = 25,
-  footer,
-  dense,
+  avatar,
+  groups,
+  groupOf,
+  folded = [],
 }: Props<T>) {
   const t = useT();
   const [query, setQuery] = useState("");
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [asc, setAsc] = useState(true);
   const [page, setPage] = useState(0);
+  const [closed, setClosed] = useState<string[]>(folded);
+  const [expanded, setExpanded] = useState<string[]>([]);
 
   const searched = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -108,97 +144,228 @@ export function DataTable<T>({
     return copy;
   }, [searched, sortKey, asc, columns]);
 
-  const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const grouped = Boolean(groups && groupOf && !sortKey);
+  // What the list renders: headed groups, or one unheaded page of rows.
+  const sections = useMemo(() => {
+    if (!grouped) return null;
+    return groups!
+      .map((group) => ({ group, rows: sorted.filter((r) => groupOf!(r) === group.key) }))
+      .filter((s) => s.rows.length > 0);
+  }, [grouped, groups, groupOf, sorted]);
+
+  const pageCount = grouped ? 1 : Math.max(1, Math.ceil(sorted.length / pageSize));
   const current = Math.min(page, pageCount - 1);
   const visible = sorted.slice(current * pageSize, current * pageSize + pageSize);
 
+  // Ascending, descending, then back to the order the page came in.
   function toggleSort(key: string) {
-    if (sortKey === key) setAsc((v) => !v);
-    else {
+    if (sortKey !== key) {
       setSortKey(key);
       setAsc(true);
-    }
+    } else if (asc) setAsc(false);
+    else setSortKey(null);
     setPage(0);
   }
 
-  const hasControls = searchable || filters;
+  function toggle(list: string[], key: string) {
+    return list.includes(key) ? list.filter((k) => k !== key) : [...list, key];
+  }
+
+  const blocks = sections
+    ? sections.map((s) => {
+        // A search is a request to see everything that matches.
+        const isClosed = !query && closed.includes(s.group.key);
+        const all = query !== "" || expanded.includes(s.group.key);
+        return {
+          group: s.group as RowGroup | null,
+          total: s.rows.length,
+          isClosed,
+          rows: isClosed ? [] : all ? s.rows : s.rows.slice(0, GROUP_PREVIEW),
+        };
+      })
+    : [{ group: null as RowGroup | null, total: visible.length, isClosed: false, rows: visible }];
+
+  const groupHeading = (b: (typeof blocks)[number]) =>
+    b.group && (
+      <button
+        type="button"
+        aria-expanded={!b.isClosed}
+        onClick={() => setClosed((c) => toggle(c, b.group!.key))}
+        className="flex items-center gap-2 h-11 pe-3 text-2xs text-muted hover:text-ink transition-colors"
+      >
+        <IconChevronDown
+          size={16}
+          className={cn(
+            "transition-transform duration-[var(--dur-swift)]",
+            b.isClosed && "-rotate-90 rtl:rotate-90",
+          )}
+        />
+        <Badge tone={b.group.tone}>{b.group.label}</Badge>
+        <Num>{b.total}</Num>
+      </button>
+    );
+
+  const showAll = (b: (typeof blocks)[number]) =>
+    b.group && !b.isClosed && b.rows.length < b.total ? (
+      <button
+        type="button"
+        onClick={() => setExpanded((e) => [...e, b.group!.key])}
+        className="h-11 px-2 text-2xs font-semibold text-accent hover:underline"
+      >
+        {t("list.showAll")} (<Num>{b.total}</Num>)
+      </button>
+    ) : null;
+
+  const titleCol = columns.find((c) => !c.width) ?? columns[0];
+  const metaCols = columns.filter((c) => c.phone === "meta");
+  const tagCol = columns.find((c) => c.phone === "tag");
+  const valueCol =
+    columns.find((c) => c.phone === "value") ??
+    [...columns].reverse().find((c) => c.align === "end" && c.header && !c.phone && !c.tertiary);
 
   return (
     <div>
-      {hasControls && (
-        <div className="flex flex-wrap items-center gap-2 mb-4 no-print">
-          {searchable && (
-            <div className="relative w-full max-w-64">
-              <IconSearch className="absolute start-3 top-1/2 -translate-y-1/2 text-faint pointer-events-none" />
-              <Input
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
+      {(searchable || filters || action) && (
+        <ListToolbar
+          query={searchable ? query : undefined}
+          onQuery={
+            searchable
+              ? (q) => {
+                  setQuery(q);
                   setPage(0);
-                }}
-                placeholder={t("msg.searchPlaceholder")}
-                className="ps-9"
-                aria-label={t("action.search")}
-              />
-            </div>
-          )}
-          {filters}
-          <span className="text-2xs text-faint ms-auto num">
-            {t("msg.rowsCount", { n: sorted.length })}
-          </span>
-        </div>
+                }
+              : undefined
+          }
+          filters={filters}
+          filtersActive={filtersActive}
+          extra={extra}
+          action={action}
+        />
       )}
 
-      <div className="border border-line bg-surface rounded-lg shadow-card overflow-hidden min-w-0">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-xs">
-            <thead>
-              <tr className="hairline-b bg-sunken/60">
-                {columns.map((c) => {
-                  const active = sortKey === c.key;
-                  return (
-                    <th
-                      key={c.key}
-                      style={c.width ? { width: c.width } : undefined}
-                      className={cn(
-                        "h-12 px-4 font-semibold text-2xs text-muted whitespace-nowrap",
-                        c.align === "end"
-                          ? "text-end"
-                          : c.align === "center"
-                            ? "text-center"
-                            : "text-start",
-                        priorityClass(c),
+      {/* Phone: two-line rows ----------------------------------------- */}
+      <div className="md:hidden">
+        {blocks.map((b) => (
+          <section key={b.group?.key ?? "all"} className={cn(b.group && "mb-2")}>
+            {groupHeading(b)}
+            <ul>
+              {b.rows.map((row) => {
+                const body = (
+                  <>
+                    {avatar && <Avatar name={avatar(row)} />}
+                    <span className="min-w-0 flex-1 text-start">
+                      <span className="block text-xs font-medium truncate">
+                        <span className="[unicode-bidi:plaintext]">{titleCol.render(row)}</span>
+                      </span>
+                      {metaCols.length > 0 && (
+                        <span className="flex items-center gap-x-3 min-w-0 text-2xs text-muted overflow-hidden whitespace-nowrap">
+                          {metaCols.map((c) => (
+                            <span key={c.key} className="last:truncate">
+                              {c.render(row)}
+                            </span>
+                          ))}
+                        </span>
                       )}
-                    >
-                      {c.sort ? (
-                        <button
-                          type="button"
-                          onClick={() => toggleSort(c.key)}
-                          className={cn(
-                            "inline-flex items-center gap-1 hover:text-ink transition-colors",
-                            active && "text-ink",
-                            c.align === "end" && "flex-row-reverse",
-                          )}
-                        >
-                          {c.header}
-                          {active &&
-                            (asc ? <IconArrowUp size={11} /> : <IconArrowDown size={11} />)}
-                        </button>
-                      ) : (
-                        c.header
-                      )}
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((row) => (
+                    </span>
+                    {(valueCol || tagCol) && (
+                      <span className="shrink-0 flex flex-col items-end gap-0.5 text-xs">
+                        {valueCol && valueCol !== titleCol && (valueCol.phoneRender ?? valueCol.render)(row)}
+                        {tagCol && tagCol.render(row)}
+                      </span>
+                    )}
+                  </>
+                );
+                const cls = "w-full flex items-center gap-3 min-h-16 py-2.5 hairline-b";
+                return (
+                  <li key={rowKey(row)}>
+                    {onRowClick ? (
+                      <button
+                        type="button"
+                        onClick={() => onRowClick(row)}
+                        className={cn(cls, "active:bg-sunken transition-colors")}
+                      >
+                        {body}
+                      </button>
+                    ) : (
+                      <div className={cls}>{body}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            {showAll(b)}
+          </section>
+        ))}
+      </div>
+
+      {/* Tablet and up: the table -------------------------------------- */}
+      <div className="hidden md:block overflow-x-auto">
+        <table className="w-full border-collapse text-xs">
+          <thead>
+            <tr className="hairline-b">
+              {columns.map((c) => {
+                const active = sortKey === c.key;
+                return (
+                  <th
+                    key={c.key}
+                    style={c.width ? { width: c.width } : undefined}
+                    aria-sort={active ? (asc ? "ascending" : "descending") : undefined}
+                    className={cn(
+                      "h-10 px-2.5 font-medium text-2xs text-muted whitespace-nowrap",
+                      c.align === "end"
+                        ? "text-end"
+                        : c.align === "center"
+                          ? "text-center"
+                          : "text-start",
+                      c.tertiary && "hidden xl:table-cell",
+                    )}
+                  >
+                    {c.sort ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleSort(c.key)}
+                        className={cn(
+                          "inline-flex items-center gap-1 h-10 hover:text-ink transition-colors",
+                          active && "text-ink font-semibold",
+                          c.align === "end" && "flex-row-reverse",
+                        )}
+                      >
+                        {c.header}
+                        {active && (asc ? <IconArrowUp size={13} /> : <IconArrowDown size={13} />)}
+                      </button>
+                    ) : (
+                      c.header
+                    )}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {blocks.map((b) => (
+              <Fragment key={b.group?.key ?? "all"}>
+                {b.group && (
+                  <tr>
+                    <td colSpan={columns.length} className="pt-3">
+                      {groupHeading(b)}
+                    </td>
+                  </tr>
+                )}
+                {b.rows.map((row) => (
                   <tr
                     key={rowKey(row)}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    // A row is a button for the keyboard too.
+                    tabIndex={onRowClick ? 0 : undefined}
+                    onKeyDown={
+                      onRowClick
+                        ? (e) => {
+                            if (e.key === "Enter" && e.target === e.currentTarget) onRowClick(row);
+                          }
+                        : undefined
+                    }
                     className={cn(
-                      "hairline-b last:border-b-0 transition-colors",
+                      "hairline-b transition-colors",
                       onRowClick && "cursor-pointer hover:bg-sunken",
                     )}
                   >
@@ -206,48 +373,55 @@ export function DataTable<T>({
                       <td
                         key={c.key}
                         className={cn(
-                          dense ? "h-10" : "h-11",
-                          "px-4 align-middle",
-                          // A column with no fixed width is the flexible one —
-                          // a name, a customer. `max-width: 0` makes the cell
-                          // take what is left instead of what its longest word
-                          // wants, so a long name ellipsises rather than
-                          // pushing the whole table wider than the phone.
-                          !c.width && "max-w-0",
+                          "h-[52px] px-2.5 align-middle",
+                          // The column with no fixed width takes what is left,
+                          // so a long name is cut rather than widening the
+                          // whole table.
+                          !c.width && "max-w-0 truncate",
                           c.align === "end"
                             ? "text-end"
                             : c.align === "center"
                               ? "text-center"
                               : "text-start",
-                          priorityClass(c),
+                          c.tertiary && "hidden xl:table-cell",
                         )}
                       >
                         {/* An inline isolate per cell: a Latin name keeps its
-                            punctuation on its own end ("Siger Medical Co.",
-                            not ".Siger Medical Co") while the cell's
-                            alignment still follows the page. Putting
-                            plaintext on the <td> itself would also flip the
-                            alignment, pushing Latin names to the left edge
-                            of an Arabic column. */}
-                        <span className="[unicode-bidi:plaintext]">{c.render(row)}</span>
+                            punctuation on its own end while the cell's
+                            alignment still follows the page. */}
+                        {c === titleCol && avatar ? (
+                          <span className="flex items-center gap-3 min-w-0 font-medium">
+                            <Avatar name={avatar(row)} />
+                            <span className="min-w-0 truncate">
+                              <span className="[unicode-bidi:plaintext]">{c.render(row)}</span>
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="[unicode-bidi:plaintext]">{c.render(row)}</span>
+                        )}
                       </td>
                     ))}
                   </tr>
-              ))}
-            </tbody>
-            {footer && <tfoot className="hairline-t bg-sunken/60">{footer}</tfoot>}
-          </table>
-        </div>
-
-        {visible.length === 0 && (
-          <EmptyState
-            compact
-            title={query ? t("empty.noResults") : (emptyTitle ?? t("empty.none"))}
-            hint={query ? t("empty.noResultsHint") : emptyHint}
-            action={query ? undefined : emptyAction}
-          />
-        )}
+                ))}
+                {showAll(b) && (
+                  <tr>
+                    <td colSpan={columns.length}>{showAll(b)}</td>
+                  </tr>
+                )}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
       </div>
+
+      {sorted.length === 0 && (
+        <EmptyState
+          compact
+          title={query ? t("empty.noResults") : (emptyTitle ?? t("empty.none"))}
+          hint={query ? t("empty.noResultsHint") : emptyHint}
+          action={query ? undefined : emptyAction}
+        />
+      )}
 
       {pageCount > 1 && (
         <div className="flex items-center justify-between gap-3 mt-3 no-print">
@@ -257,11 +431,10 @@ export function DataTable<T>({
           </span>
           <div className="flex items-center gap-1">
             <Button
-              size="sm"
               variant="ghost"
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              onClick={() => setPage(Math.max(0, current - 1))}
               disabled={current === 0}
-              aria-label={t("action.back")}
+              aria-label={t("list.previousPage")}
             >
               <IconChevronStart className="rtl:rotate-180" />
             </Button>
@@ -269,10 +442,10 @@ export function DataTable<T>({
               {current + 1} / {pageCount}
             </span>
             <Button
-              size="sm"
               variant="ghost"
-              onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+              onClick={() => setPage(Math.min(pageCount - 1, current + 1))}
               disabled={current >= pageCount - 1}
+              aria-label={t("list.nextPage")}
             >
               <IconChevronEnd className="rtl:rotate-180" />
             </Button>

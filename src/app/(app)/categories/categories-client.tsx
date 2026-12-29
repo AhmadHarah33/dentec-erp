@@ -7,11 +7,14 @@ import { localName } from "@/lib/labels";
 import { formatNumber } from "@/lib/money";
 import { deleteCategory, saveCategory } from "@/app/actions/catalog";
 import { PageHeader, EmptyState } from "@/components/ui/page";
-import { Badge, Button, Card, Field, Input, Num, Select } from "@/components/ui/primitives";
+import { Badge, Button, Field, Input, Num, Select } from "@/components/ui/primitives";
 import { Modal, Confirm } from "@/components/ui/modal";
 import { IconEdit, IconPlus, IconTrash } from "@/components/ui/icons";
 import type { MessageKey } from "@/lib/i18n";
 import { useToast } from "@/components/ui/toast";
+import { PageTabs } from "@/components/ui/tabs";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { STOCK_TABS } from "@/lib/tabs";
 import { useCan } from "@/components/app/member-context";
 
 const SCOPES: CategoryScope[] = ["product", "spare_part", "both"];
@@ -131,17 +134,20 @@ export function CategoriesClient({
       <PageHeader
         title={t("page.categories.title")}
         subtitle={t("page.categories.subtitle")}
-        actions={
-          canEdit && (
+      />
+      <PageTabs tabs={STOCK_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
+      {canEdit && (
+        <ListToolbar
+          action={
             <Button variant="primary" onClick={openNew}>
-              <IconPlus />
+              <IconPlus size={18} />
               {t("page.categories.new")}
             </Button>
-          )
-        }
-      />
+          }
+        />
+      )}
 
-      <Card>
+      <div>
         {tree.length === 0 ? (
           <EmptyState
             title={t("empty.categories")}
@@ -156,7 +162,7 @@ export function CategoriesClient({
         ) : (
           <table className="w-full text-xs">
             <thead>
-              <tr className="hairline-b bg-sunken/60">
+              <tr className="hairline-b">
                 <th className="h-10 px-3 text-start text-2xs font-medium text-muted">
                   {t("label.name")}
                 </th>
@@ -166,13 +172,13 @@ export function CategoriesClient({
                 <th className="h-10 px-3 text-end text-2xs font-medium text-muted w-28">
                   {t("page.categories.itemCount")}
                 </th>
-                <th className="h-10 px-3 w-20" />
+                <th className="h-10 px-3 w-28" />
               </tr>
             </thead>
             <tbody>
               {tree.map(({ category, depth }) => (
                 <tr key={category.id} className="hairline-b last:border-b-0 group">
-                  <td className="h-11 px-3">
+                  <td className="h-[52px] px-2.5">
                     <span
                       className="flex items-center gap-2"
                       style={{ paddingInlineStart: depth * 16 }}
@@ -182,21 +188,21 @@ export function CategoriesClient({
                         {localName(category, locale)}
                       </span>
                       {locale !== "tr" && category.nameTr && (
-                        <span className="text-2xs text-faint">{category.nameTr}</span>
+                        <span className="hidden sm:inline text-2xs text-faint">{category.nameTr}</span>
                       )}
                     </span>
                   </td>
-                  <td className="h-11 px-3 hidden md:table-cell">
+                  <td className="h-[52px] px-2.5 hidden md:table-cell">
                     <Badge tone="muted">
                       {t(`scope.${category.appliesTo}` as MessageKey)}
                     </Badge>
                   </td>
-                  <td className="h-11 px-3 text-end text-muted">
+                  <td className="h-[52px] px-2.5 text-end text-muted">
                     <Num>{formatNumber(counts[category.id] ?? 0, locale, 0)}</Num>
                   </td>
-                  <td className="h-11 px-3">
+                  <td className="h-[52px] px-2.5">
                     {canEdit && (
-<div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+<div className="flex items-center justify-end gap-1 ">
                       <Button
                         size="sm"
                         variant="ghost"
@@ -225,7 +231,7 @@ export function CategoriesClient({
             </tbody>
           </table>
         )}
-      </Card>
+      </div>
 
       <Modal
         open={creating}
