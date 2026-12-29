@@ -257,9 +257,10 @@ startTransition(async () => {
 
 **Every user-visible string goes through `t("some.key")`.** Never hardcode Arabic
 or English in a component. Keys live in `src/lib/i18n/ar.ts` — read it first and
-reuse existing keys. If you genuinely need a new key, add it to `ar.ts` **and**
-`tr.ts`: the Turkish dictionary is typed as a complete `Record<MessageKey,…>`,
-so a key missing there is a compile error. Digits in strings are Latin (`12
+reuse existing keys. If you genuinely need a new key, add it to `ar.ts`, `tr.ts`
+**and** `en.ts`: the last two are typed as a complete `Record<MessageKey,…>`,
+so a key missing there is a compile error. Test `locale === "ar"` for Arabic rules,
+never `=== "tr"` for "not Arabic". Digits in strings are Latin (`12
 شهراً`, not `١٢`), matching every figure the app renders.
 
 ## Visual rules — non-negotiable

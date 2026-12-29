@@ -81,6 +81,7 @@ export function exemptionNote(
 ): string {
   const custom = customer?.syria?.exemptionNote?.trim();
   if (custom) return custom;
+  if (locale === "en") return "Export delivery — exempt from VAT under article 11/1-a of the Turkish VAT Law.";
   return locale === "tr"
     ? "İhracat teslimi — KDV Kanunu md. 11/1-a uyarınca KDV'den istisnadır."
     : "توريد تصديري — معفى من ضريبة القيمة المضافة وفق المادة ١١/١-أ من قانون الضريبة.";
@@ -125,6 +126,6 @@ export function buildExportView(
     commercialRegisterNo: customer?.syria?.commercialRegisterNo ?? "",
     importLicenseNo: customer?.syria?.importLicenseNo ?? "",
     hasTaxedLines: nonZeroRatedLines(invoice).length > 0,
-    countryOfOrigin: locale === "tr" ? "Türkiye" : "تركيا",
+    countryOfOrigin: locale !== "ar" ? "Türkiye" : "تركيا",
   };
 }

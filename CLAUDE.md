@@ -19,8 +19,8 @@ npx tsc --noEmit       # must be silent before you call anything done
 ## Non-negotiables
 
 - **Every user-visible string goes through `t()`.** Keys live in
-  `src/lib/i18n/ar.ts`. Reuse existing keys; a new key goes in `ar.ts` and
-  `tr.ts` (Turkish is typed complete, so a missing key fails the build).
+  `src/lib/i18n/ar.ts`. Reuse existing keys; a new key goes in `ar.ts`,
+  `tr.ts` and `en.ts` (the last two are typed complete, so a missing key fails the build).
 - **Every number renders inside `<Num>`** — tabular figures + LTR isolation, or
   digits misalign in RTL tables.
 - **Logical CSS only**: `ms-/me-`, `ps-/pe-`, `start-/end-`, `text-start/end`.

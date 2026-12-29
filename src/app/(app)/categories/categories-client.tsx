@@ -187,7 +187,7 @@ export function CategoriesClient({
                       <span className={depth === 0 ? "font-medium" : ""}>
                         {localName(category, locale)}
                       </span>
-                      {locale !== "tr" && category.nameTr && (
+                      {locale === "ar" && category.nameTr && (
                         <span className="hidden sm:inline text-2xs text-faint">{category.nameTr}</span>
                       )}
                     </span>

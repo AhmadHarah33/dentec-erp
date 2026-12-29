@@ -51,7 +51,7 @@ import {
   IconUsers,
   IconWrench,
 } from "@/components/ui/icons";
-import { SERVICE_TONE, serviceKey } from "@/lib/labels";
+import { localName, SERVICE_TONE, serviceKey } from "@/lib/labels";
 import { SetupChecklist } from "@/components/app/setup-checklist";
 import { cn } from "@/lib/cn";
 import { countedPhrase, type CountedNoun } from "@/lib/plural";
@@ -150,7 +150,7 @@ export default async function DashboardPage({
   });
 
   const itemName = (item: { nameAr: string; nameTr: string }) =>
-    locale === "tr" && item.nameTr ? item.nameTr : item.nameAr;
+    localName(item, locale);
   const customerName = (id: string) => db.customers.find((c) => c.id === id)?.name ?? "—";
 
   /* ---- What this role leads with ---------------------------------- */

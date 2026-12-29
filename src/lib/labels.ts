@@ -105,15 +105,16 @@ export function moveKey(s: MoveType): MessageKey {
 }
 
 /**
- * Localised display name. Records carry Arabic and Turkish names side by side;
- * Turkish falls back to Arabic when a translation has not been entered yet.
+ * Localised display name. Records carry an Arabic and a Turkish name. English
+ * readers get the Turkish one, which is in letters they can read; both fall
+ * back to Arabic when it has not been entered yet.
  */
 export function localName(
   record: { nameAr: string; nameTr?: string } | undefined,
   locale: string,
 ): string {
   if (!record) return "—";
-  return locale === "tr" && record.nameTr ? record.nameTr : record.nameAr;
+  return locale !== "ar" && record.nameTr ? record.nameTr : record.nameAr;
 }
 
 export function itemName(item: Item | undefined, locale: string): string {

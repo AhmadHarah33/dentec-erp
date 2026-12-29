@@ -13,6 +13,8 @@ import { buildStockIndex } from "@/lib/stock";
 import { jobShortages, partPrice } from "@/lib/service";
 import { addDays, today } from "@/lib/dates";
 import { round2 } from "@/lib/money";
+import { getI18n } from "@/lib/i18n/server";
+import { localName } from "@/lib/labels";
 import { guard } from "@/lib/auth/server";
 import { attempt, fail, ok, STOCK_PATHS, type Result } from "./shared";
 
@@ -65,6 +67,8 @@ async function invoiceJobImpl(jobId: string): Promise<Result<string>> {
     return fail("msg.jobAlreadyInvoiced");
   }
 
+  // Written into the invoice, so in the language of whoever makes it.
+  const { locale, t } = await getI18n();
   const lines: DocumentLine[] = [];
   let seq = 0;
   const lineId = () => `${jobId}-l${++seq}`;
@@ -76,7 +80,7 @@ async function invoiceJobImpl(jobId: string): Promise<Result<string>> {
     lines.push({
       id: lineId(),
       itemId: part.consumed ? null : part.itemId,
-      description: item?.nameAr ?? "",
+      description: item ? localName(item, locale) : "",
       qty: part.qty,
       unitPrice: round2(price),
       discountPercent: 0,
@@ -88,7 +92,7 @@ async function invoiceJobImpl(jobId: string): Promise<Result<string>> {
     lines.push({
       id: lineId(),
       itemId: null,
-      description: `أجور صيانة — ${job.number}`,
+      description: t("service.laborLine", { n: job.number }),
       qty: 1,
       unitPrice: round2(job.laborCharge),
       discountPercent: 0,

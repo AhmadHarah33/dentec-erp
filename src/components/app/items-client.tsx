@@ -194,7 +194,7 @@ export function ItemsClient({
             <span className="block max-w-48 truncate text-2xs text-muted">
               {i.fitsItemIds
                 .map((id) => localName(machines.find((m) => m.id === id), locale))
-                .join("، ") || "—"}
+                .join(locale === "ar" ? "، " : ", ") || "—"}
             </span>
           ),
         },

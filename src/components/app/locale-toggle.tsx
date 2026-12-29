@@ -6,7 +6,7 @@ import { LOCALES, LOCALE_COOKIE, LOCALE_LABEL, type Locale } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/cn";
 
-/** Arabic / Turkish, inside the account menu. */
+/** Arabic, Turkish or English, inside the account menu. */
 export function LocaleToggle() {
   const { locale, t } = useLocale();
   const router = useRouter();

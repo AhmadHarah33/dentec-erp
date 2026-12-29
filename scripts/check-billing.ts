@@ -46,6 +46,8 @@ eq("phrase 13", countedPhrase("ar", "day", 13), "13 يومًا");
 eq("phrase 1 invoice", countedPhrase("ar", "invoice", 1), "فاتورة");
 eq("phrase 7 invoices", countedPhrase("ar", "invoice", 7), "7 فواتير");
 eq("phrase tr keeps numeral", countedPhrase("tr", "day", 2), "2 gün");
+eq("phrase en 1", countedPhrase("en", "day", 1), "1 day");
+eq("phrase en many", countedPhrase("en", "invoice", 7), "7 invoices");
 eq("phrase tr 1", countedPhrase("tr", "invoice", 1), "1 fatura");
 
 console.log("\n-- Turkish identifiers --");

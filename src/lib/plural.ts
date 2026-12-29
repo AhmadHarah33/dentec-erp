@@ -101,6 +101,14 @@ const TR_NOUNS: Record<CountedNoun, string> = {
   order: "satın alma",
 };
 
+const EN_NOUNS: Record<CountedNoun, [one: string, many: string]> = {
+  day: ["day", "days"],
+  invoice: ["invoice", "invoices"],
+  job: ["service job", "service jobs"],
+  item: ["item", "items"],
+  order: ["purchase order", "purchase orders"],
+};
+
 /**
  * The noun form to interpolate into a `{unit}` placeholder, for whichever
  * locale is rendering. Messages keep their digits and their preposition in
@@ -112,6 +120,7 @@ export function countedNoun(
   count: number,
 ): string {
   if (locale === "tr") return TR_NOUNS[noun];
+  if (locale === "en") return EN_NOUNS[noun][Math.abs(Math.trunc(count || 0)) === 1 ? 0 : 1];
   return formatArabicPlural(count, AR_NOUNS[noun]);
 }
 
@@ -122,17 +131,17 @@ export function countedNoun(
  * This exists because Arabic does not always want the numeral written. The
  * singular and the dual already carry their count: "يومين" *is* "two days", so
  * "منذ 2 يومين" reads like "two two-days". From three upward the
- * numeral is written and the noun agrees with it. Turkish has no such rule:
- * the numeral is always written and the noun never changes.
+ * numeral is written and the noun agrees with it. Turkish and English always
+ * write the numeral.
  */
 export function countedPhrase(
   locale: Locale,
   noun: CountedNoun,
   count: number,
 ): string {
-  if (locale === "tr") return `${Math.abs(Math.trunc(count || 0))} ${TR_NOUNS[noun]}`;
-
   const n = Math.abs(Math.trunc(count || 0));
+  if (locale !== "ar") return `${n} ${countedNoun(locale, noun, n)}`;
+
   const words = AR_NOUNS[noun];
   // 1 and 2 are carried by the noun's own form; writing the digit as well
   // duplicates the count.

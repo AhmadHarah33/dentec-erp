@@ -3,6 +3,7 @@
  * conversion in the app comes from here, so a rounding decision is made once.
  */
 
+import { intlTag } from "./intl";
 import type {
   CurrencyCode,
   DiscountKind,
@@ -190,7 +191,7 @@ function withSymbol(
   locale: string,
   options: Intl.NumberFormatOptions,
 ): string {
-  return new Intl.NumberFormat(`${locale}-u-nu-latn`, {
+  return new Intl.NumberFormat(intlTag(locale), {
     style: "currency",
     currency,
     ...options,
@@ -200,6 +201,8 @@ function withSymbol(
     .join("")
     .replace(BIDI_MARKS, "")
     .replace(/\s+/g, " ")
+    // English puts a space after some symbols and not others: ₺ 100 but $100.
+    .replace(/^(-?[$€₺]) /, "$1")
     .trim();
 }
 
@@ -248,14 +251,14 @@ export function formatMoneyCompact(
 
 /** A bare compact figure — for chart axis ticks, where the currency is implied. */
 export function formatNumberCompact(n: number, locale = "ar"): string {
-  return new Intl.NumberFormat(`${locale}-u-nu-latn`, {
+  return new Intl.NumberFormat(intlTag(locale), {
     notation: "compact",
     maximumFractionDigits: 1,
   }).format(n || 0);
 }
 
 export function formatNumber(n: number, locale = "ar", decimals = 2): string {
-  return new Intl.NumberFormat(`${locale}-u-nu-latn`, {
+  return new Intl.NumberFormat(intlTag(locale), {
     minimumFractionDigits: 0,
     maximumFractionDigits: decimals,
   }).format(n || 0);

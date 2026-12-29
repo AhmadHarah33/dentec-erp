@@ -269,7 +269,7 @@ function FieldRow({
   onMove: (over: string) => void;
   onRemove: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const ref = useRef<HTMLLIElement>(null);
   const [held, setHeld] = useState(false);
   const base = builtIn(field.id);
@@ -372,7 +372,7 @@ function FieldRow({
       </div>
       {field.type === "choice" && (
         <input
-          defaultValue={(field.options ?? []).join("، ")}
+          defaultValue={(field.options ?? []).join(locale === "ar" ? "، " : ", ")}
           onChange={(e) =>
             onChange({
               options: [...new Set(e.target.value.split(/[,،\n]/).map((x) => x.trim()).filter(Boolean))],

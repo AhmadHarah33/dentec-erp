@@ -230,7 +230,7 @@ export function InvoiceDetailClient({
               <p className="text-2xs text-muted">{t("print.billTo")}</p>
               <p className="text-xs font-medium mt-0.5">{customer.name}</p>
               <p className="text-2xs text-muted leading-relaxed">
-                {[customer.address, customer.city].filter(Boolean).join("، ")}
+                {[customer.address, customer.city].filter(Boolean).join(locale === "ar" ? "، " : ", ")}
                 {customer.phone && (
                   <>
                     <br />

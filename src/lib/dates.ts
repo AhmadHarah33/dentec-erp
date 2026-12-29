@@ -1,4 +1,5 @@
 import type { ISODate } from "./data/types";
+import { intlTag } from "./intl";
 
 /**
  * Intl sprinkles bidi control marks (LRM / RLM / ALM) into Arabic date output.
@@ -74,7 +75,7 @@ export function isInMonth(date: ISODate, monthStart: ISODate): boolean {
 export function formatDate(date: ISODate | null | undefined, locale = "ar"): string {
   if (!date) return "—";
   return stripBidi(
-    new Intl.DateTimeFormat(`${locale}-u-ca-gregory-nu-latn`, {
+    new Intl.DateTimeFormat(intlTag(locale), {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
@@ -85,7 +86,7 @@ export function formatDate(date: ISODate | null | undefined, locale = "ar"): str
 /** "السبت، 3 أكتوبر 2026" — for a page subtitle, never a table cell. */
 export function formatDateLong(date: ISODate, locale = "ar"): string {
   return stripBidi(
-    new Intl.DateTimeFormat(`${locale}-u-ca-gregory-nu-latn`, {
+    new Intl.DateTimeFormat(intlTag(locale), {
       weekday: "long",
       year: "numeric",
       month: "long",
@@ -96,7 +97,7 @@ export function formatDateLong(date: ISODate, locale = "ar"): string {
 
 export function formatMonth(date: ISODate, locale = "ar"): string {
   return stripBidi(
-    new Intl.DateTimeFormat(`${locale}-u-ca-gregory-nu-latn`, {
+    new Intl.DateTimeFormat(intlTag(locale), {
       month: "short",
       year: "2-digit",
     }).format(new Date(date + "T00:00:00")),
@@ -110,7 +111,7 @@ export function formatMonth(date: ISODate, locale = "ar"): string {
  */
 export function formatMonthTick(date: ISODate, locale = "ar"): string {
   return stripBidi(
-    new Intl.DateTimeFormat(`${locale}-u-ca-gregory-nu-latn`, { month: "short" }).format(
+    new Intl.DateTimeFormat(intlTag(locale), { month: "short" }).format(
       new Date(date + "T00:00:00"),
     ),
   );
@@ -119,7 +120,7 @@ export function formatMonthTick(date: ISODate, locale = "ar"): string {
 export function formatDateTime(ts: string | null | undefined, locale = "ar"): string {
   if (!ts) return "—";
   return stripBidi(
-    new Intl.DateTimeFormat(`${locale}-u-ca-gregory-nu-latn`, {
+    new Intl.DateTimeFormat(intlTag(locale), {
       dateStyle: "short",
       timeStyle: "short",
     }).format(new Date(ts)),

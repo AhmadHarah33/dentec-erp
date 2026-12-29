@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
 import "./globals.css";
 import { dirFor } from "@/lib/i18n";
-import { getLocale } from "@/lib/i18n/server";
+import { getI18n, getLocale } from "@/lib/i18n/server";
 import { LocaleProvider } from "@/lib/i18n/context";
 import { ToastProvider } from "@/components/ui/toast";
 
@@ -25,10 +25,10 @@ const plexArabic = IBM_Plex_Sans_Arabic({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "دينتك — نظام إدارة الموارد",
-  description: "نظام إدارة المخزون والمبيعات والصيانة لشركة دينتك",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: `${t("app.name")} — ${t("app.tagline")}`, description: t("auth.signInSubtitle") };
+}
 
 export const viewport: Viewport = {
   width: "device-width",

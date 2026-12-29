@@ -38,7 +38,7 @@ const KIND_AREA: Record<SearchKind, Area> = {
 export function buildSearchIndex(db: Database, locale: string, role: Role): SearchEntry[] {
   const customerName = (id: string) => db.customers.find((c) => c.id === id)?.name ?? "";
   const itemName = (i: { nameAr: string; nameTr: string }) =>
-    locale === "tr" && i.nameTr ? i.nameTr : i.nameAr;
+    locale !== "ar" && i.nameTr ? i.nameTr : i.nameAr;
 
   const entries: SearchEntry[] = [];
 

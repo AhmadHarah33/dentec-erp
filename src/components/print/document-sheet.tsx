@@ -134,7 +134,7 @@ export function DocumentSheet(props: SheetProps) {
   const isDispatchNote = documentType === "e_irsaliye";
 
   const companyName =
-    locale === "tr" && settings.companyNameTr
+    locale !== "ar" && settings.companyNameTr
       ? settings.companyNameTr
       : settings.companyName;
 
@@ -259,7 +259,7 @@ export function DocumentSheet(props: SheetProps) {
                 label={t("billing.customsOffice")}
                 value={sy?.customsOffice ?? ""}
               />
-              <Field label={t("print.origin")} value={locale === "tr" ? "Türkiye" : "تركيا"} />
+              <Field label={t("print.origin")} value={locale !== "ar" ? "Türkiye" : "تركيا"} />
             </>
           )}
         </div>
@@ -349,7 +349,7 @@ export function DocumentSheet(props: SheetProps) {
             const computed = totals.lines.find((l) => l.id === line.id);
             const name =
               line.description ||
-              (locale === "tr" && item?.nameTr ? item.nameTr : item?.nameAr) ||
+              (locale !== "ar" && item?.nameTr ? item.nameTr : item?.nameAr) ||
               "—";
             return (
               <tr key={line.id} className="border-b border-line align-top">
@@ -424,7 +424,7 @@ export function DocumentSheet(props: SheetProps) {
               .map((b) => (
                 <div key={b.rate} className="flex justify-between py-1">
                   <span className="text-muted">
-                    {region === "TR" ? "KDV" : t("label.tax")} <N>{b.rate}%</N>
+                    {region !== "TR" ? t("label.tax") : locale === "en" ? "VAT" : "KDV"} <N>{b.rate}%</N>
                   </span>
                   <N>{money(b.tax)}</N>
                 </div>
