@@ -55,7 +55,7 @@ export interface Column<T> {
   phone?: "meta" | "tag" | "value";
   /** What the phone row shows here, when it should differ from the table. */
   phoneRender?: (row: T) => ReactNode;
-  /** What the column puts in an Excel file: a plain number or text. Omit to leave it out. */
+  /** What the column puts in an Excel file. Its sort value unless given, so give it when that is a code and not a word. */
   excel?: (row: T) => string | number;
   /** Only in the Excel file, never on the page. */
   excelOnly?: boolean;
@@ -103,6 +103,8 @@ interface Props<T> {
   folded?: string[];
   /** Names the Excel file, and puts the button for it in the toolbar. */
   exportName?: string;
+  /** What the groups are, as a column title in the Excel file. The status unless given. */
+  groupHeader?: string;
 }
 
 /** Rows shown per group before "show all". */
@@ -128,6 +130,7 @@ export function DataTable<T>({
   groupOf,
   folded = [],
   exportName,
+  groupHeader,
 }: Props<T>) {
   const { t, locale } = useLocale();
   const toast = useToast();
@@ -238,7 +241,15 @@ export function DataTable<T>({
 
   // Every row the search and filters left, not only the page in view.
   function excel() {
-    const cols = all.filter((c) => c.excel).map((c) => ({ header: c.header, value: c.excel! }));
+    const cols = all.flatMap((c) => {
+      const value = c.excel ?? c.sort;
+      return value && c.header ? [{ header: c.header, value }] : [];
+    });
+    // The headings of a grouped list say something no column does.
+    if (groups?.length && groupOf) {
+      const label = new Map(groups.map((g) => [g.key, g.label]));
+      cols.push({ header: groupHeader ?? t("label.status"), value: (r: T) => label.get(groupOf(r)) ?? "" });
+    }
     saveExcel(`${exportName}-${today()}`, cols, sorted, locale === "ar").catch(() => toast(t("msg.error"), "danger"));
   }
 

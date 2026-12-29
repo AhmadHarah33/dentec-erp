@@ -114,6 +114,7 @@ export function QuotesClient({ rows, currency, locale }: { rows: QuoteRow[]; cur
       <PageTabs tabs={SALES_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
 
       <DataTable
+        exportName={t("nav.quotes")}
         rows={rows}
         columns={columns}
         rowKey={(r) => r.quote.id}

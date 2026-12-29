@@ -27,13 +27,14 @@ import {
   Select,
   Textarea,
 } from "@/components/ui/primitives";
+import { RecordWindow } from "@/components/ui/record-window";
 import { Modal, Confirm } from "@/components/ui/modal";
 import { Drawer, DrawerSection } from "@/components/ui/drawer";
 import { DetailRow } from "@/components/ui/page";
 import { DataTable, type Column, type RowGroup } from "@/components/ui/table";
 import { PageTabs } from "@/components/ui/tabs";
 import { STOCK_TABS } from "@/lib/tabs";
-import { IconPlus, IconTag } from "@/components/ui/icons";
+import { IconChevronDown, IconPlus, IconTag } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { useCan } from "@/components/app/member-context";
 
@@ -338,6 +339,7 @@ export function ItemsClient({
       <PageTabs tabs={STOCK_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
 
       <DataTable
+        exportName={title} groupHeader={t("label.category")}
         rows={rows}
         columns={columns}
         rowKey={(i) => i.id}
@@ -376,12 +378,10 @@ export function ItemsClient({
         emptyTitle={t("empty.items")}
       />
 
-      <Modal
+      <RecordWindow
         open={open}
         onClose={() => setOpen(false)}
         title={editing ? localName(editing, locale) : newLabel}
-        description={editing?.sku}
-        width="lg"
         footer={
           <>
             {editing && (
@@ -406,109 +406,83 @@ export function ItemsClient({
           </>
         }
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label={t("label.sku")} required>
+        <div className="flex flex-col gap-5">
+          {error && (
+            <p role="alert" className="text-xs text-danger bg-danger-soft rounded-sm px-4 py-3">
+              {error}
+            </p>
+          )}
+
+          {/* What a sale needs. The rest waits under "more". */}
+          <Field label={t("label.name")} required>
             <Input
-              dir="ltr"
-              value={form.sku}
-              onChange={(e) => setForm({ ...form, sku: e.target.value })}
-            />
-          </Field>
-          <Field label={t("label.barcode")}>
-            <Input
-              value={form.barcode}
-              onChange={(e) => setForm({ ...form, barcode: e.target.value })}
-              dir="ltr"
-            />
-          </Field>
-          <Field label={t("label.nameAr")} required>
-            <Input
+              autoFocus={!editing}
               value={form.nameAr}
               onChange={(e) => setForm({ ...form, nameAr: e.target.value })}
             />
           </Field>
-          <Field label={t("label.nameTr")} hint={t("label.optional")}>
-            <Input
-              value={form.nameTr}
-              onChange={(e) => setForm({ ...form, nameTr: e.target.value })}
-              dir="ltr"
-            />
-          </Field>
-          <Field label={t("label.category")}>
-            <Select
-              value={form.categoryId ?? ""}
-              onChange={(e) => setForm({ ...form, categoryId: e.target.value || null })}
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Field label={t("label.sku")} required hint={t("item.skuHint")}>
+              <Input dir="ltr" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
+            </Field>
+            <Field label={t("label.category")}>
+              <Select
+                value={form.categoryId ?? ""}
+                onChange={(e) => setForm({ ...form, categoryId: e.target.value || null })}
+              >
+                <option value="">{t("label.none")}</option>
+                {orderedCategories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {categoryPath(c, categories, locale)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={`${t("item.cost")} (${t(`cur.${currency}`)})`}>
+              <NumberInput
+                value={form.cost}
+                min={0}
+                step="0.01"
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => setForm({ ...form, cost: Number(e.target.value) })}
+              />
+            </Field>
+            <Field
+              label={`${t("item.price")} (${t(`cur.${currency}`)})`}
+              hint={
+                form.price > 0 && form.cost > 0
+                  ? t(form.price >= form.cost ? "item.earns" : "item.loses", {
+                      n: money(Math.abs(form.price - form.cost)),
+                    })
+                  : undefined
+              }
             >
-              <option value="">{t("label.none")}</option>
-              {usable.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {categoryPath(c, categories, locale)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={t("label.unit")}>
-            <Select
-              value={form.unit}
-              onChange={(e) => setForm({ ...form, unit: e.target.value as Unit })}
-            >
-              {UNITS.map((u) => (
-                <option key={u} value={u}>
-                  {t(`unit.${u}` as MessageKey)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={t("label.brand")}>
-            <Input
-              value={form.brand}
-              onChange={(e) => setForm({ ...form, brand: e.target.value })}
-              dir="ltr"
-            />
-          </Field>
-          <Field label={t("label.model")}>
-            <Input
-              value={form.model}
-              onChange={(e) => setForm({ ...form, model: e.target.value })}
-              dir="ltr"
-            />
-          </Field>
-
-          <Field label={`${t("label.cost")} (${currency})`}>
-            <NumberInput
-              value={form.cost}
-              min={0}
-              step="0.01"
-              onChange={(e) => setForm({ ...form, cost: Number(e.target.value) })}
-            />
-          </Field>
-          <Field label={`${t("label.price")} (${currency})`}>
-            <NumberInput
-              value={form.price}
-              min={0}
-              step="0.01"
-              onChange={(e) => setForm({ ...form, price: Number(e.target.value) })}
-            />
-          </Field>
-          <Field label={`${t("label.taxRate")} %`}>
-            <NumberInput
-              value={form.taxRate}
-              min={0}
-              max={100}
-              step="0.5"
-              onChange={(e) => setForm({ ...form, taxRate: Number(e.target.value) })}
-            />
-          </Field>
-          <Field
-            label={t("label.minStock")}
-            hint={t("dash.lowStock")}
-          >
-            <NumberInput
-              value={form.minStock}
-              min={0}
-              onChange={(e) => setForm({ ...form, minStock: Number(e.target.value) })}
-            />
-          </Field>
+              <NumberInput
+                value={form.price}
+                min={0}
+                step="0.01"
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => setForm({ ...form, price: Number(e.target.value) })}
+              />
+            </Field>
+            <Field label={t("label.minStock")} hint={t("item.minHint")}>
+              <NumberInput
+                value={form.minStock}
+                min={0}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => setForm({ ...form, minStock: Number(e.target.value) })}
+              />
+            </Field>
+            <Field label={t("label.unit")}>
+              <Select value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value as Unit })}>
+                {UNITS.map((u) => (
+                  <option key={u} value={u}>
+                    {t(`unit.${u}` as MessageKey)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
 
           {itemType === "spare_part" && (
             <Field
@@ -542,14 +516,6 @@ export function ItemsClient({
               </div>
             </Field>
           )}
-
-          <Field label={t("label.notes")} className="sm:col-span-2">
-            <Textarea
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-            />
-          </Field>
-
           {itemType === "product" && (
             <>
               <label className="flex items-start gap-2 text-xs cursor-pointer sm:col-span-2">
@@ -576,20 +542,53 @@ export function ItemsClient({
               )}
             </>
           )}
-
-          <label className="flex items-center gap-2 text-xs cursor-pointer sm:col-span-2">
-            <input
-              type="checkbox"
-              checked={form.active}
-              onChange={(e) => setForm({ ...form, active: e.target.checked })}
-              className="accent-[var(--color-accent)]"
-            />
-            {t("label.active")}
-          </label>
+          <details className="group hairline-t pt-3">
+            <summary className="flex items-center gap-2 min-h-11 md:min-h-10 text-xs font-semibold cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+              {t("item.more")}
+              <IconChevronDown size={18} className="text-muted transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="grid sm:grid-cols-2 gap-4 pt-2">
+              <Field label={t("label.brand")}>
+                <Input value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} dir="ltr" />
+              </Field>
+              <Field label={t("label.model")}>
+                <Input value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} dir="ltr" />
+              </Field>
+              <Field label={t("label.barcode")}>
+                <Input value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })} dir="ltr" />
+              </Field>
+              <Field label={`${t("label.taxRate")} %`}>
+                <NumberInput
+                  value={form.taxRate}
+                  min={0}
+                  max={100}
+                  step="0.5"
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => setForm({ ...form, taxRate: Number(e.target.value) })}
+                />
+              </Field>
+              <Field label={t("label.nameTr")} className="sm:col-span-2">
+                <Input value={form.nameTr} onChange={(e) => setForm({ ...form, nameTr: e.target.value })} dir="ltr" />
+              </Field>
+              <Field label={t("label.notes")} className="sm:col-span-2">
+                <Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+              </Field>
+              <label className="flex items-start gap-2 text-xs cursor-pointer sm:col-span-2 min-h-11">
+                <input
+                  type="checkbox"
+                  checked={form.active}
+                  onChange={(e) => setForm({ ...form, active: e.target.checked })}
+                  className="accent-[var(--color-accent)] mt-0.5"
+                />
+                <span>
+                  {t("item.active")}
+                  <span className="block text-2xs text-muted">{t("item.activeHint")}</span>
+                </span>
+              </label>
+            </div>
+          </details>
         </div>
-
-        {error && <p className="text-2xs text-danger mt-3">{error}</p>}
-      </Modal>
+      </RecordWindow>
 
       <Modal
         open={addingCategory}

@@ -167,6 +167,7 @@ export function InventoryClient({
       width: "110px",
       phone: "meta",
       sort: (r) => r.item.itemType,
+      excel: (r) => t(`scope.${r.item.itemType}` as MessageKey),
       render: (r) => (
         <span className="text-muted text-2xs">{t(`scope.${r.item.itemType}` as MessageKey)}</span>
       ),
@@ -251,6 +252,7 @@ export function InventoryClient({
       <PageTabs tabs={STOCK_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
 
       <DataTable
+        exportName={t("nav.inventory")}
         rows={filtered}
         columns={showCost ? columns : columns.filter((c) => c.key !== "value")}
         rowKey={(r) => r.item.id}

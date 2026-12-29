@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { deleteQuote, invoiceQuote, setQuoteStatus } from "@/app/actions/quotes";
-import type { Quote } from "@/lib/data/types";
+import type { CurrencyCode, Quote } from "@/lib/data/types";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n/context";
 import { formatDate } from "@/lib/dates";
 import { QUOTE_TONE, quoteKey } from "@/lib/labels";
-import { computeTotals, formatMoney, formatNumber } from "@/lib/money";
 import { isOpen, type QuoteState } from "@/lib/quotes";
 import { DetailRow, PageHeader } from "@/components/ui/page";
 import { Badge, Button, Card, CardHeader, LinkButton, Num } from "@/components/ui/primitives";
@@ -17,6 +16,7 @@ import { Confirm } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { DownloadPdfButton, SharePdfButton } from "@/components/app/download-pdf";
 import { RecordHistory } from "@/components/app/record-history";
+import { DocumentLines, type LineName } from "@/components/app/document-lines";
 import { useCan } from "@/components/app/member-context";
 
 type Outcome<T> = { ok: true; data: T } | { ok: false; errorKey: MessageKey; detail?: string };
@@ -28,6 +28,7 @@ export function QuoteDetailClient({
   customer,
   invoice,
   lineNames,
+  base,
 }: {
   quote: Quote;
   state: QuoteState;
@@ -35,7 +36,8 @@ export function QuoteDetailClient({
   customer?: { id: string; name: string; phone: string };
   invoice?: { id: string; number: string };
   /** In line order. */
-  lineNames: { name: string; sku: string }[];
+  lineNames: LineName[];
+  base: CurrencyCode;
 }) {
   const { t, locale } = useLocale();
   const canEdit = useCan("invoices", "draft");
@@ -44,8 +46,6 @@ export function QuoteDetailClient({
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState<"invoice" | "delete" | null>(null);
 
-  const totals = useMemo(() => computeTotals(quote.lines, quote.discountKind, quote.discountValue), [quote]);
-  const money = (n: number) => formatMoney(n, quote.currency, locale);
   const open = isOpen(quote);
 
   function run<T>(action: () => Promise<Outcome<T>>, done?: (data: T) => void) {
@@ -57,12 +57,6 @@ export function QuoteDetailClient({
     });
   }
   const mark = (status: "draft" | "sent" | "declined") => run(() => setQuoteStatus(quote.id, status));
-
-  const figures = [
-    { label: t("label.subtotal"), value: totals.subtotal, show: true },
-    { label: t("label.discount"), value: -totals.discount, show: totals.discount > 0 },
-    { label: t("label.tax"), value: totals.tax, show: totals.tax > 0 },
-  ];
 
   return (
     <>
@@ -103,54 +97,8 @@ export function QuoteDetailClient({
 
       <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
         <Card>
-          <CardHeader title={t("label.lines")} meta={t("msg.rowsCount", { n: quote.lines.length })} />
-          <ul className="px-4">
-            {quote.lines.map((line, i) => (
-              <li key={line.id} className="flex items-start gap-4 py-3 hairline-b text-xs">
-                <span className="flex-1 min-w-0">
-                  <span className="block font-medium">
-                    <bdi>{lineNames[i]?.name || "—"}</bdi>
-                  </span>
-                  <span className="block text-2xs text-muted">
-                    <Num>
-                      {formatNumber(line.qty, locale)} × {money(line.unitPrice)}
-                    </Num>
-                    {line.discountPercent > 0 && (
-                      <>
-                        {" "}
-                        {t("label.discount")} <Num>{line.discountPercent}%</Num>
-                      </>
-                    )}
-                  </span>
-                  {lineNames[i]?.sku && <Num className="text-2xs text-faint">{lineNames[i].sku}</Num>}
-                </span>
-                <Num className="font-semibold">{money(totals.lines[i]?.total ?? 0)}</Num>
-              </li>
-            ))}
-          </ul>
-          <dl className="ms-auto sm:w-72 px-4 py-3 text-xs grid gap-1.5">
-            {figures
-              .filter((f) => f.show)
-              .map((f) => (
-                <div key={f.label} className="flex justify-between gap-4">
-                  <dt className="text-muted">{f.label}</dt>
-                  <dd>
-                    <Num>{money(f.value)}</Num>
-                  </dd>
-                </div>
-              ))}
-            <div className="flex justify-between gap-4 pt-2 hairline-t font-semibold">
-              <dt>{t("label.total")}</dt>
-              <dd>
-                <Num className="text-base">{money(totals.total)}</Num>
-              </dd>
-            </div>
-          </dl>
-          {quote.notes && (
-            <p className="px-4 pb-4 text-2xs text-muted whitespace-pre-line">
-              <bdi>{quote.notes}</bdi>
-            </p>
-          )}
+          <CardHeader title={t("label.lines")} />
+          <DocumentLines doc={quote} names={lineNames} base={base} />
         </Card>
 
         <div className="grid gap-4">

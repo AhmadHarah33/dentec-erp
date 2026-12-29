@@ -151,6 +151,7 @@ export function PartiesClient({
       width: "100px",
       phone: "meta",
       sort: (r) => r.party.kind,
+      excel: (r) => t(`kind.${r.party.kind}` as MessageKey),
       render: (r) => (
         <span className="text-muted text-2xs">{t(`kind.${r.party.kind}` as MessageKey)}</span>
       ),
@@ -168,6 +169,7 @@ export function PartiesClient({
       header: t("label.phone"),
       width: "160px",
       tertiary: true,
+      excel: (r) => r.party.phone,
       render: (r) => <Num className="text-muted text-2xs">{r.party.phone || "—"}</Num>,
     },
     {
@@ -228,6 +230,7 @@ export function PartiesClient({
       )}
 
       <DataTable
+        exportName={t(which === "customers" ? "nav.customers" : "nav.suppliers")}
         rows={visible}
         columns={columns}
         rowKey={(r) => r.party.id}

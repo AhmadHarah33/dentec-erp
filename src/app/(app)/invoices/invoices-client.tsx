@@ -200,6 +200,7 @@ export function InvoicesClient({
       <PageTabs tabs={SALES_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
 
       <DataTable
+        exportName={t("nav.invoices")}
         rows={filtered}
         columns={columns}
         rowKey={(r) => r.invoice.id}

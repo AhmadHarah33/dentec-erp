@@ -84,6 +84,7 @@ export function MovesClient({
       width: "110px",
       phone: "meta",
       sort: (r) => r.date + r.createdAt,
+      excel: (r) => r.date,
       render: (r) => <Num className="text-muted text-2xs">{formatDate(r.date, locale)}</Num>,
     },
     {
@@ -104,6 +105,7 @@ export function MovesClient({
       width: "120px",
       phone: "tag",
       sort: (r) => r.type,
+      excel: (r) => t(moveKey(r.type)),
       render: (r) => <Badge tone={MOVE_TONE[r.type]}>{t(moveKey(r.type))}</Badge>,
     },
     {
@@ -168,6 +170,7 @@ export function MovesClient({
       <PageTabs tabs={STOCK_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
 
       <DataTable
+        exportName={t("tab.moves")}
         rows={rows}
         columns={showCost ? columns : columns.filter((c) => c.key !== "cost")}
         rowKey={(r) => r.id}

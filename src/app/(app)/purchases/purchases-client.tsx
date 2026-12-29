@@ -143,6 +143,7 @@ export function PurchasesClient({
       <PageTabs tabs={PURCHASING_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
 
       <DataTable
+        exportName={t("nav.purchases")}
         rows={rows}
         columns={columns}
         rowKey={(r) => r.id}

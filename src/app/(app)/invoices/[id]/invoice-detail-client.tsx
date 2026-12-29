@@ -37,6 +37,7 @@ import { InvoiceBilling } from "@/components/app/invoice-billing";
 import type { MoneyForms } from "@/lib/money-forms";
 import { useMoneyWindows } from "@/components/app/money-windows";
 import { useOpenFromUrl } from "@/lib/use-open-from-url";
+import { DocumentLines, TotalRow } from "@/components/app/document-lines";
 import { useCan } from "@/components/app/member-context";
 import { RecordHistory } from "@/components/app/record-history";
 
@@ -264,139 +265,35 @@ export function InvoiceDetailClient({
           )}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 print:block">
-          <div className="lg:col-span-2 min-w-0 flex flex-col gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start print:block">
+          <div className="min-w-0 flex flex-col gap-4">
             <Card className="print:border-0">
               <div className="print:hidden">
-                <CardHeader
-                  title={t("label.lines")}
-                  meta={t("msg.rowsCount", { n: invoice.lines.length })}
-                  action={
-                    isDraft && canDraft ? (
-                      <Link
-                        href={`/invoices/${invoice.id}/edit`}
-                        className="text-2xs text-accent hover:underline"
-                      >
-                        {t("action.edit")}
-                      </Link>
-                    ) : undefined
-                  }
-                />
+                <CardHeader title={t("label.lines")} />
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="hairline-b bg-sunken/60 print:bg-transparent text-2xs text-muted">
-                      <th className="h-10 px-3 text-start font-medium w-8">#</th>
-                      <th className="h-10 px-3 text-start font-medium">{t("label.name")}</th>
-                      <th className="h-10 px-3 text-end font-medium w-16">{t("label.qty")}</th>
-                      <th className="h-10 px-3 text-end font-medium w-28">
-                        {t("label.unitPrice")}
-                      </th>
-                      <th className="h-10 px-3 text-end font-medium w-16">
-                        {t("label.discount")}
-                      </th>
-                      <th className="h-10 px-3 text-end font-medium w-16">{t("label.tax")}</th>
-                      <th className="h-10 px-3 text-end font-medium w-28">
-                        {t("label.lineTotal")}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {invoice.lines.map((line, index) => {
-                      const meta = lineItems.find((l) => l.id === line.id);
-                      const lineTotal = totals.lines[index];
-                      return (
-                        <tr key={line.id} className="hairline-b last:border-b-0">
-                          <td className="h-11 px-3 text-faint">
-                            <Num>{index + 1}</Num>
-                          </td>
-                          <td className="h-11 px-3">
-                            {meta?.name ?? line.description}
-                            {meta?.sku && (
-                              <span className="ms-2"><Num className="text-2xs text-faint">{meta.sku}</Num></span>
-                            )}
-                          </td>
-                          <td className="h-11 px-3 text-end">
-                            <Num>{formatNumber(line.qty, locale)}</Num>
-                          </td>
-                          <td className="h-11 px-3 text-end">
-                            <Num>{money(line.unitPrice)}</Num>
-                          </td>
-                          <td className="h-11 px-3 text-end text-muted">
-                            <Num>
-                              {line.discountPercent ? `${line.discountPercent}%` : "—"}
-                            </Num>
-                          </td>
-                          <td className="h-11 px-3 text-end text-muted">
-                            <Num>{line.taxRate ? `${line.taxRate}%` : "—"}</Num>
-                          </td>
-                          <td className="h-11 px-3 text-end">
-                            <Num className="font-medium">{money(lineTotal?.total ?? 0)}</Num>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Totals sit under the lines on paper, where a sidebar cannot follow. */}
-              <div className="flex justify-end p-3 hairline-t">
-                <dl className="w-56 flex flex-col gap-1.5">
-                  <div className="flex justify-between text-xs">
-                    <dt className="text-muted">{t("label.subtotal")}</dt>
-                    <dd><Num>{money(totals.subtotal)}</Num></dd>
-                  </div>
-                  {totals.discount > 0 && (
-                    <div className="flex justify-between text-xs">
-                      <dt className="text-muted">{t("label.discount")}</dt>
-                      <dd><Num>−{money(totals.discount)}</Num></dd>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-xs">
-                    <dt className="text-muted">{t("label.net")}</dt>
-                    <dd><Num>{money(totals.net)}</Num></dd>
-                  </div>
-                  <div className="flex justify-between text-xs">
-                    <dt className="text-muted">{t("label.tax")}</dt>
-                    <dd><Num>{money(totals.tax)}</Num></dd>
-                  </div>
-                  <div className="flex justify-between pt-1.5 hairline-t">
-                    <dt className="text-xs font-semibold">{t("label.total")}</dt>
-                    <dd><Num className="text-sm font-semibold">{money(totals.total)}</Num></dd>
-                  </div>
-                  {invoice.currency !== base && (
-                    <div className="flex justify-between text-2xs text-faint">
-                      <dt>{base}</dt>
-                      <dd><Num>{baseMoney(totalBase)}</Num></dd>
-                    </div>
-                  )}
-                  {!isDraft && !isVoid && (
-                    <>
-                      <div className="flex justify-between text-xs">
-                        <dt className="text-muted">{t("label.paid")}</dt>
-                        <dd><Num className="text-accent">{baseMoney(paid)}</Num></dd>
-                      </div>
-                      <div className="flex justify-between text-xs">
-                        <dt className="text-muted">{t("label.balance")}</dt>
-                        <dd>
-                          <Num className={outstanding > 0.005 ? "text-danger font-medium" : ""}>
-                            {baseMoney(outstanding)}
-                          </Num>
-                        </dd>
-                      </div>
-                    </>
-                  )}
-                </dl>
-              </div>
-
-              {invoice.notes && (
-                <div className="px-3 pb-3">
-                  <p className="text-2xs text-muted leading-relaxed">{invoice.notes}</p>
-                </div>
-              )}
+              <DocumentLines
+                doc={invoice}
+                names={invoice.lines.map((l) => {
+                  const known = lineItems.find((x) => x.id === l.id);
+                  return { name: known?.name ?? l.description, sku: known?.sku ?? "" };
+                })}
+                base={base}
+              >
+                {!isDraft && !isVoid && (
+                  <>
+                    <TotalRow label={t("label.paid")} className="text-success">
+                      {baseMoney(paid)}
+                    </TotalRow>
+                    <TotalRow
+                      label={t("label.balance")}
+                      className={outstanding > 0.005 ? "text-danger font-semibold" : undefined}
+                    >
+                      {baseMoney(outstanding)}
+                    </TotalRow>
+                  </>
+                )}
+              </DocumentLines>
             </Card>
 
             {/* Signature strip — paper only. */}
@@ -409,53 +306,6 @@ export function InvoiceDetailClient({
           </div>
 
           <div className="flex flex-col gap-4 no-print">
-            <InvoiceBilling invoice={invoice} customer={customer} />
-
-            <Card>
-              <CardHeader title={t("label.details")} />
-              <div className="px-3 py-1 divide-y divide-line">
-                <DetailRow label={t("label.customer")}>
-                  {customer ? (
-                    <Link href={`/customers/${customer.id}`} className="hover:text-accent">
-                      {customer.name}
-                    </Link>
-                  ) : (
-                    "—"
-                  )}
-                </DetailRow>
-                {quote && (
-                  <DetailRow label={t("quote.fromQuote")}>
-                    <Link href={`/quotes/${quote.id}`} className="hover:text-accent">
-                      <Num>{quote.number}</Num>
-                    </Link>
-                  </DetailRow>
-                )}
-                {sellerName && (
-                  <DetailRow label={t("label.seller")}>
-                    <bdi>{sellerName}</bdi>
-                  </DetailRow>
-                )}
-                <DetailRow label={t("label.warehouse")}>{warehouseName}</DetailRow>
-                <DetailRow label={t("label.date")}>
-                  <Num>{formatDate(invoice.date, locale)}</Num>
-                </DetailRow>
-                <DetailRow label={t("label.dueDate")}>
-                  <Num>{formatDate(invoice.dueDate, locale)}</Num>
-                </DetailRow>
-                <DetailRow label={t("label.currency")}>
-                  <Num>
-                    {invoice.currency}
-                    {invoice.currency !== base ? ` · ${invoice.fxRate}` : ""}
-                  </Num>
-                </DetailRow>
-                <DetailRow label={t("label.status")}>
-                  <Badge tone={INVOICE_TONE[invoice.status]}>
-                    {t(invoiceKey(invoice.status))}
-                  </Badge>
-                </DetailRow>
-              </div>
-            </Card>
-
             <Card>
               <CardHeader
                 title={t("page.accounting.payments")}
@@ -488,6 +338,43 @@ export function InvoiceDetailClient({
                 </table>
               )}
             </Card>
+
+            <Card>
+              <CardHeader title={t("label.details")} />
+              <div className="px-3 py-1 divide-y divide-line">
+                <DetailRow label={t("label.customer")}>
+                  {customer ? (
+                    <Link href={`/customers/${customer.id}`} className="hover:text-accent">
+                      {customer.name}
+                    </Link>
+                  ) : (
+                    "—"
+                  )}
+                </DetailRow>
+                {quote && (
+                  <DetailRow label={t("quote.fromQuote")}>
+                    <Link href={`/quotes/${quote.id}`} className="hover:text-accent">
+                      <Num>{quote.number}</Num>
+                    </Link>
+                  </DetailRow>
+                )}
+                {sellerName && (
+                  <DetailRow label={t("label.seller")}>
+                    <bdi>{sellerName}</bdi>
+                  </DetailRow>
+                )}
+                <DetailRow label={t("label.warehouse")}>{warehouseName}</DetailRow>
+                <DetailRow label={t("label.date")}>
+                  <Num>{formatDate(invoice.date, locale)}</Num>
+                </DetailRow>
+                <DetailRow label={t("label.dueDate")}>
+                  <Num>{formatDate(invoice.dueDate, locale)}</Num>
+                </DetailRow>
+                <DetailRow label={t("label.currency")}>{t(`cur.${invoice.currency}`)}</DetailRow>
+              </div>
+            </Card>
+
+            <InvoiceBilling invoice={invoice} customer={customer} />
           </div>
         </div>
       </div>

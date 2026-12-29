@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type {
   CurrencyCode,
@@ -21,9 +21,8 @@ import { saveQuote } from "@/app/actions/quotes";
 import { saveOrder } from "@/app/actions/purchasing";
 import { PageHeader } from "@/components/ui/page";
 import {
+  Avatar,
   Button,
-  Card,
-  CardHeader,
   Field,
   Input,
   Num,
@@ -31,7 +30,9 @@ import {
   Select,
   Textarea,
 } from "@/components/ui/primitives";
-import { IconClose, IconPlus } from "@/components/ui/icons";
+import { Picker } from "@/components/ui/picker";
+import { cn } from "@/lib/cn";
+import { IconChevronDown, IconClose, IconPlus } from "@/components/ui/icons";
 import { DateInput } from "@/components/ui/date-input";
 import { RateField } from "@/components/app/rate-field";
 import { useToast } from "@/components/ui/toast";
@@ -48,6 +49,8 @@ interface Props {
   sellers?: { id: string; name: string }[];
   onHand: Record<string, number>;
   locale: string;
+  /** An order already sent to the supplier stays sent when it is corrected. */
+  orderStatus?: "draft" | "ordered";
 }
 
 let seq = 0;
@@ -75,6 +78,7 @@ export function DocumentEditor({
   sellers,
   onHand,
   locale,
+  orderStatus = "draft",
 }: Props) {
   const t = useT();
   const toast = useToast();
@@ -102,6 +106,18 @@ export function DocumentEditor({
       ? { href: "/invoices", label: t("nav.sales") }
       : { href: "/purchases", label: t("nav.purchasing") };
 
+  // Closing the tab on a half-written document asks first.
+  const saved = useRef(false);
+  const dirty = doc !== initial;
+  useEffect(() => {
+    if (!dirty) return;
+    const ask = (e: BeforeUnloadEvent) => {
+      if (!saved.current) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [dirty]);
+
   function patch(next: Partial<EditorDoc>) {
     setDoc((d) => ({ ...d, ...next }));
   }
@@ -113,22 +129,31 @@ export function DocumentEditor({
     }));
   }
 
-  function addLine() {
-    setDoc((d) => ({
-      ...d,
-      lines: [
-        ...d.lines,
-        {
-          id: lineId(),
-          itemId: null,
-          description: "",
-          qty: 1,
-          unitPrice: 0,
-          discountPercent: 0,
-          taxRate: isSales ? settings.defaultTaxRate : 0,
-        },
-      ],
-    }));
+  /** What an item puts on a line, in the document's currency. */
+  function fromItem(itemId: string): Partial<DocumentLine> {
+    const item = itemById.get(itemId);
+    if (!item) return { itemId: null };
+    const baseAmount = isSales ? item.price : item.cost;
+    return {
+      itemId,
+      description: localName(item, locale),
+      unitPrice: Math.round((baseAmount / (doc.fxRate || 1)) * 100) / 100,
+      taxRate: isSales ? item.taxRate : 0,
+    };
+  }
+
+  function addLine(itemId?: string) {
+    const line: DocumentLine = {
+      id: lineId(),
+      itemId: null,
+      description: "",
+      qty: 1,
+      unitPrice: 0,
+      discountPercent: 0,
+      taxRate: isSales ? settings.defaultTaxRate : 0,
+      ...(itemId ? fromItem(itemId) : {}),
+    };
+    setDoc((d) => ({ ...d, lines: [...d.lines, line] }));
   }
 
   function removeLine(id: string) {
@@ -136,23 +161,11 @@ export function DocumentEditor({
   }
 
   /**
-   * Picking an item fills the line from the catalogue. Sales lines take the
-   * selling price, purchase lines the cost — and prices are held in the
-   * document's currency, so convert out of base when the doc is not in base.
+   * Picking an item fills the line from the catalogue: the selling price on a
+   * sale, the cost on a purchase. The quantity typed already stays.
    */
-  function chooseItem(lineIdValue: string, itemId: string) {
-    const item = itemById.get(itemId);
-    if (!item) {
-      patchLine(lineIdValue, { itemId: null });
-      return;
-    }
-    const baseAmount = isSales ? item.price : item.cost;
-    patchLine(lineIdValue, {
-      itemId,
-      description: localName(item, locale),
-      unitPrice: Math.round((baseAmount / (doc.fxRate || 1)) * 100) / 100,
-      taxRate: isSales ? item.taxRate : 0,
-    });
+  function chooseItem(id: string, itemId: string) {
+    patchLine(id, fromItem(itemId));
   }
 
   function changeCurrency(code: CurrencyCode) {
@@ -201,10 +214,11 @@ export function DocumentEditor({
             ...common,
             supplierId: doc.partyId,
             expectedDate: doc.secondDate,
-            status: "draft",
+            status: orderStatus,
           });
 
       if (result.ok) {
+        saved.current = true;
         toast(t("msg.saved"));
         router.push(`${home.href}/${result.data}`);
       } else {
@@ -219,66 +233,101 @@ export function DocumentEditor({
   const partyLabel = isSales ? t("label.customer") : t("label.supplier");
   const secondDateLabel = t(isQuote ? "label.validUntil" : isSales ? "label.dueDate" : "label.expectedDate");
 
+  const party = parties.find((p) => p.id === doc.partyId);
+  const itemOptions = useMemo(
+    () =>
+      items.map((i) => ({
+        value: i.id,
+        label: `${localName(i, locale)} ${i.sku}`,
+        node: (
+          <span className="flex items-baseline gap-2 min-w-0">
+            <bdi className="truncate">{localName(i, locale)}</bdi>
+            <Num className="shrink-0 text-2xs text-faint">{i.sku}</Num>
+          </span>
+        ),
+        hint: (
+          <Num className={cn(isSales && !(onHand[i.id] > 0) && "text-danger")}>{formatNumber(onHand[i.id] ?? 0, locale)}</Num>
+        ),
+      })),
+    [items, onHand, locale, isSales],
+  );
+  const currencies = [base, ...settings.currencies.map((c) => c.code).filter((c) => c !== base)];
+  const others = totals.tax > 0 || totals.discount > 0;
+
   return (
     <>
       <PageHeader
         title={docId ? t("action.edit") : title}
         back={home}
-        subtitle={t(isQuote ? "quote.formHint" : isSales ? "page.invoices.subtitle" : "page.purchases.subtitle")}
         actions={
           <>
-            <Button onClick={() => router.back()} disabled={pending}>
+            <Button variant="ghost" onClick={() => router.back()} disabled={pending}>
               {t("action.cancel")}
             </Button>
             <Button variant="primary" onClick={save} disabled={pending}>
-              {t("action.save")}
+              {t(kind === "purchase" ? "action.save" : isQuote ? "quote.saveIt" : "invoice.saveDraft")}
             </Button>
           </>
         }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card className="lg:col-span-3">
-          <CardHeader title={t("label.details")} />
-          <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            <Field label={partyLabel} required>
-              <Select
-                value={doc.partyId}
-                onChange={(e) => patch({ partyId: e.target.value })}
+      {/* One sheet, read from the top down like the paper it becomes. */}
+      <div className="max-w-6xl">
+        {error && (
+          <p role="alert" className="text-xs text-danger bg-danger-soft rounded-sm px-4 py-3 mb-4">
+            {error}
+          </p>
+        )}
+
+        <div className="pb-6 hairline-b">
+          <Picker
+            label={partyLabel}
+            value={doc.partyId}
+            onChange={(partyId) => patch({ partyId })}
+            search
+            options={parties.map((p) => ({ value: p.id, label: p.name }))}
+            className="group flex items-center gap-3 w-full md:w-auto md:min-w-96 text-start rounded-md border border-line-strong/70 hover:bg-sunken px-3 py-2 transition-colors"
+          >
+            {party && <Avatar name={party.name} />}
+            <span className="flex-1 min-w-0">
+              <span className="block text-2xs text-muted">{partyLabel}</span>
+              <span className={cn("block text-base truncate", party ? "font-semibold" : "text-faint")}>
+                <bdi>{party?.name ?? t(isSales ? "doc.chooseCustomer" : "doc.chooseSupplier")}</bdi>
+              </span>
+            </span>
+            <IconChevronDown size={18} className="shrink-0 text-muted" />
+          </Picker>
+          {parties.length === 0 && (
+            <p className="text-2xs text-warn mt-2">
+              {t(isSales ? "setup.noCustomers" : "setup.noSuppliers")}{" "}
+              <Link
+                href={isSales ? "/customers" : "/suppliers"}
+                className="font-semibold text-accent underline underline-offset-2"
               >
-                <option value="" disabled>
-                  {t("label.choose")}
-                </option>
-                {parties.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </Select>
-              {parties.length === 0 && (
-                <p className="text-2xs text-warn leading-snug">
-                  {t(isSales ? "setup.noCustomers" : "setup.noSuppliers")}{" "}
-                  <Link
-                    href={isSales ? "/customers" : "/suppliers"}
-                    className="font-semibold text-accent underline underline-offset-2"
-                  >
-                    {t("setup.addOne")}
-                  </Link>
-                </p>
-              )}
+                {t("setup.addOne")}
+              </Link>
+            </p>
+          )}
+
+          <div className="grid grid-cols-2 md:flex md:flex-wrap gap-4 mt-5 md:[&>*]:w-44">
+            <Field label={t("label.date")}>
+              <DateInput value={doc.date} onChange={(v) => patch({ date: v })} />
             </Field>
-            <Field label={t("label.warehouse")}>
-              <Select
-                value={doc.warehouseId}
-                onChange={(e) => patch({ warehouseId: e.target.value })}
-              >
-                {warehouses.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {localName(w, locale)}
-                  </option>
-                ))}
-              </Select>
+            <Field label={secondDateLabel}>
+              <DateInput value={doc.secondDate} onChange={(v) => patch({ secondDate: v })} />
             </Field>
+            {/* With one warehouse there is nothing to choose. */}
+            {(warehouses.length > 1 || !doc.warehouseId) && (
+              <Field label={t("label.warehouse")}>
+                <Select value={doc.warehouseId} onChange={(e) => patch({ warehouseId: e.target.value })}>
+                  {warehouses.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {localName(w, locale)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
             {sellers && (
               <Field label={t("label.seller")}>
                 <Select value={doc.sellerId ?? ""} onChange={(e) => patch({ sellerId: e.target.value || null })}>
@@ -291,179 +340,109 @@ export function DocumentEditor({
                 </Select>
               </Field>
             )}
-            <Field label={t("label.date")}>
-              <DateInput
-                value={doc.date}
-                onChange={(v) => patch({ date: v })}
-              />
-            </Field>
-            <Field label={secondDateLabel}>
-              <DateInput
-                value={doc.secondDate}
-                onChange={(v) => patch({ secondDate: v })}
-              />
-            </Field>
-            <Field label={t("label.currency")}>
-              <Select
-                value={doc.currency}
-                onChange={(e) => changeCurrency(e.target.value as CurrencyCode)}
-              >
-                <option value={base}>{base}</option>
-                {settings.currencies
-                  .filter((c) => c.code !== base)
-                  .map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code}
+            {currencies.length > 1 && (
+              <Field label={t("label.currency")}>
+                <Select value={doc.currency} onChange={(e) => changeCurrency(e.target.value as CurrencyCode)}>
+                  {currencies.map((c) => (
+                    <option key={c} value={c}>
+                      {t(`cur.${c}`)}
                     </option>
                   ))}
-              </Select>
-            </Field>
+                </Select>
+              </Field>
+            )}
             {doc.currency !== base && (
               <RateField code={doc.currency} base={base} rate={doc.fxRate} onChange={(fxRate) => patch({ fxRate })} />
             )}
           </div>
-        </Card>
+        </div>
 
-        <Card className="lg:col-span-2">
-          <CardHeader
-            title={t("label.lines")}
-            meta={t("msg.rowsCount", { n: doc.lines.length })}
-            action={
-              <Button size="sm" onClick={addLine}>
-                <IconPlus />
-                {t("action.addLine")}
-              </Button>
-            }
-          />
-
-          <div className="overflow-x-auto">
+        {doc.lines.length > 0 && (
+          <div className="overflow-x-auto mt-4">
             {/* On a phone each line is a small form of its own: six columns leave a box too narrow to read. */}
             <table className="w-full text-xs max-md:block">
               <thead className="max-md:hidden">
-                <tr className="hairline-b bg-sunken/60 text-2xs text-muted">
-                  <th className="h-10 px-2 text-start font-medium min-w-44">
-                    {t("label.name")}
-                  </th>
-                  <th className="h-10 px-2 text-end font-medium w-20">{t("label.qty")}</th>
-                  <th className="h-10 px-2 text-end font-medium w-28">
-                    {t("label.unitPrice")}
-                  </th>
-                  <th className="h-10 px-2 text-end font-medium w-20">
-                    {t("label.discount")} %
-                  </th>
-                  <th className="h-10 px-2 text-end font-medium w-20">
-                    {t("label.tax")} %
-                  </th>
-                  <th className="h-10 px-2 text-end font-medium w-28">
-                    {t("label.lineTotal")}
-                  </th>
-                  <th className="h-10 px-2 w-8" />
+                <tr className="hairline-b text-2xs text-muted">
+                  <th className="h-10 pe-2 text-start font-medium min-w-64">{t("label.item")}</th>
+                  <th className="h-10 px-2 text-start font-medium w-24">{t("label.qty")}</th>
+                  <th className="h-10 px-2 text-start font-medium w-32">{t("label.unitPrice")}</th>
+                  <th className="h-10 px-2 text-start font-medium w-24">{t("label.discount")} %</th>
+                  <th className="h-10 px-2 text-start font-medium w-24">{t("label.tax")} %</th>
+                  <th className="h-10 px-2 text-end font-medium w-36">{t("label.lineTotal")}</th>
+                  <th className="w-10" />
                 </tr>
               </thead>
               <tbody className="max-md:block">
                 {doc.lines.map((line, index) => {
                   const lineTotal = totals.lines[index];
+                  const item = line.itemId ? itemById.get(line.itemId) : undefined;
                   const available = line.itemId ? (onHand[line.itemId] ?? 0) : null;
                   const short = isSales && available !== null && line.qty > available;
+                  const number = (key: "qty" | "unitPrice" | "discountPercent" | "taxRate", label: string, max?: number) => (
+                    <td className="px-2 py-2 max-md:px-0">
+                      <PhoneLabel>{label}</PhoneLabel>
+                      <NumberInput
+                        aria-label={label}
+                        value={line[key]}
+                        min={0}
+                        max={max}
+                        step="any"
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => patchLine(line.id, { [key]: Number(e.target.value) })}
+                      />
+                    </td>
+                  );
 
                   return (
-                    <tr key={line.id} className="hairline-b last:border-b-0 align-top max-md:grid max-md:grid-cols-2 max-md:gap-x-2 max-md:p-2">
-                      <td className="px-2 py-1.5 max-md:col-span-2">
-                        <Select
-                          aria-label={t("label.name")}
-                          value={line.itemId ?? ""}
-                          onChange={(e) => chooseItem(line.id, e.target.value)}
-                          className="mb-1"
-                        >
-                          <option value="">—</option>
-                          {items.map((i) => (
-                            <option key={i.id} value={i.id}>
-                              {i.sku} · {localName(i, locale)}
-                            </option>
-                          ))}
-                        </Select>
+                    <tr
+                      key={line.id}
+                      className="hairline-b align-top max-md:grid max-md:grid-cols-2 max-md:gap-x-3 max-md:py-3"
+                    >
+                      <td className="pe-2 py-2 max-md:col-span-2">
                         <Input
                           aria-label={t("label.description")}
                           value={line.description}
-                          onChange={(e) =>
-                            patchLine(line.id, { description: e.target.value })
-                          }
-                          placeholder={t("label.description")}
+                          autoFocus={!item && !line.description && index === doc.lines.length - 1}
+                          onChange={(e) => patchLine(line.id, { description: e.target.value })}
+                          placeholder={t("doc.freeLineHint")}
+                          className={cn(item && "border-transparent! bg-transparent! ps-0! font-semibold hover:border-line!")}
                         />
+                        {item && (
+                          <Picker
+                            label={t("label.item")}
+                            value={line.itemId}
+                            onChange={(id) => chooseItem(line.id, id)}
+                            options={itemOptions}
+                            search
+                            className="flex items-center gap-2 h-6 max-w-full text-2xs text-muted hover:text-ink"
+                          >
+                            <Num>{item.sku}</Num>
+                            <IconChevronDown size={14} className="shrink-0" />
+                          </Picker>
+                        )}
                         {short && (
                           <p className="text-2xs text-danger mt-1">
-                            {t("msg.insufficientStock")} —{" "}
-                            <Num>{formatNumber(available ?? 0, locale)}</Num>
+                            {t("msg.insufficientStock")}: <Num>{formatNumber(available ?? 0, locale)}</Num>
                           </p>
                         )}
                       </td>
-                      <td className="px-2 py-1.5">
-                        <PhoneLabel>{t("label.qty")}</PhoneLabel>
-                        <NumberInput
-                          aria-label={t("label.qty")}
-                          value={line.qty}
-                          min={0}
-                          step="1"
-                          onChange={(e) =>
-                            patchLine(line.id, { qty: Number(e.target.value) })
-                          }
-                        />
-                      </td>
-                      <td className="px-2 py-1.5">
-                        <PhoneLabel>{t("label.unitPrice")}</PhoneLabel>
-                        <NumberInput
-                          aria-label={t("label.unitPrice")}
-                          value={line.unitPrice}
-                          min={0}
-                          step="0.01"
-                          onChange={(e) =>
-                            patchLine(line.id, { unitPrice: Number(e.target.value) })
-                          }
-                        />
-                      </td>
-                      <td className="px-2 py-1.5">
-                        <PhoneLabel>{`${t("label.discount")} %`}</PhoneLabel>
-                        <NumberInput
-                          aria-label={`${t("label.discount")} %`}
-                          value={line.discountPercent}
-                          min={0}
-                          max={100}
-                          onChange={(e) =>
-                            patchLine(line.id, {
-                              discountPercent: Number(e.target.value),
-                            })
-                          }
-                        />
-                      </td>
-                      <td className="px-2 py-1.5">
-                        <PhoneLabel>{`${t("label.tax")} %`}</PhoneLabel>
-                        <NumberInput
-                          aria-label={`${t("label.tax")} %`}
-                          value={line.taxRate}
-                          min={0}
-                          max={100}
-                          step="0.5"
-                          onChange={(e) =>
-                            patchLine(line.id, { taxRate: Number(e.target.value) })
-                          }
-                        />
-                      </td>
-                      <td className="px-2 py-1.5 text-end max-md:text-start">
+                      {number("qty", t("label.qty"))}
+                      {number("unitPrice", t("label.unitPrice"))}
+                      {number("discountPercent", `${t("label.discount")} %`, 100)}
+                      {number("taxRate", `${t("label.tax")} %`, 100)}
+                      <td className="px-2 py-2 text-end max-md:text-start max-md:px-0">
                         <PhoneLabel>{t("label.lineTotal")}</PhoneLabel>
-                        <Num className="font-medium leading-8 inline-block">
-                          {money(lineTotal?.total ?? 0)}
-                        </Num>
+                        <Num className="font-semibold leading-10 inline-block">{money(lineTotal?.total ?? 0)}</Num>
                       </td>
-                      <td className="px-2 py-1.5 max-md:text-end max-md:self-end">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="hover:text-danger max-md:size-11"
+                      <td className="py-2 max-md:text-end max-md:self-end">
+                        <button
+                          type="button"
+                          className="inline-grid place-items-center size-11 md:size-10 rounded-sm text-faint hover:text-danger hover:bg-sunken transition-colors"
                           onClick={() => removeLine(line.id)}
                           aria-label={t("action.removeLine")}
                         >
-                          <IconClose />
-                        </Button>
+                          <IconClose size={18} />
+                        </button>
                       </td>
                     </tr>
                   );
@@ -471,90 +450,89 @@ export function DocumentEditor({
               </tbody>
             </table>
           </div>
+        )}
 
-          {doc.lines.length === 0 && (
-            <div className="py-8 text-center">
-              <p className="text-xs text-muted mb-2">{t("empty.lines")}</p>
-              <Button onClick={addLine}>
-                <IconPlus />
-                {t("action.addLine")}
-              </Button>
-            </div>
-          )}
-        </Card>
+        <div className="flex flex-wrap items-center gap-2 mt-4">
+          <Picker
+            label={t("doc.addItem")}
+            options={itemOptions}
+            onChange={(id) => addLine(id)}
+            search
+            className="inline-flex items-center gap-2 h-11 md:h-10 px-4 rounded-btn border border-line-strong/70 bg-surface shadow-card text-xs font-semibold hover:bg-sunken"
+          >
+            <IconPlus size={18} />
+            {t("doc.addItem")}
+          </Picker>
+          <Button variant="ghost" onClick={() => addLine()}>
+            {t("doc.addFree")}
+          </Button>
+        </div>
 
-        <div className="flex flex-col gap-4">
-          <Card>
-            <CardHeader title={t("label.total")} />
-            <div className="p-3 flex flex-col gap-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted">{t("label.subtotal")}</span>
+        <div className="grid md:grid-cols-[minmax(0,1fr)_22rem] gap-x-12 gap-y-6 mt-8 items-start">
+          <Field label={t("doc.notes")}>
+            <Textarea value={doc.notes} onChange={(e) => patch({ notes: e.target.value })} rows={4} />
+          </Field>
+
+          <dl className="flex flex-col gap-3 text-xs">
+            <div className="flex items-center justify-between">
+              <dt className="text-muted">{t("label.subtotal")}</dt>
+              <dd>
                 <Num>{money(totals.subtotal)}</Num>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted shrink-0">{t("label.discount")}</span>
-                <Select
-                  value={doc.discountKind}
-                  onChange={(e) =>
-                    patch({ discountKind: e.target.value as DiscountKind })
-                  }
-                  className="w-20 h-9"
-                >
-                  <option value="percent">%</option>
-                  <option value="amount">{doc.currency}</option>
-                </Select>
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-muted">{t("label.discount")}</dt>
+              <dd className="flex gap-2">
                 <NumberInput
+                  aria-label={t("label.discount")}
                   value={doc.discountValue}
                   min={0}
-                  step="0.01"
+                  step="any"
+                  onFocus={(e) => e.target.select()}
                   onChange={(e) => patch({ discountValue: Number(e.target.value) })}
-                  className="h-9"
+                  className="w-24"
                 />
-              </div>
-
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted">{t("label.net")}</span>
-                <Num>{money(totals.net)}</Num>
-              </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted">{t("label.tax")}</span>
-                <Num>{money(totals.tax)}</Num>
-              </div>
-
-              <div className="flex items-center justify-between pt-2 hairline-t">
-                <span className="text-xs font-semibold">{t("label.total")}</span>
-                <Num className="text-base font-semibold">{money(totals.total)}</Num>
-              </div>
-
-              {doc.currency !== base && (
-                <div className="flex items-center justify-between text-2xs text-faint">
-                  <span>{base}</span>
-                  <Num>{formatMoney(toBase(totals.total, doc.fxRate), base, locale)}</Num>
-                </div>
-              )}
+                <Select
+                  aria-label={t("label.discount")}
+                  value={doc.discountKind}
+                  onChange={(e) => patch({ discountKind: e.target.value as DiscountKind })}
+                  className="w-28"
+                >
+                  <option value="percent">%</option>
+                  <option value="amount">{t(`cur.${doc.currency}`)}</option>
+                </Select>
+              </dd>
             </div>
-          </Card>
-
-          <Card>
-            <CardHeader title={t("label.notes")} />
-            <div className="p-3">
-              <Textarea
-                value={doc.notes}
-                onChange={(e) => patch({ notes: e.target.value })}
-                rows={4}
-              />
+            {others && (
+              <div className="flex items-center justify-between">
+                <dt className="text-muted">{t("label.net")}</dt>
+                <dd>
+                  <Num>{money(totals.net)}</Num>
+                </dd>
+              </div>
+            )}
+            {totals.tax > 0 && (
+              <div className="flex items-center justify-between">
+                <dt className="text-muted">{t("label.tax")}</dt>
+                <dd>
+                  <Num>{money(totals.tax)}</Num>
+                </dd>
+              </div>
+            )}
+            <div className="flex items-baseline justify-between pt-4 hairline-t" aria-live="polite">
+              <dt className="text-sm font-semibold">{t("label.total")}</dt>
+              <dd className="text-end">
+                <Num className="text-2xl font-semibold leading-tight">{money(totals.total)}</Num>
+                {doc.currency !== base && (
+                  <span className="block text-2xs text-muted mt-1">
+                    <Num>{formatMoney(toBase(totals.total, doc.fxRate), base, locale)}</Num>
+                  </span>
+                )}
+              </dd>
             </div>
-          </Card>
-
-          {error && (
-            <p className="text-2xs text-danger border border-danger-soft bg-danger-soft rounded-sm p-2">
-              {error}
-            </p>
-          )}
+          </dl>
         </div>
       </div>
     </>
   );
 }
-

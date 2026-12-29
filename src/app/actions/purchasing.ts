@@ -50,6 +50,7 @@ async function saveOrderImpl(id: string | null, input: OrderInput): Promise<Resu
       if (!row) return fail("msg.error", "not-found");
       // Once goods are on the shelf the lines are history, not a draft.
       if (row.status === "received" || row.status === "partial") return fail("msg.error", "already-received");
+      if (row.status === "cancelled") return fail("msg.error", "cancelled");
       // A line keeps what has been received against it; the browser cannot restate that.
       const received = new Map(row.lines.map((l) => [l.id, l.receivedQty]));
       Object.assign(row, data, {
@@ -154,6 +155,23 @@ async function receiveOrderImpl(
   return outcome;
 }
 
+/** The order went to the supplier: from here on it counts as owed. */
+async function placeOrderImpl(id: string): Promise<Result> {
+  const gate = await guard("purchasing", "edit");
+  if (!gate.ok) return gate;
+
+  const outcome = await transaction((db, h): Result => {
+    const order = db.purchaseOrders.find((o) => o.id === id);
+    if (!order) return fail("msg.error", "not-found");
+    if (order.status !== "draft") return fail("msg.error", "not-a-draft");
+    order.status = "ordered";
+    order.updatedAt = h.now();
+    return ok(undefined);
+  });
+  if (outcome.ok) refresh(id);
+  return outcome;
+}
+
 async function cancelOrderImpl(id: string): Promise<Result> {
   const gate = await guard("purchasing", "edit");
   if (!gate.ok) return gate;
@@ -201,6 +219,10 @@ export async function saveOrder(...args: Parameters<typeof saveOrderImpl>): Retu
 
 export async function receiveOrder(...args: Parameters<typeof receiveOrderImpl>): ReturnType<typeof receiveOrderImpl> {
   return attempt(() => receiveOrderImpl(...args));
+}
+
+export async function placeOrder(...args: Parameters<typeof placeOrderImpl>): ReturnType<typeof placeOrderImpl> {
+  return attempt(() => placeOrderImpl(...args));
 }
 
 export async function cancelOrder(...args: Parameters<typeof cancelOrderImpl>): ReturnType<typeof cancelOrderImpl> {

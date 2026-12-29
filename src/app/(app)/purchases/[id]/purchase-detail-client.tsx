@@ -7,15 +7,19 @@ import type { Item, PurchaseOrder, Settings, Supplier, Warehouse } from "@/lib/d
 import { useT } from "@/lib/i18n/context";
 import type { MessageKey } from "@/lib/i18n";
 import { localName, PURCHASE_TONE, purchaseKey } from "@/lib/labels";
-import { formatMoney, computeTotals, toBase } from "@/lib/money";
-import { receiveOrder, cancelOrder, deleteOrder } from "@/app/actions/purchasing";
-import { today, formatDate, formatDateTime } from "@/lib/dates";
-import { DetailRow, EmptyState, PageHeader } from "@/components/ui/page";
-import { Badge, Card, CardHeader, Num, NumberInput, Button } from "@/components/ui/primitives";
+import { formatMoney } from "@/lib/money";
+import { placeOrder, receiveOrder, cancelOrder, deleteOrder } from "@/app/actions/purchasing";
+import { today, formatDate } from "@/lib/dates";
+import { DetailRow, PageHeader } from "@/components/ui/page";
+import { Badge, Card, CardHeader, Num, NumberInput, Button, LinkButton } from "@/components/ui/primitives";
 import { Confirm, Modal } from "@/components/ui/modal";
 import { round2 } from "@/lib/money";
 import { DownloadPdfButton } from "@/components/app/download-pdf";
 import { useToast } from "@/components/ui/toast";
+import { DocumentLines } from "@/components/app/document-lines";
+import { useMoneyWindows } from "@/components/app/money-windows";
+import type { MoneyForms } from "@/lib/money-forms";
+import { IconMoneyOut } from "@/components/ui/icons";
 import { useCan } from "@/components/app/member-context";
 import { RecordHistory } from "@/components/app/record-history";
 
@@ -28,6 +32,8 @@ export function PurchaseDetailClient({
   items,
   settings,
   locale,
+  owed,
+  forms,
 }: {
   /** Quantity booked in per delivery day, from the stock ledger. */
   receipts: { date: string; qty: number }[];
@@ -39,6 +45,9 @@ export function PurchaseDetailClient({
   items: Item[];
   settings: Settings;
   locale: string;
+  /** What we owe this supplier over all orders; null for people who may not see it. */
+  owed: number | null;
+  forms: MoneyForms;
 }) {
   const t = useT();
   const canEdit = useCan("purchasing", "edit");
@@ -60,13 +69,11 @@ export function PurchaseDetailClient({
     setReceiveOpen(true);
   }
 
-  const money = (n: number) => formatMoney(n, order.currency, locale);
-  const baseMoney = (n: number) => formatMoney(n, settings.baseCurrency, locale);
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
-  const totals = useMemo(
-    () => computeTotals(order.lines, order.discountKind, order.discountValue),
-    [order],
-  );
+  const canPay = useCan("finance", "edit");
+  const { openPayment, windows } = useMoneyWindows(forms);
+  const pay = () =>
+    openPayment(null, { direction: "out", partyType: "supplier", partyId: supplier.id, currency: order.currency, fxRate: order.fxRate });
 
   const canReceive = canEdit && (order.status === "draft" || order.status === "ordered" || order.status === "partial");
   const canCancel =
@@ -116,7 +123,6 @@ export function PurchaseDetailClient({
       router.push("/purchases");
     });
 
-  const showBase = order.currency !== settings.baseCurrency;
   const showReceived = order.status === "partial" || order.status === "received";
 
   return (
@@ -139,8 +145,16 @@ export function PurchaseDetailClient({
                 {t("action.cancelOrder")}
               </Button>
             )}
+            {canEdit && (order.status === "draft" || order.status === "ordered") && (
+              <LinkButton href={`/purchases/${order.id}/edit`}>{t("action.edit")}</LinkButton>
+            )}
+            {canEdit && order.status === "draft" && (
+              <Button variant="primary" onClick={() => run(() => placeOrder(order.id), () => toast(t("purchase.placed")))} disabled={pending}>
+                {t("purchase.place")}
+              </Button>
+            )}
             {canReceive && (
-              <Button variant="primary" onClick={openReceive} disabled={pending}>
+              <Button variant={order.status === "draft" ? "default" : "primary"} onClick={openReceive} disabled={pending}>
                 {t("action.receive")}
               </Button>
             )}
@@ -154,194 +168,82 @@ export function PurchaseDetailClient({
         </p>
       )}
 
-      <Card className="mb-4">
-        <CardHeader title={t("label.details")} />
-        <div className="px-3 py-1 divide-y divide-line">
-          <DetailRow label={t("label.supplier")}>
-            {supplier.name}
-          </DetailRow>
-          <DetailRow label={t("label.warehouse")}>
-            {localName(warehouse, locale)}
-          </DetailRow>
-          <DetailRow label={t("label.date")}>
-            <Num>{formatDate(order.date, locale)}</Num>
-          </DetailRow>
-          <DetailRow label={t("label.expectedDate")}>
-            <Num>{formatDate(order.expectedDate, locale)}</Num>
-          </DetailRow>
-          <DetailRow label={t("label.currency")}>
-            {order.currency}
-          </DetailRow>
-          <DetailRow label={t("label.fxRate")}>
-            <Num>{formatMoney(order.fxRate || 1, "USD", locale)}</Num>
-          </DetailRow>
-          <DetailRow label={t("label.status")}>
-            <Badge tone={PURCHASE_TONE[order.status]}>
-              {t(purchaseKey(order.status))}
-            </Badge>
-          </DetailRow>
-          {order.receivedAt && (
-            <DetailRow label={t("action.receive")}>
-              <Num>{formatDateTime(order.receivedAt, locale)}</Num>
-            </DetailRow>
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
+        <Card>
+          <CardHeader title={t("label.lines")} />
+          <DocumentLines
+            doc={order}
+            names={order.lines.map((l) => {
+              const item = l.itemId ? itemById.get(l.itemId) : undefined;
+              return { name: l.description || localName(item, locale), sku: item?.sku ?? "" };
+            })}
+            base={settings.baseCurrency}
+            received={showReceived}
+          />
+        </Card>
+
+        <div className="grid gap-4">
+          {owed !== null && (
+            <Card>
+              <CardHeader title={t("purchase.account")} />
+              <div className="px-4 pb-4 pt-1">
+                <DetailRow label={t(owed < 0 ? "purchase.advance" : "purchase.weOweThem")}>
+                  <Num className={owed > 0.005 ? "font-semibold text-danger" : "font-semibold"}>
+                    {formatMoney(Math.abs(owed), settings.baseCurrency, locale)}
+                  </Num>
+                </DetailRow>
+                {canPay && order.status !== "cancelled" && (
+                  <Button className="w-full mt-2" onClick={pay}>
+                    <IconMoneyOut size={18} />
+                    {t("purchase.pay")}
+                  </Button>
+                )}
+              </div>
+            </Card>
           )}
-          {job && (
-            <DetailRow label={t("service.linkedJob")}>
-              <Link href={`/service/${job.id}`} className="text-accent hover:underline">
-                <Num>{job.number}</Num>
-              </Link>
-            </DetailRow>
+
+          <Card>
+            <CardHeader title={t("label.details")} />
+            <div className="px-4 py-1 divide-y divide-line">
+              <DetailRow label={t("label.supplier")}>
+                <Link href={`/suppliers/${supplier.id}`} className="hover:text-accent max-md:min-h-11 inline-flex items-center">
+                  <bdi>{supplier.name}</bdi>
+                </Link>
+              </DetailRow>
+              <DetailRow label={t("label.warehouse")}>{localName(warehouse, locale)}</DetailRow>
+              <DetailRow label={t("label.date")}>
+                <Num>{formatDate(order.date, locale)}</Num>
+              </DetailRow>
+              <DetailRow label={t("label.expectedDate")}>
+                <Num>{formatDate(order.expectedDate, locale)}</Num>
+              </DetailRow>
+              <DetailRow label={t("label.currency")}>{t(`cur.${order.currency}`)}</DetailRow>
+              {job && (
+                <DetailRow label={t("service.linkedJob")}>
+                  <Link href={`/service/${job.id}`} className="text-accent hover:underline max-md:min-h-11 inline-flex items-center">
+                    <Num>{job.number}</Num>
+                  </Link>
+                </DetailRow>
+              )}
+            </div>
+          </Card>
+
+          {receipts.length > 0 && (
+            <Card>
+              <CardHeader title={t("purchase.receipts")} />
+              <div className="px-4 py-1 divide-y divide-line">
+                {receipts.map((r) => (
+                  <DetailRow key={r.date} label={formatDate(r.date, locale)}>
+                    <Num>{r.qty}</Num>
+                  </DetailRow>
+                ))}
+              </div>
+            </Card>
           )}
         </div>
-      </Card>
+      </div>
 
-      <Card className="mb-4">
-        <CardHeader title={t("label.lines")} />
-        {order.lines.length === 0 ? (
-          <EmptyState compact title={t("empty.lines")} />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="hairline-b bg-sunken/60 text-2xs text-muted">
-                  <th className="h-10 px-3 text-start font-medium">{t("label.name")}</th>
-                  <th className="h-10 px-3 text-start font-medium">{t("label.description")}</th>
-                  <th className="h-10 px-3 text-end font-medium">{t("label.qty")}</th>
-                  {showReceived && (
-                    <th className="h-10 px-3 text-end font-medium">{t("purchase.receivedSoFar")}</th>
-                  )}
-                  <th className="h-10 px-3 text-end font-medium">{t("label.unitPrice")}</th>
-                  <th className="h-10 px-3 text-end font-medium">{t("label.discount")}</th>
-                  <th className="h-10 px-3 text-end font-medium">{t("label.total")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {order.lines.map((line, idx) => {
-                  const item = line.itemId ? itemById.get(line.itemId) : null;
-                  const lineTotal = totals.lines[idx];
-                  return (
-                    <tr key={line.id} className="hairline-b last:border-b-0">
-                      <td className="h-11 px-3">
-                        <span>
-                          {item ? localName(item, locale) : "—"}
-                          {item && <span className="ms-2"><Num className="text-2xs text-faint">{item.sku}</Num></span>}
-                        </span>
-                      </td>
-                      <td className="h-11 px-3 text-muted text-2xs">{line.description || "—"}</td>
-                      <td className="h-11 px-3 text-end">
-                        <Num>{line.qty}</Num>
-                      </td>
-                      {showReceived && (
-                        <td className="h-11 px-3 text-end">
-                          <Num>{line.receivedQty ?? 0}</Num>
-                        </td>
-                      )}
-                      <td className="h-11 px-3 text-end">
-                        <Num>{money(line.unitPrice)}</Num>
-                      </td>
-                      <td className="h-11 px-3 text-end">
-                        <Num>{line.discountPercent || "—"}</Num>
-                      </td>
-                      <td className="h-11 px-3 text-end">
-                        <Num className="font-medium">{money(lineTotal.total)}</Num>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {order.lines.length > 0 && (
-          <div className="px-3 py-2 bg-surface border-t border-line">
-            <div className="space-y-1 text-xs divide-y divide-line">
-              <div className="py-1.5">
-                <div className="flex items-baseline justify-between gap-4">
-                  <span className="text-muted">{t("label.subtotal")}</span>
-                  <span className="text-end">
-                    <Num>{money(totals.subtotal)}</Num>
-                    {showBase && (
-                      <span className="text-2xs text-faint ms-2">
-                        <Num>{baseMoney(toBase(totals.subtotal, order.fxRate))}</Num>
-                      </span>
-                    )}
-                  </span>
-                </div>
-              </div>
-              {totals.discount > 0 && (
-                <div className="py-1.5">
-                  <div className="flex items-baseline justify-between gap-4">
-                    <span className="text-muted">{t("label.discount")}</span>
-                    <span className="text-end">
-                      <Num>−{money(totals.discount)}</Num>
-                      {showBase && (
-                        <span className="text-2xs text-faint ms-2">
-                          <Num>−{baseMoney(toBase(totals.discount, order.fxRate))}</Num>
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                </div>
-              )}
-              <div className="py-1.5">
-                <div className="flex items-baseline justify-between gap-4">
-                  <span className="text-muted">{t("label.net")}</span>
-                  <span className="text-end">
-                    <Num>{money(totals.net)}</Num>
-                    {showBase && (
-                      <span className="text-2xs text-faint ms-2">
-                        <Num>{baseMoney(toBase(totals.net, order.fxRate))}</Num>
-                      </span>
-                    )}
-                  </span>
-                </div>
-              </div>
-              {totals.tax > 0 && (
-                <div className="py-1.5">
-                  <div className="flex items-baseline justify-between gap-4">
-                    <span className="text-muted">{t("label.tax")}</span>
-                    <span className="text-end">
-                      <Num>{money(totals.tax)}</Num>
-                      {showBase && (
-                        <span className="text-2xs text-faint ms-2">
-                          <Num>{baseMoney(toBase(totals.tax, order.fxRate))}</Num>
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                </div>
-              )}
-              <div className="py-1.5">
-                <div className="flex items-baseline justify-between gap-4">
-                  <span className="font-medium">{t("label.total")}</span>
-                  <span className="text-end">
-                    <Num className="font-medium">{money(totals.total)}</Num>
-                    {showBase && (
-                      <span className="text-2xs text-faint ms-2">
-                        <Num>{baseMoney(toBase(totals.total, order.fxRate))}</Num>
-                      </span>
-                    )}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </Card>
-
-      {receipts.length > 0 && (
-        <Card className="mb-4">
-          <CardHeader title={t("purchase.receipts")} />
-          <div className="px-3 py-1 divide-y divide-line">
-            {receipts.map((r) => (
-              <DetailRow key={r.date} label={formatDate(r.date, locale)}>
-                <Num>{r.qty}</Num>
-              </DetailRow>
-            ))}
-          </div>
-        </Card>
-      )}
+      {windows}
 
       <RecordHistory collection="purchaseOrders" id={order.id} area="purchasing" />
 

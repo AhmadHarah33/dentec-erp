@@ -69,9 +69,18 @@ export function currenciesOf(db: Database): { code: CurrencyCode; rate: number }
  * nothing about anyone else, because people who may not see debts open it too.
  */
 export function paymentForms(db: Database, role: Role, invoiceId: ID): MoneyForms {
-  if (!can(role, "finance", "edit")) {
-    return { customers: [], suppliers: [], invoices: [], people: [], base: db.settings.baseCurrency, currencies: [] };
-  }
+  if (!can(role, "finance", "edit")) return noForms(db);
   const all = moneyForms(db);
   return { ...all, customers: [], suppliers: [], people: [], invoices: all.invoices.filter((i) => i.id === invoiceId) };
+}
+
+/** For paying one supplier, by the same rule. */
+export function supplierForms(db: Database, role: Role, supplierId: ID): MoneyForms {
+  if (!can(role, "finance", "edit")) return noForms(db);
+  const all = moneyForms(db);
+  return { ...all, customers: [], people: [], invoices: [], suppliers: all.suppliers.filter((s) => s.id === supplierId) };
+}
+
+function noForms(db: Database): MoneyForms {
+  return { customers: [], suppliers: [], invoices: [], people: [], base: db.settings.baseCurrency, currencies: [] };
 }

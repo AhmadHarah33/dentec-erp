@@ -26,6 +26,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
       sellerName={db.users.find((u) => u.id === quote.sellerId)?.name ?? ""}
       customer={customer && { id: customer.id, name: customer.name, phone: customer.phone }}
       invoice={invoice && { id: invoice.id, number: invoice.number }}
+      base={db.settings.baseCurrency}
       lineNames={quote.lines.map((l) => {
         const item = l.itemId ? items.get(l.itemId) : undefined;
         return { name: l.description || localName(item, locale), sku: item?.sku ?? "" };
