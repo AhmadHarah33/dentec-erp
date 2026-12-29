@@ -10,10 +10,16 @@ import {
 import { formatMoney } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
 import { PURCHASE_TONE, purchaseKey } from "@/lib/labels";
-import { PageHeader, StatTile, DetailRow, EmptyState } from "@/components/ui/page";
+import { PageHeader, DetailRow, EmptyState } from "@/components/ui/page";
 import { Badge, Card, CardHeader, Num } from "@/components/ui/primitives";
 import type { MessageKey } from "@/lib/i18n";
 import { requireAccess } from "@/lib/auth/server";
+import { PartyActions } from "@/components/app/party-actions";
+import { LedgerCard } from "@/components/app/ledger-card";
+import { Figures } from "@/components/app/figures";
+import { buildSupplierStatement } from "@/lib/statement";
+import { supplierForms } from "@/lib/money-forms";
+import { can } from "@/lib/permissions";
 import { RecordHistory } from "@/components/app/record-history";
 
 export default async function SupplierPage({
@@ -21,7 +27,7 @@ export default async function SupplierPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireAccess("purchasing", "view");
+  const member = await requireAccess("purchasing", "view");
   const { id } = await params;
   const { locale, t } = await getI18n();
   const db = await snapshot();
@@ -47,49 +53,59 @@ export default async function SupplierPage({
     .filter((p) => p.direction === "out")
     .reduce((s, p) => s + paymentBase(p), 0);
 
+  const seeMoney = can(member.role, "finance", "view");
+
   return (
     <>
       <PageHeader
         title={supplier.name}
         back={{ href: "/suppliers", label: t("nav.suppliers") }}
         subtitle={`${supplier.code} · ${t(`kind.${supplier.kind}` as MessageKey)}`}
+        actions={<PartyActions which="suppliers" id={supplier.id} forms={supplierForms(db, member.role, supplier.id)} />}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-        <StatTile
-          label={t("label.balance")}
-          value={money(balance)}
-          tone={balance > 0.005 ? "warn" : "success"}
+      {seeMoney && (
+        <Figures
+          items={[
+            { label: t("purchase.weOweThem"), value: money(balance), tone: balance > 0.005 ? "bad" : undefined },
+            { label: t("ledger.boughtAll"), value: money(totalPurchased) },
+            { label: t("ledger.wePaidAll"), value: money(totalPaid) },
+          ]}
         />
-        <StatTile label={t("label.amount")} value={money(totalPurchased)} />
-        <StatTile
-          label={t("label.paid")}
-          value={money(totalPaid)}
-          tone="success"
-        />
-        <StatTile label={t("nav.purchases")} value={String(orders.length)} />
-      </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card className="lg:col-span-1 h-fit">
+        <Card className="h-fit lg:order-last">
           <CardHeader title={t("label.company")} />
           <div className="px-3 py-1 divide-y divide-line">
+            {supplier.contactPerson && (
             <DetailRow label={t("label.contactPerson")}>
-              {supplier.contactPerson || "—"}
+              {supplier.contactPerson}
             </DetailRow>
+            )}
+            {supplier.phone && (
             <DetailRow label={t("label.phone")}>
-              <Num>{supplier.phone || "—"}</Num>
+              <Num>{supplier.phone}</Num>
             </DetailRow>
+            )}
+            {supplier.email && (
             <DetailRow label={t("label.email")}>
-              <span dir="ltr">{supplier.email || "—"}</span>
+              <span dir="ltr">{supplier.email}</span>
             </DetailRow>
-            <DetailRow label={t("label.city")}>{supplier.city || "—"}</DetailRow>
-            <DetailRow label={t("label.address")}>{supplier.address || "—"}</DetailRow>
+            )}
+            {supplier.city && (
+            <DetailRow label={t("label.city")}>{supplier.city}</DetailRow>
+            )}
+            {supplier.address && (
+            <DetailRow label={t("label.address")}>{supplier.address}</DetailRow>
+            )}
+            {supplier.taxNumber && (
             <DetailRow label={t("label.taxNumber")}>
-              <Num>{supplier.taxNumber || "—"}</Num>
+              <Num>{supplier.taxNumber}</Num>
             </DetailRow>
+            )}
             <DetailRow label={t("label.status")}>
-              <Badge tone={supplier.active ? "accent" : "muted"}>
+              <Badge tone={supplier.active ? "success" : "muted"}>
                 {t(supplier.active ? "label.active" : "label.inactive")}
               </Badge>
             </DetailRow>
@@ -102,15 +118,24 @@ export default async function SupplierPage({
         </Card>
 
         <div className="lg:col-span-2 min-w-0 flex flex-col gap-4">
+          {seeMoney && (
+            <LedgerCard
+              statement={buildSupplierStatement(db, supplier.id, null, "9999-12-31")}
+              which="suppliers"
+              base={currency}
+              locale={locale}
+            />
+          )}
+
           <Card>
-            <CardHeader title={t("nav.purchases")} meta={String(orders.length)} />
+            <CardHeader title={t("nav.purchases")} />
             {orders.length === 0 ? (
               <EmptyState compact title={t("empty.purchases")} />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="hairline-b bg-sunken/60 text-2xs text-muted">
+                    <tr className="hairline-b text-2xs text-muted">
                       <th className="h-10 px-3 text-start font-medium">{t("label.number")}</th>
                       <th className="h-10 px-3 text-start font-medium">{t("label.date")}</th>
                       <th className="h-10 px-3 text-start font-medium">{t("label.status")}</th>
@@ -141,34 +166,6 @@ export default async function SupplierPage({
                   </tbody>
                 </table>
               </div>
-            )}
-          </Card>
-
-          <Card>
-            <CardHeader title={t("page.accounting.payments")} meta={String(payments.length)} />
-            {payments.length === 0 ? (
-              <EmptyState compact title={t("empty.payments")} />
-            ) : (
-              <table className="w-full text-xs">
-                <tbody>
-                  {payments.slice(0, 10).map((p) => (
-                    <tr key={p.id} className="hairline-b last:border-b-0">
-                      <td className="h-10 px-3 text-muted w-24">
-                        <Num className="text-2xs">{formatDate(p.date, locale)}</Num>
-                      </td>
-                      <td className="h-10 px-3">
-                        {t(`method.${p.method}` as MessageKey)}
-                        {p.reference && (
-                          <span className="ms-2"><Num className="text-2xs text-faint">{p.reference}</Num></span>
-                        )}
-                      </td>
-                      <td className="h-10 px-3 text-end rtl:text-start w-32">
-                        <Num className="text-accent font-medium">{money(paymentBase(p))}</Num>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             )}
           </Card>
         </div>

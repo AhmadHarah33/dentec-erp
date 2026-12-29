@@ -235,7 +235,7 @@ export function ExpensePanel({
     key: r.category,
     label: t(`expense.${r.category}` as MessageKey),
     value: r.value,
-    href: "/accounting",
+    href: "/accounting/expenses",
     fill: SHADES[i],
   }));
   return (
@@ -274,7 +274,9 @@ export function RatesPanel({ base, currencies }: { base: CurrencyCode; currencie
           );
         })}
       </ul>
-      <p className="text-2xs text-faint mt-3">{t("acc.ratesOwner")}</p>
+      <Link href="/accounting/rates" className="inline-flex items-center min-h-11 lg:min-h-0 mt-2 lg:mt-3 text-xs text-accent hover:underline">
+        {t("acc.ratesChange")}
+      </Link>
     </Panel>
   );
 }

@@ -275,3 +275,48 @@ export function PartsPanel({ parts }: { parts: PartRow[] }) {
     </Panel>
   );
 }
+
+/** What this person spent for the company this month. */
+export function SpendingPanel({
+  today,
+  month,
+  rows,
+}: {
+  today: string;
+  month: string;
+  rows: { id: string; name: string; date: string; amount: string }[];
+}) {
+  const { t } = useLocale();
+  return (
+    <Panel title={t("tech.spent")} hint={t("tech.spentHint")}>
+      <dl className="flex gap-8">
+        {[
+          { label: t("tech.spentToday"), value: today },
+          { label: t("tech.spentMonth"), value: month },
+        ].map((f) => (
+          <div key={f.label}>
+            <dt className="text-2xs text-muted">{f.label}</dt>
+            <dd className="text-lg font-medium">
+              <Num>{f.value}</Num>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {rows.length > 0 && (
+        <ul className="mt-3 -mb-2 hairline-t">
+          {rows.map((r) => (
+            <li key={r.id} className="flex items-center gap-3 min-h-12 py-2 hairline-b last:border-b-0 text-xs">
+              <span className="flex-1 min-w-0">
+                <span className="block truncate">
+                  <bdi>{r.name}</bdi>
+                </span>
+                <Num className="text-2xs text-muted">{r.date}</Num>
+              </span>
+              <Num className="font-medium">{r.amount}</Num>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}

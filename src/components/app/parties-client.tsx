@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useOptimistic, useState, useTransition } from "react";
 import Link from "next/link";
 import type { CurrencyCode, Party } from "@/lib/data/types";
 import { useT } from "@/lib/i18n/context";
@@ -96,8 +96,8 @@ export function PartiesClient({
       creditLimit: 0,
       notes: "",
       active: true,
-      // Dentec is Turkish, so a new customer is domestic until told otherwise.
-      ...(isCustomer ? { billingRegion: "TR" as const } : {}),
+      // The company sells in Syria; a Turkish customer is the exception.
+      ...(isCustomer ? { billingRegion: "SY" as const } : {}),
     });
   }
 
@@ -130,6 +130,16 @@ export function PartiesClient({
   useOpenFromUrl(isCustomer ? "customer" : "supplier", () => {
     if (canEdit) openNew();
   });
+
+  // "Edit" on a customer's own page lands here with that customer named.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get("open");
+    if (!id) return;
+    setOpenId(id);
+    url.searchParams.delete("open");
+    window.history.replaceState(null, "", url);
+  }, []);
 
   const typed = plain(draft?.name ?? "");
   const similar = typed.length > 2 ? rows.find((r) => plain(r.party.name) === typed)?.party.name : undefined;

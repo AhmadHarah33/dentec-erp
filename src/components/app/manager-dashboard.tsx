@@ -160,7 +160,7 @@ function lookOf(key: UseKey): { label: MessageKey; href: string; fill: string; b
   if (key === "tax") return { label: "mgr.use.tax", href: "/invoices", fill: "bg-faint", band: "fill-faint" };
   return {
     label: key === "expense.other" ? "mgr.use.otherExpenses" : key,
-    href: "/accounting",
+    href: "/accounting/expenses",
     ...cost,
   };
 }
@@ -347,7 +347,7 @@ export function FlowPanel({
 
 const METRIC: Record<MetricKey, { label: MessageKey; vs: MessageKey; goodUp: boolean; href: string; link: MessageKey }> = {
   sales: { label: "mgr.m.sales", vs: "mgr.vsDays", goodUp: true, href: "/invoices", link: "nav.sales" },
-  collected: { label: "mgr.m.collected", vs: "mgr.vsDays", goodUp: true, href: "/accounting", link: "nav.accounting" },
+  collected: { label: "mgr.m.collected", vs: "mgr.vsDays", goodUp: true, href: "/accounting/payments", link: "nav.accounting" },
   owedToUs: { label: "mgr.m.owedToUs", vs: "mgr.vsEnd", goodUp: false, href: "/customers", link: "nav.customers" },
   weOwe: { label: "mgr.m.weOwe", vs: "mgr.vsEnd", goodUp: false, href: "/suppliers", link: "nav.suppliers" },
 };

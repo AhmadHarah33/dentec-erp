@@ -74,6 +74,19 @@ export function paymentForms(db: Database, role: Role, invoiceId: ID): MoneyForm
   return { ...all, customers: [], suppliers: [], people: [], invoices: all.invoices.filter((i) => i.id === invoiceId) };
 }
 
+/** For taking money from one customer, by the same rule. */
+export function customerForms(db: Database, role: Role, customerId: ID): MoneyForms {
+  if (!can(role, "finance", "edit")) return noForms(db);
+  const all = moneyForms(db);
+  return {
+    ...all,
+    suppliers: [],
+    people: [],
+    customers: all.customers.filter((c) => c.id === customerId),
+    invoices: all.invoices.filter((i) => i.customerId === customerId),
+  };
+}
+
 /** For paying one supplier, by the same rule. */
 export function supplierForms(db: Database, role: Role, supplierId: ID): MoneyForms {
   if (!can(role, "finance", "edit")) return noForms(db);
