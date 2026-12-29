@@ -290,7 +290,7 @@ async function currentActor(): Promise<Actor> {
  * to the caller once the transaction has committed.
  */
 export async function mutate<T>(fn: (db: Database) => T | Promise<T>): Promise<T> {
-  if (DEMO) return (await import("./demo-store")).demoMutate(fn);
+  if (DEMO) return (await import("./demo-store")).demoMutate(fn, await currentActor());
   // Resolved before the transaction opens: looking up the session needs a
   // connection of its own, and a pool of one would wait on itself.
   const actor = await currentActor();

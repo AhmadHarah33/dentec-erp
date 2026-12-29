@@ -32,6 +32,7 @@ export const COLLECTION_AREA: Record<string, Area> = {
   customers: "customers",
   suppliers: "purchasing",
   purchaseOrders: "purchasing",
+  quotes: "invoices",
   salesInvoices: "invoices",
   payments: "finance",
   expenses: "finance",
@@ -64,8 +65,20 @@ export async function listAudit(opts: {
   beforeId?: number;
   limit?: number;
 }): Promise<AuditRow[]> {
-  const sql = database();
   const limit = Math.min(opts.limit ?? AUDIT_PAGE, 200);
+  if (DEMO) {
+    const log = await (await import("@/lib/data/demo-store")).demoAudit();
+    return log
+      .filter(
+        (r) =>
+          (!opts.collection || r.collection === opts.collection) &&
+          (!opts.recordId || r.recordId === opts.recordId) &&
+          (!opts.actorId || r.actorId === opts.actorId) &&
+          (!opts.beforeId || r.id < opts.beforeId),
+      )
+      .slice(0, limit);
+  }
+  const sql = database();
   const rows = await sql`
     select * from erp.audit_log
     where (${opts.collection ?? null}::text is null or collection = ${opts.collection ?? null})

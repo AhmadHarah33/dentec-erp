@@ -17,6 +17,11 @@ export const STOCK_TABS: TabDef[] = [
   { href: "/inventory/moves", labelKey: "tab.moves" },
 ];
 
+export const SALES_TABS: TabDef[] = [
+  { href: "/invoices", labelKey: "nav.invoices" },
+  { href: "/quotes", labelKey: "nav.quotes" },
+];
+
 export const PURCHASING_TABS: TabDef[] = [
   { href: "/purchases", labelKey: "nav.purchases" },
   { href: "/suppliers", labelKey: "nav.suppliers" },

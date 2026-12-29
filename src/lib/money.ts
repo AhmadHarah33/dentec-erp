@@ -218,6 +218,11 @@ export function formatMoney(
   });
 }
 
+/** Money to look over, not to check: whole units, so big figures stay short. */
+export function formatMoneyWhole(amount: number, currency: CurrencyCode, locale = "ar"): string {
+  return withSymbol(Math.round(amount || 0), currency, locale, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+}
+
 /**
  * Money for a KPI tile: 556,833.00 $ becomes 556.8 ألف $ (556,8 B ₺ in
  * Turkish).

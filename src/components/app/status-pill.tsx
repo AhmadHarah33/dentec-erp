@@ -19,6 +19,8 @@ const PILL: Record<Tone, { pill: string; dot: string; column: string }> = {
 
 export const columnTint = (status: ServiceStatus) => PILL[SERVICE_TONE[status]].column;
 
+export const stageFill = (status: ServiceStatus) => PILL[SERVICE_TONE[status]].dot;
+
 /** A repair's stage. A pill with a dot, so it reads as a stage and not as a tag. */
 export function StatusPill({ status }: { status: ServiceStatus }) {
   const t = useT();

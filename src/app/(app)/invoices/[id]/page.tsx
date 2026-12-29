@@ -44,6 +44,7 @@ export default async function InvoicePage({
         .filter((p) => p.invoiceId === invoice.id)
         .sort((a, b) => (a.date < b.date ? 1 : -1))}
       paid={paidForInvoice(db.payments, invoice.id)}
+      quote={db.quotes.find((q) => q.invoiceId === invoice.id)}
       settings={db.settings}
       locale={locale}
     />

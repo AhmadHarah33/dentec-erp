@@ -8,12 +8,13 @@
 
 import type { CurrencyCode, DiscountKind, DocumentLine, Settings } from "./data/types";
 import { addDays, today } from "./dates";
+import { QUOTE_DAYS } from "./quotes";
 
 export interface EditorDoc {
   partyId: string;
   warehouseId: string;
   date: string;
-  /** dueDate for a sales invoice, expectedDate for a purchase order. */
+  /** dueDate for an invoice, expectedDate for a purchase order, validUntil for a quote. */
   secondDate: string;
   currency: CurrencyCode;
   fxRate: number;
@@ -24,7 +25,7 @@ export interface EditorDoc {
 }
 
 export function blankDoc(
-  kind: "sales" | "purchase",
+  kind: "sales" | "purchase" | "quote",
   settings: Settings,
   defaultWarehouseId: string,
   partyId = "",
@@ -34,7 +35,7 @@ export function blankDoc(
     warehouseId: defaultWarehouseId,
     date: today(),
     // Sales default to net-30; purchases to a three-week lead time.
-    secondDate: addDays(today(), kind === "sales" ? 30 : 21),
+    secondDate: addDays(today(), kind === "sales" ? 30 : kind === "quote" ? QUOTE_DAYS : 21),
     currency: settings.baseCurrency,
     fxRate: 1,
     discountKind: "percent",

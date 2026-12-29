@@ -154,6 +154,7 @@ export function areaForPath(pathname: string): Area | null {
     case "purchases":
       return "purchasing";
     case "invoices":
+    case "quotes":
       return "invoices";
     case "accounting":
       return "finance";

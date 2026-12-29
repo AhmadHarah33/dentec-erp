@@ -17,6 +17,7 @@ import { localName } from "@/lib/labels";
 import { computeTotals, formatMoney, formatNumber, rateFor, toBase } from "@/lib/money";
 import type { EditorDoc } from "@/lib/doc-defaults";
 import { saveInvoice } from "@/app/actions/sales";
+import { saveQuote } from "@/app/actions/quotes";
 import { saveOrder } from "@/app/actions/purchasing";
 import { PageHeader } from "@/components/ui/page";
 import {
@@ -35,7 +36,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { useToast } from "@/components/ui/toast";
 
 interface Props {
-  kind: "sales" | "purchase";
+  kind: "sales" | "purchase" | "quote";
   docId: string | null;
   initial: EditorDoc;
   parties: { id: string; name: string }[];
@@ -49,6 +50,15 @@ interface Props {
 let seq = 0;
 function lineId(): string {
   return `l${Date.now().toString(36)}${seq++}`;
+}
+
+/** The column's name above its box, where a phone shows no table head. */
+function PhoneLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <span aria-hidden="true" className="md:hidden block mb-1 text-2xs text-muted">
+      {children}
+    </span>
+  );
 }
 
 export function DocumentEditor({
@@ -69,7 +79,9 @@ export function DocumentEditor({
   const [doc, setDoc] = useState<EditorDoc>(initial);
   const [error, setError] = useState<string | null>(null);
 
-  const isSales = kind === "sales";
+  // A quote is written like an invoice: selling prices, to a customer.
+  const isSales = kind !== "purchase";
+  const isQuote = kind === "quote";
   const base = settings.baseCurrency;
 
   const totals = useMemo(
@@ -79,6 +91,12 @@ export function DocumentEditor({
 
   const money = (n: number) => formatMoney(n, doc.currency, locale);
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+
+  const home = isQuote
+    ? { href: "/quotes", label: t("nav.quotes") }
+    : isSales
+      ? { href: "/invoices", label: t("nav.sales") }
+      : { href: "/purchases", label: t("nav.purchasing") };
 
   function patch(next: Partial<EditorDoc>) {
     setDoc((d) => ({ ...d, ...next }));
@@ -163,7 +181,9 @@ export function DocumentEditor({
         notes: doc.notes,
       };
 
-      const result = isSales
+      const result = isQuote
+        ? await saveQuote(docId, { ...common, customerId: doc.partyId, validUntil: doc.secondDate })
+        : isSales
         ? await saveInvoice(docId, {
             ...common,
             customerId: doc.partyId,
@@ -179,7 +199,7 @@ export function DocumentEditor({
 
       if (result.ok) {
         toast(t("msg.saved"));
-        router.push(isSales ? `/invoices/${result.data}` : `/purchases/${result.data}`);
+        router.push(`${home.href}/${result.data}`);
       } else {
         setError(
           t(result.errorKey as MessageKey) + (result.detail ? ` — ${result.detail}` : ""),
@@ -188,20 +208,16 @@ export function DocumentEditor({
     });
   }
 
-  const title = isSales ? t("page.invoices.new") : t("page.purchases.new");
+  const title = t(isQuote ? "quote.new" : isSales ? "page.invoices.new" : "page.purchases.new");
   const partyLabel = isSales ? t("label.customer") : t("label.supplier");
-  const secondDateLabel = isSales ? t("label.dueDate") : t("label.expectedDate");
+  const secondDateLabel = t(isQuote ? "label.validUntil" : isSales ? "label.dueDate" : "label.expectedDate");
 
   return (
     <>
       <PageHeader
         title={docId ? t("action.edit") : title}
-        back={
-          isSales
-            ? { href: "/invoices", label: t("nav.sales") }
-            : { href: "/purchases", label: t("nav.purchasing") }
-        }
-        subtitle={isSales ? t("page.invoices.subtitle") : t("page.purchases.subtitle")}
+        back={home}
+        subtitle={t(isQuote ? "quote.formHint" : isSales ? "page.invoices.subtitle" : "page.purchases.subtitle")}
         actions={
           <>
             <Button onClick={() => router.back()} disabled={pending}>
@@ -312,8 +328,9 @@ export function DocumentEditor({
           />
 
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
+            {/* On a phone each line is a small form of its own: six columns leave a box too narrow to read. */}
+            <table className="w-full text-xs max-md:block">
+              <thead className="max-md:hidden">
                 <tr className="hairline-b bg-sunken/60 text-2xs text-muted">
                   <th className="h-10 px-2 text-start font-medium min-w-44">
                     {t("label.name")}
@@ -334,16 +351,17 @@ export function DocumentEditor({
                   <th className="h-10 px-2 w-8" />
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-md:block">
                 {doc.lines.map((line, index) => {
                   const lineTotal = totals.lines[index];
                   const available = line.itemId ? (onHand[line.itemId] ?? 0) : null;
                   const short = isSales && available !== null && line.qty > available;
 
                   return (
-                    <tr key={line.id} className="hairline-b last:border-b-0 align-top">
-                      <td className="px-2 py-1.5">
+                    <tr key={line.id} className="hairline-b last:border-b-0 align-top max-md:grid max-md:grid-cols-2 max-md:gap-x-2 max-md:p-2">
+                      <td className="px-2 py-1.5 max-md:col-span-2">
                         <Select
+                          aria-label={t("label.name")}
                           value={line.itemId ?? ""}
                           onChange={(e) => chooseItem(line.id, e.target.value)}
                           className="mb-1"
@@ -356,6 +374,7 @@ export function DocumentEditor({
                           ))}
                         </Select>
                         <Input
+                          aria-label={t("label.description")}
                           value={line.description}
                           onChange={(e) =>
                             patchLine(line.id, { description: e.target.value })
@@ -370,7 +389,9 @@ export function DocumentEditor({
                         )}
                       </td>
                       <td className="px-2 py-1.5">
+                        <PhoneLabel>{t("label.qty")}</PhoneLabel>
                         <NumberInput
+                          aria-label={t("label.qty")}
                           value={line.qty}
                           min={0}
                           step="1"
@@ -380,7 +401,9 @@ export function DocumentEditor({
                         />
                       </td>
                       <td className="px-2 py-1.5">
+                        <PhoneLabel>{t("label.unitPrice")}</PhoneLabel>
                         <NumberInput
+                          aria-label={t("label.unitPrice")}
                           value={line.unitPrice}
                           min={0}
                           step="0.01"
@@ -390,7 +413,9 @@ export function DocumentEditor({
                         />
                       </td>
                       <td className="px-2 py-1.5">
+                        <PhoneLabel>{`${t("label.discount")} %`}</PhoneLabel>
                         <NumberInput
+                          aria-label={`${t("label.discount")} %`}
                           value={line.discountPercent}
                           min={0}
                           max={100}
@@ -402,7 +427,9 @@ export function DocumentEditor({
                         />
                       </td>
                       <td className="px-2 py-1.5">
+                        <PhoneLabel>{`${t("label.tax")} %`}</PhoneLabel>
                         <NumberInput
+                          aria-label={`${t("label.tax")} %`}
                           value={line.taxRate}
                           min={0}
                           max={100}
@@ -412,16 +439,17 @@ export function DocumentEditor({
                           }
                         />
                       </td>
-                      <td className="px-2 py-1.5 text-end">
+                      <td className="px-2 py-1.5 text-end max-md:text-start">
+                        <PhoneLabel>{t("label.lineTotal")}</PhoneLabel>
                         <Num className="font-medium leading-8 inline-block">
                           {money(lineTotal?.total ?? 0)}
                         </Num>
                       </td>
-                      <td className="px-2 py-1.5">
+                      <td className="px-2 py-1.5 max-md:text-end max-md:self-end">
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="hover:text-danger"
+                          className="hover:text-danger max-md:size-11"
                           onClick={() => removeLine(line.id)}
                           aria-label={t("action.removeLine")}
                         >

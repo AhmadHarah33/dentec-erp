@@ -11,7 +11,7 @@
 import type { Database, Role } from "./data/types";
 import { can, type Area } from "./permissions";
 
-export type SearchKind = "invoice" | "customer" | "supplier" | "item" | "job";
+export type SearchKind = "invoice" | "quote" | "customer" | "supplier" | "item" | "job";
 
 export interface SearchEntry {
   kind: SearchKind;
@@ -29,6 +29,7 @@ const norm = (s: string) => s.toLowerCase().trim();
 /** The area a search result belongs to; a role that cannot view it never receives it. */
 const KIND_AREA: Record<SearchKind, Area> = {
   invoice: "invoices",
+  quote: "invoices",
   customer: "customers",
   supplier: "purchasing",
   item: "catalog",
@@ -50,6 +51,17 @@ export function buildSearchIndex(db: Database, locale: string, role: Role): Sear
       sub: who,
       haystack: norm(`${inv.number} ${who}`),
       href: `/invoices/${inv.id}`,
+    });
+  }
+
+  for (const q of db.quotes) {
+    const who = customerName(q.customerId);
+    entries.push({
+      kind: "quote",
+      label: q.number,
+      sub: who,
+      haystack: norm(`${q.number} ${who}`),
+      href: `/quotes/${q.id}`,
     });
   }
 

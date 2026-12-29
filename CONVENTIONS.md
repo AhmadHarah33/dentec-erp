@@ -68,6 +68,13 @@ reveals the filters, extra, one primary action), `LeadAction`, `IconButton`.
 
 `@/components/ui/dashboard` — the home page's parts: `HomeSection`,
 `QuickAction`, `WaitingRow`, `FigureRow`, `PeriodToggle`, `RankedList`.
+The owner's home is different: `manager-home.tsx` with the panels of
+`@/components/app/manager-dashboard` (ported from Dashboardblocks, MIT). Its
+figures come from `src/lib/manager.ts`. The accountant's is `accountant-home.tsx`,
+built the same way on `src/lib/accountant.ts`; the technician's is
+`technician-home.tsx` on `src/lib/technician.ts`, and sends no price to the
+browser; sales has `sales-home.tsx` on `src/lib/sales.ts`, with prices but never
+cost. They show how things stand; something that happened belongs in a notification, not there.
 
 `@/components/ui/date-input` — `DateInput` (value/onChange as ISO strings,
 `placeholder`, `clearable` for filters). **Never use a bare `type="date"`:** it
@@ -137,11 +144,19 @@ to a client component.
 `src/lib/use-open-from-url.ts` — `useOpenFromUrl("expense", open)` opens a form
 when the page is reached with `?new=expense`, then clears the address.
 
+## Quotes
+
+A quote (`src/lib/quotes.ts`, `src/app/actions/quotes.ts`) is its own record,
+never an invoice with a status: it moves no stock and counts in no sales or
+debt figure. "Expired" is worked out from `validUntil`, never stored. Turning it
+into an invoice makes a **draft** and closes the quote; deleting that draft
+opens it again.
+
 ## Navigation and roles
 
 Nine destinations, declared once in `src/lib/nav.ts` and filtered by role.
 Products, spare parts, categories and the ledger are tabs of stock; suppliers
-are a tab of purchases; anything changed a few times a year is a tab of
+are a tab of purchases; quotes are a tab of sales; anything changed a few times a year is a tab of
 settings. A phone shows the four that matter most to the role in a bottom bar
 (`phoneNavFor`) and the rest behind its menu button. The wordmark sits at the
 physical left in every language.

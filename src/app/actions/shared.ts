@@ -1,3 +1,4 @@
+import type { DocumentLine } from "@/lib/data/types";
 import type { MessageKey } from "@/lib/i18n";
 
 /**
@@ -68,3 +69,23 @@ export const STOCK_PATHS = [
   "/spare-parts",
   "/reports",
 ];
+
+/** Next number in the series, computed at write time so gaps are not created. */
+export function nextNumber(existing: string[], prefix: string): string {
+  const year = new Date().getUTCFullYear();
+  const head = `${prefix}-${year}-`;
+  const highest = existing
+    .filter((n) => n.startsWith(head))
+    .map((n) => Number.parseInt(n.slice(head.length), 10))
+    .filter((n) => Number.isFinite(n))
+    .reduce((a, b) => Math.max(a, b), 0);
+  return head + String(highest + 1).padStart(4, "0");
+}
+
+/** A sales document needs lines, and each a name and a quantity. */
+export function checkLines(lines: DocumentLine[]): Result<true> {
+  if (lines.length === 0) return fail("empty.lines");
+  if (lines.some((l) => !l.itemId && !l.description.trim())) return fail("msg.requiredField");
+  if (lines.some((l) => l.qty <= 0)) return fail("msg.requiredField");
+  return ok(true);
+}

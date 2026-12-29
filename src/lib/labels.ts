@@ -4,6 +4,7 @@
  */
 
 import type { MessageKey } from "./i18n";
+import type { QuoteState } from "./quotes";
 import type { Tone } from "@/components/ui/primitives";
 import type {
   ExpenseCategory,
@@ -22,6 +23,14 @@ export const INVOICE_TONE: Record<InvoiceStatus, Tone> = {
   partial: "progress",
   paid: "success",
   void: "muted",
+};
+
+export const QUOTE_TONE: Record<QuoteState, Tone> = {
+  draft: "muted",
+  sent: "accent",
+  expired: "warn",
+  accepted: "success",
+  declined: "muted",
 };
 
 export const PURCHASE_TONE: Record<PurchaseStatus, Tone> = {
@@ -92,6 +101,9 @@ export const PAYMENT_METHODS = ["cash", "bank", "cheque", "card"] as const;
 
 export function invoiceKey(s: InvoiceStatus): MessageKey {
   return `status.${s}` as MessageKey;
+}
+export function quoteKey(s: QuoteState): MessageKey {
+  return `quote.s.${s}`;
 }
 export function purchaseKey(s: PurchaseStatus): MessageKey {
   // "partial" on an invoice means partly paid; on a purchase order, partly received.

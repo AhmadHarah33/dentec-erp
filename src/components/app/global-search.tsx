@@ -9,6 +9,7 @@ import {
   IconClose,
   IconDocument,
   IconSearch,
+  IconQuote,
   IconTooth,
   IconTruck,
   IconUsers,
@@ -18,6 +19,7 @@ import type { MessageKey } from "@/lib/i18n";
 
 const KIND_ICON = {
   invoice: IconDocument,
+  quote: IconQuote,
   customer: IconUsers,
   supplier: IconTruck,
   item: IconTooth,
@@ -26,6 +28,7 @@ const KIND_ICON = {
 
 const KIND_LABEL: Record<SearchKind, MessageKey> = {
   invoice: "shell.group.invoices",
+  quote: "shell.group.quotes",
   customer: "shell.group.customers",
   supplier: "shell.group.suppliers",
   item: "shell.group.items",

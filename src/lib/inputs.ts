@@ -123,6 +123,15 @@ export function invoiceInput(x: unknown) {
   };
 }
 
+export function quoteInput(x: unknown) {
+  const o = obj(x, "quote");
+  return {
+    ...documentCommon(o),
+    validUntil: date(o.validUntil, "validUntil"),
+    customerId: ref(o.customerId, "customerId"),
+  };
+}
+
 export function orderInput(x: unknown) {
   const o = obj(x, "order");
   return {

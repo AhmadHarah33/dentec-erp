@@ -8,12 +8,15 @@
  *   - There is no database. The demo business ships with the app and lives in
  *     memory (src/lib/data/demo-store.ts).
  *   - There is no sign-in. The visitor picks a role from the banner.
- *   - PDF download is hidden and its routes refuse. PDFs are made by a
+ *   - PDF download is hidden and its routes refuse, unless NEXT_PUBLIC_DEMO_PDF=1. PDFs are made by a
  *     headless Chromium that a serverless host does not have.
  *   - A banner says the data is fictional.
  * It adds no permissions and removes none. The real server never sets it.
  */
 export const DEMO = process.env.NEXT_PUBLIC_DEMO === "1";
+
+/** PDFs need Chromium: always there on the real server, in the demo only when asked for (a developer's computer). */
+export const PDF = !DEMO || process.env.NEXT_PUBLIC_DEMO_PDF === "1";
 
 /**
  * In demo mode there are no accounts and no sign-in. The visitor browses as one

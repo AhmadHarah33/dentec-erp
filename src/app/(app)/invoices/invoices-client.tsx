@@ -16,6 +16,8 @@ import { Drawer, DrawerSection } from "@/components/ui/drawer";
 import { DetailRow } from "@/components/ui/page";
 import { IconPlus } from "@/components/ui/icons";
 import { DateInput } from "@/components/ui/date-input";
+import { PageTabs } from "@/components/ui/tabs";
+import { SALES_TABS } from "@/lib/tabs";
 import { useCan } from "@/components/app/member-context";
 
 export interface InvoiceRow {
@@ -184,6 +186,7 @@ export function InvoicesClient({
           </>
         }
       />
+      <PageTabs tabs={SALES_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
 
       <DataTable
         rows={filtered}

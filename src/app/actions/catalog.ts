@@ -112,6 +112,7 @@ async function deleteItemImpl(id: string): Promise<Result<"deleted" | "archived"
   const referenced =
     db.stockMoves.some((m) => m.itemId === id) ||
     db.salesInvoices.some((i) => i.lines.some((l) => l.itemId === id)) ||
+    db.quotes.some((q) => q.lines.some((l) => l.itemId === id)) ||
     db.purchaseOrders.some((o) => o.lines.some((l) => l.itemId === id)) ||
     db.serviceJobs.some((j) => j.parts.some((p) => p.itemId === id));
 

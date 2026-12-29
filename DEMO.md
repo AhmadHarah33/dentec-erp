@@ -67,6 +67,11 @@ tokens. Commit the new file and redeploy.
   existing role to browse as.
 - There are no real accounts, credentials or company data in it.
 
+## PDFs on your own computer
+
+The demo hides PDF download because the showcase host has no browser to draw one.
+On a computer where `npx playwright install` has run, add `NEXT_PUBLIC_DEMO_PDF=1`.
+
 ## Optional: a database-backed demo
 
 `scripts/seed-demo.ts` can also fill an empty Postgres database with the same

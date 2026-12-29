@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n/context";
-import { IconCart, IconDocument, IconPlus, IconReceipt, IconUsers, IconWrench } from "@/components/ui/icons";
+import { IconCart, IconDocument, IconPlus, IconReceipt, IconQuote, IconUsers, IconWrench } from "@/components/ui/icons";
 import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { RailLabel, ROW } from "./rail";
@@ -12,6 +12,7 @@ import { can, type Area, type Level } from "@/lib/permissions";
 
 const ITEMS: { href: string; labelKey: MessageKey; icon: typeof IconDocument; area: Area; level: Level }[] = [
   { href: "/invoices/new", labelKey: "dash.newInvoice", icon: IconDocument, area: "invoices", level: "limited" },
+  { href: "/quotes/new", labelKey: "quote.new", icon: IconQuote, area: "invoices", level: "limited" },
   { href: "/purchases/new", labelKey: "dash.newPurchase", icon: IconCart, area: "purchasing", level: "edit" },
   { href: "/service?new=job", labelKey: "dash.newJob", icon: IconWrench, area: "service", level: "edit" },
   { href: "/customers?new=customer", labelKey: "page.customers.new", icon: IconUsers, area: "customers", level: "edit" },

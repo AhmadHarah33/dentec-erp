@@ -1,15 +1,15 @@
 /**
- * The body of both PDF routes. `/api/invoices/[id]/pdf` and
- * `/api/purchases/[id]/pdf` differ by one word, so they share this.
+ * The body of the PDF routes. `/api/invoices/[id]/pdf`, `/api/purchases/[id]/pdf`
+ * and `/api/quotes/[id]/pdf` differ by one word, so they share this.
  */
 
 import { NextResponse, type NextRequest } from "next/server";
 import { getLocale } from "@/lib/i18n/server";
 import { attachmentHeader, internalOrigin, RenderBusy, renderPdf } from "./render";
 import { SESSION_COOKIE } from "@/lib/auth/cookie";
-import { DEMO } from "@/lib/demo";
+import { DEMO_ROLE_COOKIE, PDF } from "@/lib/demo";
 import { LOCALE_COOKIE } from "@/lib/i18n";
-import { loadDocument, pdfFilename, type DocumentKind } from "./document";
+import { areaOf, loadDocument, pdfFilename, type DocumentKind } from "./document";
 import { currentMember } from "@/lib/auth/server";
 import { can } from "@/lib/permissions";
 import { loadStatement, readDate, statementFilename } from "./statement-doc";
@@ -18,7 +18,7 @@ import { loadStatement, readDate, statementFilename } from "./statement-doc";
 function forwardedCookies(request: NextRequest) {
   return request.cookies
     .getAll()
-    .filter((c) => c.name === SESSION_COOKIE || c.name === LOCALE_COOKIE)
+    .filter((c) => c.name === SESSION_COOKIE || c.name === LOCALE_COOKIE || c.name === DEMO_ROLE_COOKIE)
     .map((c) => ({ name: c.name, value: c.value }));
 }
 
@@ -36,10 +36,10 @@ export async function handlePdfRequest(
   kind: DocumentKind,
   id: string,
 ): Promise<Response> {
-  if (DEMO) return disabledInDemo();
+  if (!PDF) return disabledInDemo();
   const member = await currentMember();
   if (!member) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
-  if (!can(member.role, kind === "invoice" ? "invoices" : "purchasing", "view")) {
+  if (!can(member.role, areaOf(kind), "view")) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
@@ -92,7 +92,7 @@ export async function handlePdfRequest(
 
 /** The customer statement as a PDF: same renderer, same forwarded session. */
 export async function handleStatementPdf(request: NextRequest, customerId: string): Promise<Response> {
-  if (DEMO) return disabledInDemo();
+  if (!PDF) return disabledInDemo();
   const member = await currentMember();
   if (!member) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
   if (!can(member.role, "finance", "view") || !can(member.role, "customers", "view")) {

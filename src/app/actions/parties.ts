@@ -79,6 +79,7 @@ async function deletePartyImpl(
     db.payments.some((p) => p.partyId === id) ||
     (which === "customers"
       ? db.salesInvoices.some((i) => i.customerId === id) ||
+        db.quotes.some((q) => q.customerId === id) ||
         db.serviceJobs.some((j) => j.customerId === id)
       : db.purchaseOrders.some((o) => o.supplierId === id));
 

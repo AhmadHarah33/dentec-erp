@@ -48,6 +48,7 @@ async function main() {
   const { getDb, closeDb } = await import("../src/lib/data/store");
   const { buildStockIndex, onHand } = await import("../src/lib/stock");
   const sales = await import("../src/app/actions/sales");
+  const quotes = await import("../src/app/actions/quotes");
   const stock = await import("../src/app/actions/stock");
   const catalog = await import("../src/app/actions/catalog");
   const parties = await import("../src/app/actions/parties");
@@ -96,6 +97,61 @@ async function main() {
     as("owner");
     return id;
   };
+
+  console.log("\nQuotes");
+  {
+    const item = await mkItem("QUOTED", 5);
+    const input = (over: Record<string, unknown> = {}) => ({
+      date: today, validUntil: "2099-01-01", customerId: cust, warehouseId: wh, currency: "USD", fxRate: 1,
+      discountKind: "percent", discountValue: 10, notes: "with training",
+      lines: [{ id: `q-line-${++lineSeq}`, itemId: item, description: "Chair", qty: 2, unitPrice: 90, discountPercent: 0, taxRate: 20 }],
+      ...over,
+    });
+    const find = async (id: string) => (await getDb()).quotes.find((q) => q.id === id);
+    as("sales");
+    const id = ok(await quotes.saveQuote(null, input({ status: "accepted", invoiceId: "x", number: "HACK" }) as never));
+    let row = (await find(id))!;
+    t("a new quote is a draft with the server's number", row.status === "draft" && row.invoiceId === null && /^QT-\d{4}-0001$/.test(row.number));
+    t("it is stored whole", row.lines.length === 1 && row.lines[0].unitPrice === 90 && row.validUntil === "2099-01-01" && row.discountValue === 10);
+    t("no lines is refused", !(await quotes.saveQuote(null, input({ lines: [] }) as never)).ok);
+    t("ending before it starts is refused", !(await quotes.saveQuote(null, input({ validUntil: "2020-01-01" }) as never)).ok);
+    t("an unknown customer is refused", !(await quotes.saveQuote(null, input({ customerId: "nobody" }) as never)).ok);
+    t("accepted cannot be set by hand", !(await quotes.setQuoteStatus(id, "accepted" as never)).ok);
+    ok(await quotes.setQuoteStatus(id, "sent"));
+    ok(await quotes.saveQuote(id, input({ notes: "changed" }) as never));
+    t("editing a sent quote makes it a draft again", (await find(id))!.status === "draft");
+    for (const role of ["technician", "viewer"]) {
+      as(role);
+      t(`${role} cannot write or convert`, !(await quotes.saveQuote(null, input() as never)).ok && !(await quotes.invoiceQuote(id)).ok && !(await quotes.deleteQuote(id)).ok);
+    }
+    as("sales");
+    ok(await quotes.setQuoteStatus(id, "sent"));
+    const before = (await getDb()).salesInvoices.length;
+    const made = await Promise.all(Array.from({ length: 5 }, () => quotes.invoiceQuote(id)));
+    t("five presses make one invoice", made.filter((r) => r.ok).length === 1 && (await getDb()).salesInvoices.length === before + 1);
+    const invoiceId = ok(made.find((r) => r.ok)!);
+    row = (await find(id))!;
+    const inv = (await getDb()).salesInvoices.find((i) => i.id === invoiceId)!;
+    t("the quote is accepted and linked", row.status === "accepted" && row.invoiceId === invoiceId);
+    t("the invoice is a draft with the same prices", inv.status === "draft" && inv.lines[0].unitPrice === 90 && inv.lines[0].qty === 2 && inv.discountValue === 10 && inv.customerId === cust);
+    t("nothing left the stock", (await stockOf(item)) === 5);
+    t("an accepted quote is closed", !(await quotes.saveQuote(id, input() as never)).ok && !(await quotes.setQuoteStatus(id, "declined")).ok && !(await quotes.deleteQuote(id)).ok);
+    ok(await sales.deleteInvoice(invoiceId));
+    row = (await find(id))!;
+    t("deleting the draft invoice opens the quote again", row.status === "sent" && row.invoiceId === null);
+    const again = ok(await quotes.invoiceQuote(id));
+    ok(await sales.issueInvoice(again));
+    t("issuing the invoice moves the stock", (await stockOf(item)) === 3);
+    const other = ok(await quotes.saveQuote(null, input({ currency: "TRY", fxRate: 0.5 }) as never));
+    const foreign = ok(await quotes.invoiceQuote(other));
+    t("a currency with no listed rate keeps the rate on the quote", (await getDb()).salesInvoices.find((i) => i.id === foreign)!.fxRate === 0.5);
+    const gone = ok(await quotes.saveQuote(null, input() as never));
+    ok(await quotes.setQuoteStatus(gone, "declined"));
+    t("a declined quote makes no invoice", !(await quotes.invoiceQuote(gone)).ok);
+    ok(await quotes.deleteQuote(gone));
+    t("it can be deleted", (await find(gone)) === undefined);
+    as("owner");
+  }
 
   console.log("\nInput: whitelisting and validation");
   {

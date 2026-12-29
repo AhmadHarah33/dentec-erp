@@ -319,6 +319,8 @@ export type PurchaseStatus =
   | "received"
   | "cancelled";
 
+export type QuoteStatus = "draft" | "sent" | "accepted" | "declined";
+
 export type DiscountKind = "percent" | "amount";
 
 export interface DocumentLine {
@@ -333,6 +335,25 @@ export interface DocumentLine {
   receivedQty?: number;
   /** Sales invoices only: serial numbers of the units on this line, entered at issue. */
   serials?: string[];
+}
+
+/** An offer. It moves no stock and is no debt until an invoice is made from it. */
+export interface Quote extends Base {
+  number: string;
+  date: ISODate;
+  validUntil: ISODate;
+  customerId: ID;
+  /** Where the goods would leave from; carried over to the invoice. */
+  warehouseId: ID;
+  currency: CurrencyCode;
+  fxRate: number;
+  status: QuoteStatus;
+  discountKind: DiscountKind;
+  discountValue: number;
+  lines: DocumentLine[];
+  notes: string;
+  /** The invoice made from it, once the customer agreed. */
+  invoiceId: ID | null;
 }
 
 export interface SalesInvoice extends Base {
@@ -508,6 +529,7 @@ export interface Database {
   stockMoves: StockMove[];
   customers: Customer[];
   suppliers: Supplier[];
+  quotes: Quote[];
   salesInvoices: SalesInvoice[];
   purchaseOrders: PurchaseOrder[];
   payments: Payment[];

@@ -38,7 +38,7 @@ export const NAV: NavItem[][] = [
     { href: "/service", labelKey: "nav.service", icon: IconWrench },
   ],
   [
-    { href: "/invoices", labelKey: "nav.sales", icon: IconDocument },
+    { href: "/invoices", labelKey: "nav.sales", icon: IconDocument, also: ["/quotes"] },
     { href: "/customers", labelKey: "nav.customers", icon: IconUsers },
     { href: "/purchases", labelKey: "nav.purchasing", icon: IconCart, also: ["/suppliers"] },
     {

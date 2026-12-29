@@ -2,14 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { transaction } from "@/lib/data/repository";
-import type { BillingRegion, DispatchInfo, DocumentLine, InvoiceDocumentType, SalesInvoice } from "@/lib/data/types";
+import type { BillingRegion, DispatchInfo, InvoiceDocumentType, SalesInvoice } from "@/lib/data/types";
 import { needsDispatch, normalisePlate } from "@/lib/billing/region";
 import { buildStockIndex, onHand } from "@/lib/stock";
 import { computeTotals, round2, toBase } from "@/lib/money";
 import { invoiceOutstanding, paidForInvoice } from "@/lib/queries";
 import { can } from "@/lib/permissions";
 import { addMonths } from "@/lib/dates";
-import { attempt, fail, ok, STOCK_PATHS, type Result } from "./shared";
+import { attempt, checkLines, fail, nextNumber, ok, STOCK_PATHS, type Result } from "./shared";
 import { syncStatus } from "@/lib/invoice-status";
 import { guard } from "@/lib/auth/server";
 import {
@@ -24,29 +24,10 @@ import { parse } from "@/lib/validate";
 type InvoiceInput = Omit<SalesInvoice, "id" | "createdAt" | "updatedAt" | "number" | "issuedAt">;
 
 function refresh(id?: string) {
-  for (const p of [...STOCK_PATHS, "/invoices", "/customers", "/accounting"]) {
+  for (const p of [...STOCK_PATHS, "/invoices", "/quotes", "/customers", "/accounting"]) {
     revalidatePath(p);
   }
   if (id) revalidatePath(`/invoices/${id}`);
-}
-
-/** Next number in the series, computed at write time so gaps are not created. */
-function nextNumber(existing: string[], prefix: string): string {
-  const year = new Date().getUTCFullYear();
-  const head = `${prefix}-${year}-`;
-  const highest = existing
-    .filter((n) => n.startsWith(head))
-    .map((n) => Number.parseInt(n.slice(head.length), 10))
-    .filter((n) => Number.isFinite(n))
-    .reduce((a, b) => Math.max(a, b), 0);
-  return head + String(highest + 1).padStart(4, "0");
-}
-
-function validate(lines: DocumentLine[]): Result<true> {
-  if (lines.length === 0) return fail("empty.lines");
-  if (lines.some((l) => !l.itemId && !l.description.trim())) return fail("msg.requiredField");
-  if (lines.some((l) => l.qty <= 0)) return fail("msg.requiredField");
-  return ok(true);
 }
 
 async function saveInvoiceImpl(
@@ -60,7 +41,7 @@ async function saveInvoiceImpl(
   const parsed = parse(() => invoiceInput(input));
   if (!parsed.ok) return parsed;
   const data = parsed.data;
-  const valid = validate(data.lines);
+  const valid = checkLines(data.lines);
   if (!valid.ok) return valid;
   if (!data.customerId) return fail("msg.requiredField");
 
@@ -335,11 +316,14 @@ async function deleteInvoiceImpl(id: string): Promise<Result> {
   const gate = await guard("invoices", "limited");
   if (!gate.ok) return gate;
 
-  const outcome = await transaction((db): Result => {
+  const outcome = await transaction((db, h): Result => {
     const index = db.salesInvoices.findIndex((i) => i.id === id);
     if (index === -1) return fail("msg.error", "not-found");
     if (db.salesInvoices[index].status !== "draft") return fail("msg.error", "not-a-draft");
     db.salesInvoices.splice(index, 1);
+    // The quote it came from is waiting for an answer again.
+    const quote = db.quotes.find((q) => q.invoiceId === id);
+    if (quote) Object.assign(quote, { status: "sent", invoiceId: null, updatedAt: h.now() });
     return ok(undefined);
   });
   if (!outcome.ok) return outcome;

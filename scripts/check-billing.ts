@@ -13,7 +13,12 @@ import { isValidVkn, vknCheckDigit, isValidTckn, complianceIssues, formatPlate, 
 import { formatArabicPlural, formatArabicDuration, AR_NOUNS, countedNoun, countedPhrase } from "../src/lib/plural";
 import { buildUblPayload } from "../src/lib/billing/ubl-tr";
 import { computeTotals, taxBreakdown } from "../src/lib/money";
-import type { Customer, SalesInvoice, Settings, Item } from "../src/lib/data/types";
+import { moneyFlow, moneyMetrics, repairsNow } from "../src/lib/manager";
+import { cashMove, expensesByType, forgottenRepairs, unpaidInvoices } from "../src/lib/accountant";
+import { openQuotes, quoteState } from "../src/lib/quotes";
+import { fold, found, openDrafts, quietCustomers, sellable } from "../src/lib/sales";
+import { nextStage, technicianDay } from "../src/lib/technician";
+import type { Database, Customer, SalesInvoice, Settings, Item } from "../src/lib/data/types";
 
 let fails = 0;
 const eq = (label: string, got: unknown, want: unknown) => {
@@ -133,6 +138,155 @@ eq("driver split", [dd.Shipment.ShipmentStage[0].DriverPerson[0].FirstName, dd.S
 eq("despatch date", dd.Shipment.Delivery.Despatch.ActualDespatchDate, "2026-01-16");
 eq("despatch time", dd.Shipment.Delivery.Despatch.ActualDespatchTime, "08:30:00");
 eq("no money on despatch", (dd as any).LegalMonetaryTotal, undefined);
+
+console.log("\n-- Manager's dashboard --");
+const line = (itemId: string | null, qty: number, unitPrice: number) => ({ id: "l", itemId, description: "", qty, unitPrice, discountPercent: 0, taxRate: 10 });
+const bill = (id: string, date: string, status: string, itemId: string | null, qty: number, price: number) =>
+  ({ id, date, status, fxRate: 1, currency: "USD", discountKind: "percent", discountValue: 0, lines: [line(itemId, qty, price)] });
+const shop = {
+  items: [{ id: "chair", itemType: "product", cost: 600 }, { id: "bulb", itemType: "spare_part", cost: 5, price: 20 }],
+  salesInvoices: [
+    bill("a", "2026-02-03", "issued", "chair", 1, 1000),
+    bill("b", "2026-02-20", "issued", "bulb", 2, 20),
+    bill("c", "2026-03-02", "issued", null, 1, 100),
+    bill("d", "2026-03-02", "draft", "chair", 1, 9999),
+  ],
+  payments: [{ id: "p", date: "2026-03-01", direction: "in", partyType: "customer", partyId: "x", invoiceId: "a", amount: 500, fxRate: 1 }],
+  purchaseOrders: [],
+  expenses: [{ id: "e", date: "2026-03-01", category: "rent", amount: 300, fxRate: 1 }],
+  serviceJobs: [
+    { id: "j1", date: "2026-03-01", status: "in_progress", technicianId: "t", laborCharge: 50, parts: [{ itemId: "bulb", qty: 1, unitPrice: 20 }], underWarranty: false, invoiceId: null, closedAt: null },
+    { id: "j2", date: "2026-02-28", status: "delivered", technicianId: "t", laborCharge: 0, parts: [], underWarranty: false, invoiceId: "c", closedAt: "2026-03-02T10:00:00Z" },
+  ],
+  users: [{ id: "t", active: true, role: "technician" }],
+} as unknown as Database;
+const total = (rows: { value: number }[]) => Math.round(rows.reduce((s, r) => s + r.value, 0) * 100) / 100;
+const good = moneyFlow(shop, "2026-02-01", "2026-02-28");
+eq("profit", good.profit, 430);
+eq("in equals out", total(good.sources), total(good.uses));
+const bad = moneyFlow(shop, "2026-03-01", "2026-03-31");
+eq("repair income, loss shown", bad.sources, [{ key: "repairs", value: 110 }, { key: "loss", value: 200 }]);
+eq("loss balances", total(bad.sources), total(bad.uses));
+eq("empty period", moneyFlow(shop, "2020-01-01", "2020-01-31").uses, []);
+const figures = moneyMetrics(shop, 3, "2026-03-05");
+eq("sales by month", figures[0].months.map((m) => m.value), [0, 1144, 110]);
+eq("same days last month", Math.round(figures[0].change!), -90);
+eq("owed at month ends", figures[2].months.map((m) => m.value), [0, 1144, 754]);
+const bench = repairsNow(shop, { j1: "2026-03-02T09:00:00Z" }, "2026-03-10");
+eq("stuck", bench.stuck.map((x) => [x.job.id, x.days]), [["j1", 8]]);
+eq("load", bench.team, [{ userId: "t", open: 1, stuck: 1, finished: 1 }]);
+eq("stage value", bench.stages[3], { status: "in_progress", count: 1, value: 70 });
+
+console.log("\n-- Accountant's dashboard --");
+const till = {
+  ...shop,
+  payments: [
+    ...shop.payments.map((p) => ({ ...p, method: "cash" })),
+    { id: "q", date: "2026-03-02", direction: "out", partyType: "supplier", partyId: "s", invoiceId: null, amount: 120, fxRate: 1, method: "bank" },
+  ],
+  expenses: shop.expenses.map((e) => ({ ...e, method: "cash" })),
+  salesInvoices: shop.salesInvoices.map((i) => ({ ...i, dueDate: i.id === "a" ? "2026-03-05" : "2026-03-20" })),
+  serviceJobs: [
+    ...shop.serviceJobs,
+    { ...shop.serviceJobs[0], id: "j3", status: "delivered" },
+    { ...shop.serviceJobs[0], id: "j4", status: "done", underWarranty: true },
+    { ...shop.serviceJobs[0], id: "j5", status: "done", laborCharge: 0, parts: [], date: "2026-03-04" },
+  ],
+} as unknown as Database;
+eq("cash moved", cashMove(till, "2026-03-01", "2026-03-31"), {
+  in: 500, out: 420, net: 80, methods: [{ method: "cash", in: 500, out: 300 }, { method: "bank", in: 0, out: 120 }],
+});
+eq("no movement", cashMove(till, "2026-03-09", "2026-03-09"), { in: 0, out: 0, net: 0, methods: [] });
+eq("who must pay", unpaidInvoices(till, "2026-03-10").map((r) => [r.invoice.id, r.amount, r.late]), [["a", 600, 5], ["c", 110, -10], ["b", 44, -10]]);
+eq("forgotten repairs", forgottenRepairs(till).map((r) => [r.job.id, r.value]), [["j3", 70], ["j5", 0]]);
+eq("expenses by type", expensesByType(till, "2026-03-01", "2026-03-31"), [{ category: "rent", value: 300 }]);
+
+console.log("\n-- Technician's page --");
+const card = (id: string, status: string, date: string, technicianId: string | null, part?: [string, number, boolean?]) => ({
+  id, status, date, technicianId, laborCharge: 0,
+  parts: part ? [{ itemId: part[0], qty: part[1], consumed: part[2] ?? false, warehouseId: "w", unitPrice: 9 }] : [],
+});
+const bay = {
+  items: [{ id: "bulb", itemType: "spare_part" }, { id: "pump", itemType: "spare_part" }, { id: "hose", itemType: "spare_part" }, { id: "chair", itemType: "product" }],
+  stockMoves: [{ id: "m", itemId: "bulb", warehouseId: "w", qtyDelta: 2 }],
+  purchaseOrders: [
+    { status: "partial", expectedDate: "2026-03-09", lines: [{ itemId: "hose", qty: 5, receivedQty: 5 }, { itemId: "bulb", qty: 4, receivedQty: 1 }, { itemId: "chair", qty: 1 }] },
+    { status: "ordered", expectedDate: "2026-03-12", lines: [{ itemId: "pump", qty: 2, unitPrice: 77 }] },
+    { status: "draft", expectedDate: "2026-03-01", lines: [{ itemId: "hose", qty: 9 }] },
+  ],
+  serviceJobs: [
+    card("wait", "awaiting_parts", "2026-01-01", "t", ["pump", 1]),
+    card("hose", "diagnosed", "2026-01-02", "t", ["hose", 3]),
+    card("new", "received", "2026-02-02", "t"),
+    card("hand", "in_progress", "2026-02-10", "t", ["bulb", 1]),
+    card("ready", "done", "2026-01-01", "t"),
+    card("free", "received", "2025-12-01", null),
+    card("other", "received", "2025-12-01", "u"),
+  ],
+} as unknown as Database;
+const day = technicianDay(bay, "t", {});
+eq("in hand", [day.current?.job.id, day.current?.parts], ["hand", [{ itemId: "bulb", qty: 1, state: "ready" }]]);
+eq("next, blocked later, nobody's last", day.next.map((x) => x.job.id), ["new", "wait", "hose", "free"]);
+eq("ready", day.ready, 1);
+eq("parts", day.parts.map((p) => [p.itemId, p.qty, p.expected, p.jobs.map((j) => j.id)]), [
+  ["hose", 3, null, ["hose"]], ["pump", 2, "2026-03-12", ["wait"]], ["bulb", 3, "2026-03-09", []],
+]);
+const two = { ...bay, serviceJobs: [...bay.serviceJobs, card("hand2", "in_progress", "2026-02-01", "t")] } as unknown as Database;
+eq("the last one started is in hand", [
+  technicianDay(two, "t", { hand: "2026-02-11T08:00:00Z", hand2: "2026-02-12T08:00:00Z" }).current?.job.id,
+  technicianDay(two, "t", { hand: "2026-02-13T08:00:00Z", hand2: "2026-02-12T08:00:00Z" }).current?.job.id,
+], ["hand2", "hand"]);
+eq("only blocked work: nothing in hand", technicianDay({ ...bay, serviceJobs: bay.serviceJobs.slice(0, 1) }, "t", {}).current, null);
+eq("next stage", [nextStage("diagnosed", true), nextStage("diagnosed", false), nextStage("in_progress", false), nextStage("delivered", false)], ["awaiting_parts", "in_progress", "done", null]);
+
+console.log("\n-- Sales page --");
+const saleOf = (id: string, customerId: string, status: string, date: string, itemId: string, qty: number) => ({
+  id, customerId, status, date, dueDate: date, fxRate: 1, discountKind: "percent", discountValue: 0,
+  lines: [{ itemId, qty, unitPrice: 10, discountPercent: 0, taxRate: 0 }],
+});
+const counter = {
+  items: [
+    { id: "a", active: true, minStock: 0 }, { id: "b", active: true, minStock: 5 },
+    { id: "c", active: true, minStock: 0 }, { id: "old", active: false, minStock: 0 },
+  ],
+  stockMoves: [{ itemId: "a", warehouseId: "w", qtyDelta: 9 }, { itemId: "b", warehouseId: "w", qtyDelta: 4 }],
+  purchaseOrders: [
+    { status: "ordered", expectedDate: "2026-06-20", lines: [{ itemId: "c", qty: 3 }] },
+    { status: "partial", expectedDate: "2026-06-12", lines: [{ itemId: "c", qty: 5, receivedQty: 4 }] },
+    { status: "cancelled", expectedDate: "2026-06-01", lines: [{ itemId: "a", qty: 8 }] },
+  ],
+  customers: [
+    { id: "new", active: true }, { id: "quiet", active: true }, { id: "busy", active: true },
+    { id: "drafted", active: true }, { id: "gone", active: false },
+  ],
+  salesInvoices: [
+    saleOf("1", "quiet", "issued", "2026-04-01", "a", 1), saleOf("2", "busy", "paid", "2026-06-01", "b", 6),
+    saleOf("3", "drafted", "issued", "2026-02-01", "a", 1), saleOf("4", "drafted", "draft", "2026-06-05", "c", 50),
+    saleOf("5", "new", "void", "2026-05-01", "c", 50),
+  ],
+  payments: [{ invoiceId: "3", amount: 10, fxRate: 1, direction: "in" }],
+} as unknown as Database;
+eq("sellable, best sold first", sellable(counter, "2026-06-10").map((x) => [x.itemId, x.qty, x.health, x.coming]), [
+  ["b", 4, "low", null], ["a", 9, "ok", null], ["c", 0, "out", { qty: 4, date: "2026-06-12" }],
+]);
+eq("drafts", openDrafts(counter, "2026-06-10").map((x) => [x.invoice.id, x.total, x.days]), [["4", 500, 5]]);
+eq("quiet customers", quietCustomers(counter, "2026-06-10").map((x) => [x.customer.id, x.last, x.overdue]), [
+  ["drafted", "2026-02-01", 0], ["quiet", "2026-04-01", 10], ["new", null, 0],
+]);
+eq("search spelling", [
+  found(fold("كرسي أسنان"), "اسنان كرسى"), found(fold("İğne Kompresör"), "igne KOMPRESOR"), found(fold("DU-001"), "du 9"),
+], [true, true, false]);
+
+console.log("\n-- Quotes --");
+const offer = (id: string, status: string, validUntil: string) => ({
+  id, number: id, status, validUntil, fxRate: 2, discountKind: "percent", discountValue: 0,
+  lines: [{ qty: 1, unitPrice: 10, discountPercent: 0, taxRate: 20 }],
+});
+const offers = { quotes: [offer("a", "sent", "2026-06-20"), offer("b", "sent", "2026-06-09"), offer("c", "draft", "2026-06-10"), offer("d", "accepted", "2026-06-01"), offer("e", "declined", "2026-06-30")] } as unknown as Database;
+eq("open quotes, soonest first", openQuotes(offers, "2026-06-10").map((x) => [x.quote.id, x.state, x.daysLeft, x.total]), [
+  ["b", "expired", -1, 24], ["c", "draft", 0, 24], ["a", "sent", 10, 24],
+]);
+eq("the last day still counts", quoteState({ status: "sent", validUntil: "2026-06-10" }, "2026-06-10"), "sent");
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILURES`);
 process.exit(fails === 0 ? 0 : 1);

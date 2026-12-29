@@ -132,6 +132,25 @@ export const SPECS: Record<CollectionName, TableSpec> = {
     json: ["turkey", "syria"],
     optional: ["billingRegion", "turkey", "syria"],
   },
+  quotes: {
+    table: "quotes",
+    fields: [
+      ...BASE,
+      "number",
+      "date",
+      "validUntil",
+      "customerId",
+      "warehouseId",
+      "currency",
+      "fxRate",
+      "status",
+      "discountKind",
+      "discountValue",
+      "notes",
+      "invoiceId",
+    ],
+    children: { prop: "lines", table: "quote_lines", parentKey: "quote_id", fields: DOC_LINE },
+  },
   salesInvoices: {
     table: "sales_invoices",
     fields: [

@@ -58,6 +58,7 @@ export function InvoiceDetailClient({
   lineItems,
   payments,
   paid,
+  quote,
   settings,
   locale,
 }: {
@@ -67,6 +68,8 @@ export function InvoiceDetailClient({
   lineItems: LineItem[];
   payments: Payment[];
   paid: number;
+  /** The quote it was made from. */
+  quote?: { id: string; number: string };
   settings: Settings;
   locale: string;
 }) {
@@ -407,6 +410,13 @@ export function InvoiceDetailClient({
                     "—"
                   )}
                 </DetailRow>
+                {quote && (
+                  <DetailRow label={t("quote.fromQuote")}>
+                    <Link href={`/quotes/${quote.id}`} className="hover:text-accent">
+                      <Num>{quote.number}</Num>
+                    </Link>
+                  </DetailRow>
+                )}
                 <DetailRow label={t("label.warehouse")}>{warehouseName}</DetailRow>
                 <DetailRow label={t("label.date")}>
                   <Num>{formatDate(invoice.date, locale)}</Num>

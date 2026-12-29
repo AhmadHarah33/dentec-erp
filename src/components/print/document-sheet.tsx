@@ -1,5 +1,5 @@
 /**
- * The printed A4 document, for invoices and purchase orders alike.
+ * The printed A4 document, for invoices, quotes and purchase orders alike.
  *
  * This is what the PDF pipeline photographs: a Server Component with no
  * interactivity, rendered on its own route with no app shell. Chromium does
@@ -37,12 +37,12 @@ import { formatPlate } from "@/lib/billing/region";
 import type { CurrencyRestatement } from "@/lib/billing/export-sy";
 
 export interface SheetProps {
-  kind: "invoice" | "purchase";
+  kind: "invoice" | "purchase" | "quote";
   region: BillingRegion;
   documentType?: InvoiceDocumentType;
   number: string;
   date: string;
-  /** dueDate on an invoice, expectedDate on a purchase order. */
+  /** dueDate on an invoice, expectedDate on a purchase order, validUntil on a quote. */
   secondDate: string;
   currency: CurrencyCode;
   lines: DocumentLine[];
@@ -131,6 +131,7 @@ export function DocumentSheet(props: SheetProps) {
   const totals = computeTotals(lines, discountKind, discountValue);
   const bands = taxBreakdown(lines, totals);
   const isInvoice = kind === "invoice";
+  const isQuote = kind === "quote";
   const isDispatchNote = documentType === "e_irsaliye";
 
   const companyName =
@@ -149,7 +150,7 @@ export function DocumentSheet(props: SheetProps) {
     ? documentType
       ? t(`doc.type.${documentType}` as "doc.type.export")
       : t("print.invoice")
-    : t("print.purchase");
+    : t(isQuote ? "print.quote" : "print.purchase");
 
   // The serial column earns its width only when a machine on this document has one.
   const hasSerials = lines.some((l) => Boolean(serials?.[l.id]));
@@ -181,14 +182,14 @@ export function DocumentSheet(props: SheetProps) {
         <div className="text-end shrink-0">
           <h2 className="text-sm font-bold">{title}</h2>
           <p className="text-2xs mt-1">
-            {isInvoice ? t("print.invoiceNo") : t("print.purchaseNo")}:{" "}
+            {t(isInvoice ? "print.invoiceNo" : isQuote ? "print.quoteNo" : "print.purchaseNo")}:{" "}
             <N>{number}</N>
           </p>
           <p className="text-2xs">
             {t("print.issuedOn")}: <N>{formatDate(date, locale)}</N>
           </p>
           <p className="text-2xs">
-            {isInvoice ? t("print.dueOn") : t("label.expectedDate")}:{" "}
+            {t(isInvoice ? "print.dueOn" : isQuote ? "label.validUntil" : "label.expectedDate")}:{" "}
             <N>{formatDate(secondDate, locale)}</N>
           </p>
         </div>
@@ -202,7 +203,7 @@ export function DocumentSheet(props: SheetProps) {
               ? isDispatchNote
                 ? t("print.shipTo")
                 : t("print.billTo")
-              : t("label.supplier")}
+              : t(isQuote ? "print.quoteFor" : "label.supplier")}
           </p>
           <p className="font-semibold">{party?.name ?? "—"}</p>
           <div className="text-2xs mt-1 space-y-0.5">
@@ -477,7 +478,7 @@ export function DocumentSheet(props: SheetProps) {
               />
             </div>
           )}
-          {isInvoice && settings.warrantyTerms && (
+          {(isInvoice || isQuote) && settings.warrantyTerms && (
             <div>
               <p className="text-muted mb-0.5">{t("print.warrantyTerms")}</p>
               <p className="leading-relaxed">{settings.warrantyTerms}</p>

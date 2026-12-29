@@ -31,7 +31,7 @@ import {
   today,
 } from "@/lib/dates";
 import { PageHeader, EmptyState } from "@/components/ui/page";
-import { Avatar, Badge, LinkButton, Num } from "@/components/ui/primitives";
+import { Badge, LinkButton, Num } from "@/components/ui/primitives";
 import {
   FigureRow,
   HomeSection,
@@ -53,6 +53,10 @@ import {
 } from "@/components/ui/icons";
 import { localName, SERVICE_TONE, serviceKey } from "@/lib/labels";
 import { SetupChecklist } from "@/components/app/setup-checklist";
+import { AccountantHome } from "./accountant-home";
+import { ManagerHome } from "./manager-home";
+import { SalesHome } from "./sales-home";
+import { TechnicianHome } from "./technician-home";
 import { cn } from "@/lib/cn";
 import { countedPhrase, type CountedNoun } from "@/lib/plural";
 
@@ -64,6 +68,9 @@ import { countedPhrase, type CountedNoun } from "@/lib/plural";
  * who it concerns, why now, and a button that opens exactly those rows. How the month is going sits to
  * the side on a desktop and below on a phone, because that is never the
  * question you open the app to answer.
+ *
+ * The owner, the accountant, sales and the technicians have pages of their own
+ * instead (`ManagerHome`, `AccountantHome`, `SalesHome`, `TechnicianHome`).
  *
  * What leads depends on the person's role (`dashboardFocus`): money for the
  * owner and the accountant, the workshop for a technician. What each role may
@@ -83,6 +90,58 @@ export default async function DashboardPage({
   const t = withNames(words, stageNames(db.settings.jobCard));
   const { baseCurrency } = db.settings;
   const { period, denied } = await searchParams;
+
+  const greeting = (
+    <>
+      <PageHeader
+        title={`${t("dash.greeting")}${locale === "ar" ? "،" : ","} ${member.user.name.split(" ")[0]}`}
+        subtitle={formatDateLong(today(), locale)}
+      />
+      {denied && (
+        <p role="status" className="text-xs text-warn bg-warn-soft rounded-sm px-4 py-3 mb-6">
+          {t("auth.denied")}
+        </p>
+      )}
+    </>
+  );
+
+  if (member.role === "owner") {
+    return (
+      <>
+        {greeting}
+        <SetupChecklist db={db} t={t} />
+        <ManagerHome db={db} period={period} />
+      </>
+    );
+  }
+
+  if (member.role === "accountant") {
+    return (
+      <>
+        {greeting}
+        <AccountantHome db={db} period={period} />
+      </>
+    );
+  }
+
+  if (member.role === "technician" || member.role === "service_lead") {
+    return (
+      <>
+        {greeting}
+        <TechnicianHome db={db} userId={member.user.id} />
+      </>
+    );
+  }
+
+  if (member.role === "sales") {
+    return (
+      <>
+        {greeting}
+        <SalesHome db={db} />
+      </>
+    );
+  }
+
   const trendMonths = period === "6" ? 6 : 12;
 
   const money = (n: number) => formatMoney(n, baseCurrency, locale);
@@ -104,9 +163,6 @@ export default async function DashboardPage({
 
   const jobs = openServiceJobs(db.serviceJobs);
   const awaitingParts = jobs.filter((j) => j.status === "awaiting_parts");
-  const deliveredThisMonth = db.serviceJobs.filter(
-    (j) => j.status === "delivered" && isInMonth(j.date, thisMonth),
-  ).length;
 
   const pendingPOs = db.purchaseOrders.filter(
     (p) => p.status === "ordered" || p.status === "partial",
@@ -301,18 +357,7 @@ export default async function DashboardPage({
 
   return (
     <>
-      <PageHeader
-        title={`${t("dash.greeting")}${locale === "ar" ? "،" : ","} ${member.user.name.split(" ")[0]}`}
-        subtitle={formatDateLong(now, locale)}
-      />
-
-      {denied && (
-        <p role="status" className="text-xs text-warn bg-warn-soft rounded-sm px-4 py-3 mb-6">
-          {t("auth.denied")}
-        </p>
-      )}
-
-      {member.role === "owner" && <SetupChecklist db={db} t={t} />}
+      {greeting}
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_330px] gap-x-14 gap-y-8 items-start">
         <div className="min-w-0 flex flex-col gap-8">
@@ -414,37 +459,11 @@ export default async function DashboardPage({
                 </div>
               </HomeSection>
             )}
-
-            {!showMoney && jobs.length > 0 && (
-              <HomeSection title={t("dash.openJobs")} href="/service" linkLabel={t("dash.viewAll")}>
-                <ul>
-                  {workable.slice(0, 6).map((job) => (
-                    <li key={job.id}>
-                      <Link
-                        href={"/service/" + job.id}
-                        className="flex items-center gap-3 min-h-16 py-2 hairline-b hover:bg-sunken transition-colors"
-                      >
-                        <Avatar name={customerName(job.customerId)} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-xs font-medium truncate">
-                            {job.machineLabel || job.reportedFault || customerName(job.customerId)}
-                          </span>
-                          <span className="block text-2xs text-muted truncate">
-                            {customerName(job.customerId)}
-                          </span>
-                        </span>
-                        <Badge tone={SERVICE_TONE[job.status]}>{t(serviceKey(job.status))}</Badge>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </HomeSection>
-            )}
           </div>
         </div>
 
         <div className="min-w-0 flex flex-col gap-8">
-          {showMoney ? (
+          {showMoney && (
             <>
               <section aria-label={t("home.thisMonth")} className="border border-line rounded-lg shadow-card p-5">
                 <div className="flex items-baseline justify-between gap-3">
@@ -502,29 +521,6 @@ export default async function DashboardPage({
                       locale={locale}
                     />
                   </div>
-                </HomeSection>
-              )}
-            </>
-          ) : (
-            <>
-              <HomeSection title={t("home.thisMonth")}>
-                <FigureRow label={t("home.jobsDelivered")} value={count(deliveredThisMonth)} />
-                <FigureRow label={t("dash.openJobs")} value={count(jobs.length)} />
-              </HomeSection>
-              {low.length > 0 && (
-                <HomeSection
-                  title={t("dash.belowMinimum")}
-                  href="/inventory?low=1"
-                  linkLabel={t("dash.viewAll")}
-                >
-                  {low.slice(0, 5).map((row) => (
-                    <FigureRow
-                      key={row.item.id}
-                      label={itemName(row.item)}
-                      value={count(row.qty)}
-                      tone={row.health === "out" ? "danger" : "warn"}
-                    />
-                  ))}
                 </HomeSection>
               )}
             </>

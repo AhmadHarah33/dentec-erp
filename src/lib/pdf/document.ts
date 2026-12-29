@@ -7,15 +7,21 @@
  */
 
 import { snapshot } from "@/lib/data/repository";
+import type { Area } from "@/lib/permissions";
 import type { Locale } from "@/lib/i18n";
 import type { SheetProps } from "@/components/print/document-sheet";
 import { resolveDocumentType, resolveRegion } from "@/lib/billing/region";
 import { buildExportView } from "@/lib/billing/export-sy";
 
-export type DocumentKind = "invoice" | "purchase";
+export type DocumentKind = "invoice" | "purchase" | "quote";
 
 export function isDocumentKind(v: string): v is DocumentKind {
-  return v === "invoice" || v === "purchase";
+  return v === "invoice" || v === "purchase" || v === "quote";
+}
+
+/** The permission area a printed document belongs to. */
+export function areaOf(kind: DocumentKind): Area {
+  return kind === "purchase" ? "purchasing" : "invoices";
 }
 
 /**
@@ -48,6 +54,28 @@ export async function loadDocument(
       discountValue: order.discountValue,
       notes: order.notes,
       party: db.suppliers.find((s) => s.id === order.supplierId),
+      settings: db.settings,
+      items,
+      locale,
+    };
+  }
+
+  if (kind === "quote") {
+    const quote = db.quotes.find((q) => q.id === id);
+    if (!quote) return null;
+    const customer = db.customers.find((c) => c.id === quote.customerId);
+    return {
+      kind: "quote",
+      region: resolveRegion(customer),
+      number: quote.number,
+      date: quote.date,
+      secondDate: quote.validUntil,
+      currency: quote.currency,
+      lines: quote.lines,
+      discountKind: quote.discountKind,
+      discountValue: quote.discountValue,
+      notes: quote.notes,
+      party: customer,
       settings: db.settings,
       items,
       locale,
