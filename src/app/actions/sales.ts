@@ -8,7 +8,7 @@ import { buildStockIndex, onHand } from "@/lib/stock";
 import { computeTotals, round2, toBase } from "@/lib/money";
 import { invoiceOutstanding, paidForInvoice } from "@/lib/queries";
 import { can, opensDocument } from "@/lib/permissions";
-import { addMonths } from "@/lib/dates";
+import { addMonths, today as todayHere } from "@/lib/dates";
 import { attempt, checkLines, fail, nextNumber, ok, sellerOf, STOCK_PATHS, whoIs, type Result } from "./shared";
 import { syncStatus } from "@/lib/invoice-status";
 import { guard } from "@/lib/auth/server";
@@ -281,7 +281,7 @@ async function voidInvoiceImpl(id: string): Promise<Result> {
     if (paidForInvoice(store.payments, id) > 0) return fail("msg.error", "has-payments");
 
     const ts = h.now();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayHere();
 
     for (const move of store.stockMoves.filter(
       (m) => m.refType === "sales_invoice" && m.refId === id && m.type === "sale",

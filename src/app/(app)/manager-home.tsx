@@ -7,7 +7,7 @@ import { stageNames } from "@/lib/job-template";
 import { serviceKey } from "@/lib/labels";
 import { moneyFlow, moneyMetrics, repairsNow } from "@/lib/manager";
 import { formatMoneyWhole } from "@/lib/money";
-import { addDays, addMonths, formatDate, startOfMonth, today } from "@/lib/dates";
+import { addDays, addMonths, formatDate, startOfMonth, today, dayOf, timeOf } from "@/lib/dates";
 import { buildStockIndex, lowStock } from "@/lib/stock";
 import { overdueInvoices } from "@/lib/queries";
 import { PeriodToggle, QuickAction } from "@/components/ui/dashboard";
@@ -140,9 +140,7 @@ function byDay(
   locale: string,
   t: (key: MessageKey, vars?: Record<string, string | number>) => string,
 ): { day: string; rows: ActivityRow[] }[] {
-  const zone = "Asia/Damascus";
-  const dayOf = (at: string) => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(at));
-  const todayHere = dayOf(new Date().toISOString());
+  const todayHere = today();
   const days: { day: string; rows: ActivityRow[] }[] = [];
 
   for (const r of log) {
@@ -173,7 +171,7 @@ function byDay(
           : t(`mgr.act.${r.action}`, { what }),
       target: titleOf(r, db, locale, t) || undefined,
       amount: typeof money === "number" ? formatMoneyWhole(money, used, locale) : undefined,
-      time: new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit" }).format(new Date(r.at)),
+      time: timeOf(r.at),
       href: placeOf(r, db) ?? "/settings/activity",
     });
   }

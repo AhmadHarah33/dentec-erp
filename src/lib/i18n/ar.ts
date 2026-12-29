@@ -255,7 +255,7 @@ const ar = {
   "role.sales": "مبيعات",
   "role.technician": "فني",
   "role.service_lead": "مسؤول الصيانة",
-  "role.viewer": "للاطلاع بس",
+  "role.viewer": "للاطلاع",
 
   /* Party kinds --------------------------------------------------- */
   "kind.clinic": "عيادة",

@@ -13,8 +13,24 @@ function stripBidi(value: string): string {
   return value.replace(BIDI_MARKS, "");
 }
 
+/**
+ * The clock the company lives by. The server runs on UTC, where the day turns
+ * three hours late: a payment written at 1 a.m. would land on yesterday.
+ */
+export const ZONE = "Asia/Damascus";
+
 export function today(): ISODate {
-  return new Date().toISOString().slice(0, 10);
+  return dayOf(new Date());
+}
+
+/** The calendar day a moment falls on in Syria. */
+export function dayOf(at: Date | string): ISODate {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date(at));
+}
+
+/** The time of day in Syria, as 14:05. */
+export function timeOf(at: Date | string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, hour: "2-digit", minute: "2-digit" }).format(new Date(at));
 }
 
 export function nowISO(): string {
@@ -123,6 +139,7 @@ export function formatDateTime(ts: string | null | undefined, locale = "ar"): st
     new Intl.DateTimeFormat(intlTag(locale), {
       dateStyle: "short",
       timeStyle: "short",
+      timeZone: ZONE,
     }).format(new Date(ts)),
   );
 }

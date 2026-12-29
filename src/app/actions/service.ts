@@ -1,5 +1,6 @@
 "use server";
 
+import { today as todayHere } from "@/lib/dates";
 import { revalidatePath } from "next/cache";
 import { transaction } from "@/lib/data/repository";
 import type { Database, ServiceJob, ServiceStatus } from "@/lib/data/types";
@@ -176,7 +177,7 @@ async function consumePartsImpl(id: string): Promise<Result<number>> {
     }
 
     const ts = h.now();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayHere();
     for (const part of pending) {
       store.stockMoves.push({
         id: h.id(),

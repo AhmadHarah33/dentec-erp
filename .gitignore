@@ -17,3 +17,4 @@ next-env.d.ts
 # Per-session state written by the `headroom wrap claude` launcher.
 /.claude/.headroom_wrap_*.json
 /.claude/.headroom_wrap_settings.lock
+.next-verify

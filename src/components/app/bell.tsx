@@ -12,7 +12,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { markBellSeen, readBell } from "@/app/actions/bell";
 import type { BellEvent } from "@/lib/bell";
 import { cn } from "@/lib/cn";
-import { addDays, formatDate } from "@/lib/dates";
+import { addDays, dayOf, formatDate, timeOf, today as todayHere } from "@/lib/dates";
 import { useLocale } from "@/lib/i18n/context";
 import { Num } from "@/components/ui/primitives";
 import { IconBell } from "@/components/ui/icons";
@@ -66,11 +66,6 @@ export function BellProvider({ children }: { children: ReactNode }) {
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
-const zone = "Asia/Damascus";
-const dayOf = (at: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(at);
-const timeOf = (at: Date) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit" }).format(at);
-
 export function BellMenu({ variant }: { variant: "sidebar" | "phone" }) {
   const { t, locale } = useLocale();
   const bell = useContext(Context);
@@ -82,7 +77,7 @@ export function BellMenu({ variant }: { variant: "sidebar" | "phone" }) {
   const { events, seenAt } = bell;
   const fresh = events?.filter((e) => e.at > seenAt).length ?? 0;
   const name = fresh > 0 ? t("bell.withNew", { n: fresh }) : t("bell.title");
-  const today = dayOf(new Date());
+  const today = todayHere();
 
   function toggle(next: boolean) {
     setOpen(next);
