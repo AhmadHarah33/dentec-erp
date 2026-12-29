@@ -6,6 +6,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { signOut } from "@/app/actions/auth";
 import { LocaleToggle } from "./locale-toggle";
+import { RailLabel } from "./rail";
 import { useMember } from "./member-context";
 
 function initials(name: string): string {
@@ -48,9 +49,10 @@ export function UserMenu({ variant }: { variant: "sidebar" | "phone" }) {
         aria-haspopup="true"
         aria-expanded={open}
         aria-label={sidebar ? undefined : member.name}
+        data-tip={sidebar ? member.name : undefined}
         className={cn(
           "flex items-center gap-2.5 rounded-sm transition-colors",
-          sidebar ? "w-full h-12 px-2 hover:bg-press/60" : "size-11 justify-center",
+          sidebar ? "w-full h-12 px-1.5 hover:bg-press/60" : "size-11 justify-center",
           open && sidebar && "bg-press/60",
         )}
       >
@@ -58,10 +60,10 @@ export function UserMenu({ variant }: { variant: "sidebar" | "phone" }) {
           {initials(member.name)}
         </span>
         {sidebar && (
-          <span className="min-w-0 text-start leading-tight">
+          <RailLabel className="flex-1 text-start leading-tight">
             <span className="block text-xs font-semibold truncate">{member.name}</span>
             <span className="block text-2xs text-muted truncate">{roleLabel}</span>
-          </span>
+          </RailLabel>
         )}
       </button>
       {open && (

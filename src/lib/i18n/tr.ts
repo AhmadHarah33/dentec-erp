@@ -786,6 +786,8 @@ const tr: Record<MessageKey, string> = {
   "nav.stock": "Stok",
   "nav.menu": "Menü",
   "nav.main": "Ana gezinme",
+  "nav.collapse": "Menüyü daralt",
+  "nav.expand": "Menüyü aç",
   "list.showAll": "Tümünü göster",
   "list.previousPage": "Önceki sayfa",
   "list.nextPage": "Sonraki sayfa",

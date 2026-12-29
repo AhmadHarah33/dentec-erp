@@ -783,6 +783,8 @@ const ar = {
   "nav.stock": "المخزون",
   "nav.menu": "القائمة",
   "nav.main": "التنقل الرئيسي",
+  "nav.collapse": "طي القائمة",
+  "nav.expand": "فتح القائمة",
   "list.showAll": "عرض الكل",
   "list.previousPage": "الصفحة السابقة",
   "list.nextPage": "الصفحة التالية",

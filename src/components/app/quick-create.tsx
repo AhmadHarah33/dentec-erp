@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n/context";
 import { IconCart, IconDocument, IconPlus, IconReceipt, IconUsers, IconWrench } from "@/components/ui/icons";
 import type { MessageKey } from "@/lib/i18n";
+import { cn } from "@/lib/cn";
+import { RailLabel, ROW } from "./rail";
 import { useMember } from "./member-context";
 import { can, type Area, type Level } from "@/lib/permissions";
 
@@ -51,17 +53,17 @@ export function QuickCreate() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label={t("shell.create")}
-        title={t("shell.create")}
-        className="grid place-items-center size-10 rounded-btn border border-line bg-surface text-ink hover:border-line-strong transition-colors"
+        data-tip={t("shell.create")}
+        className={cn(ROW, "w-full h-10 text-ink hover:bg-cream/60", open && "bg-cream/60")}
       >
-        <IconPlus size={18} />
+        <IconPlus size={20} className="shrink-0" />
+        <RailLabel>{t("shell.create")}</RailLabel>
       </button>
 
       {open && (
         <div
           role="menu"
-          className="anim-pop-end absolute top-full end-0 mt-1.5 w-52 bg-surface border border-line rounded-lg shadow-pop overflow-hidden z-40"
+          className="anim-pop absolute top-full start-0 mt-1.5 group-data-[folded]/rail:top-0 group-data-[folded]/rail:start-full group-data-[folded]/rail:mt-0 group-data-[folded]/rail:ms-2.5 w-52 bg-surface border border-line rounded-lg shadow-pop overflow-hidden z-40"
         >
           {items.map((item) => (
             <Link

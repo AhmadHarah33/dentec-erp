@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { Brand, Sidebar } from "@/components/app/sidebar";
 import { BottomNav } from "@/components/app/bottom-nav";
 import { GlobalSearch } from "@/components/app/global-search";
@@ -9,6 +10,7 @@ import { DemoBanner } from "@/components/app/demo-banner";
 import { LocaleProvider } from "@/lib/i18n/context";
 import { stageNames } from "@/lib/job-template";
 import { accentCss } from "@/lib/theme";
+import { RAIL_COOKIE } from "@/lib/nav";
 import { buildSearchIndex } from "@/lib/search";
 import { requireMember } from "@/lib/auth/server";
 import { MemberProvider } from "@/components/app/member-context";
@@ -22,6 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // not belong to an active ERP member.
   const member = await requireMember();
   const { locale } = await getI18n();
+  const folded = (await cookies()).get(RAIL_COOKIE)?.value === "folded";
   const db = await snapshot();
   const search = buildSearchIndex(db, locale, member.role);
 
@@ -34,7 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       member={{ id: member.user.id, name: member.user.name, email: member.email, role: member.role }}
     >
       <div className="flex min-h-dvh">
-        <Sidebar />
+        <Sidebar startFolded={folded} />
         <div className="app-column flex-1 min-w-0 flex flex-col">
           {DEMO && <DemoBanner />}
           <Topbar />

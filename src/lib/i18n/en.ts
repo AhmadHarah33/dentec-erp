@@ -716,6 +716,8 @@ const en: Record<MessageKey, string> = {
   "nav.stock": "Stock",
   "nav.menu": "Menu",
   "nav.main": "Main navigation",
+  "nav.collapse": "Collapse menu",
+  "nav.expand": "Expand menu",
   "list.showAll": "Show all",
   "list.previousPage": "Previous page",
   "list.nextPage": "Next page",

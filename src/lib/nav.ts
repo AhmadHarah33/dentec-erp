@@ -16,6 +16,9 @@ import {
 
 type IconComponent = ComponentType<SVGProps<SVGSVGElement> & { size?: number }>;
 
+/** Which way the sidebar was left. The server reads it, so it never flickers. */
+export const RAIL_COOKIE = "dentec_rail";
+
 export interface NavItem {
   href: string;
   labelKey: MessageKey;
