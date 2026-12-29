@@ -40,7 +40,7 @@ export function RecordHistory({ collection, id, area }: { collection: string; id
   if (!allowed) return null;
 
   return (
-    <Card className="mb-4 no-print">
+    <Card className="my-4 no-print">
       <CardHeader
         title={t("audit.history")}
         action={

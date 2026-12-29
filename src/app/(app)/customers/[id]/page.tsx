@@ -77,10 +77,10 @@ export default async function CustomerPage({
     <>
       <PageHeader
         title={customer.name}
+        back={{ href: "/customers", label: t("nav.customers") }}
         subtitle={`${customer.code} · ${t(`kind.${customer.kind}` as MessageKey)}`}
         actions={
           <>
-            <LinkButton href="/customers">{t("action.back")}</LinkButton>
             {can(member.role, "invoices", "limited") && (
               <LinkButton href={`/invoices/new?customer=${customer.id}`} variant="primary">
                 {t("page.invoices.new")}
@@ -167,8 +167,8 @@ export default async function CustomerPage({
                       <th className="h-10 px-3 text-start font-medium">{t("label.number")}</th>
                       <th className="h-10 px-3 text-start font-medium">{t("label.date")}</th>
                       <th className="h-10 px-3 text-start font-medium">{t("label.status")}</th>
-                      <th className="h-10 px-3 text-end font-medium">{t("label.total")}</th>
-                      {seeMoney && <th className="h-10 px-3 text-end font-medium">{t("label.balance")}</th>}
+                      <th className="h-10 px-3 text-end rtl:text-start font-medium">{t("label.total")}</th>
+                      {seeMoney && <th className="h-10 px-3 text-end rtl:text-start font-medium">{t("label.balance")}</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -187,11 +187,11 @@ export default async function CustomerPage({
                             {t(invoiceKey(inv.status))}
                           </Badge>
                         </td>
-                        <td className="h-10 px-3 text-end">
+                        <td className="h-10 px-3 text-end rtl:text-start">
                           <Num>{money(invoiceTotalBase(inv))}</Num>
                         </td>
                         {seeMoney && (
-                        <td className="h-10 px-3 text-end">
+                        <td className="h-10 px-3 text-end rtl:text-start">
                           <Num
                             className={
                               invoiceOutstanding(inv, db.payments) > 0.005
@@ -230,7 +230,7 @@ export default async function CustomerPage({
                       <td className="h-10 px-3 text-muted w-24">
                         <Num className="text-2xs">{formatDate(job.date, locale)}</Num>
                       </td>
-                      <td className="h-10 px-3 text-end w-32">
+                      <td className="h-10 px-3 text-end rtl:text-start w-32">
                         <Badge tone={SERVICE_TONE[job.status]}>{t(serviceKey(job.status))}</Badge>
                       </td>
                     </tr>
@@ -259,7 +259,7 @@ export default async function CustomerPage({
                           <span className="ms-2"><Num className="text-2xs text-faint">{p.reference}</Num></span>
                         )}
                       </td>
-                      <td className="h-10 px-3 text-end w-32">
+                      <td className="h-10 px-3 text-end rtl:text-start w-32">
                         <Num className="text-accent font-medium">{money(paymentBase(p))}</Num>
                       </td>
                     </tr>

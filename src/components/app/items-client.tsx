@@ -342,6 +342,7 @@ export function ItemsClient({
         columns={columns}
         rowKey={(i) => i.id}
         onRowClick={setViewing}
+        selectedKey={viewing?.id}
         groups={groups}
         groupOf={groupOf}
         filtersActive={showInactive}

@@ -255,6 +255,7 @@ export function InventoryClient({
         columns={showCost ? columns : columns.filter((c) => c.key !== "value")}
         rowKey={(r) => r.item.id}
         onRowClick={setViewing}
+        selectedKey={viewing?.item.id}
         filtersActive={Boolean(onlyLow || typeFilter || warehouseFilter)}
         pageSize={30}
         emptyTitle={t("empty.items")}

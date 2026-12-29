@@ -11,7 +11,7 @@ import { formatMoney, computeTotals, toBase } from "@/lib/money";
 import { receiveOrder, cancelOrder, deleteOrder } from "@/app/actions/purchasing";
 import { today, formatDate, formatDateTime } from "@/lib/dates";
 import { DetailRow, EmptyState, PageHeader } from "@/components/ui/page";
-import { Badge, Card, CardHeader, Num, NumberInput, LinkButton, Button } from "@/components/ui/primitives";
+import { Badge, Card, CardHeader, Num, NumberInput, Button } from "@/components/ui/primitives";
 import { Confirm, Modal } from "@/components/ui/modal";
 import { round2 } from "@/lib/money";
 import { DownloadPdfButton } from "@/components/app/download-pdf";
@@ -123,11 +123,11 @@ export function PurchaseDetailClient({
     <>
       <PageHeader
         title={order.number}
+        back={{ href: "/purchases", label: t("nav.purchasing") }}
         subtitle={`${supplier.name} · ${formatDate(order.date, locale)}`}
+        badge={<Badge tone={PURCHASE_TONE[order.status]}>{t(purchaseKey(order.status))}</Badge>}
         actions={
           <>
-            <Badge tone={PURCHASE_TONE[order.status]}>{t(purchaseKey(order.status))}</Badge>
-            <LinkButton href="/purchases">{t("action.back")}</LinkButton>
             <DownloadPdfButton kind="purchases" id={order.id} />
             {canDelete && (
               <Button variant="danger" onClick={() => setDeleteOpen(true)} disabled={pending}>

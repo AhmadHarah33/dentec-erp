@@ -28,7 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     >
       <div className="flex min-h-dvh">
         <Sidebar />
-        <div className="flex-1 min-w-0 flex flex-col">
+        <div className="app-column flex-1 min-w-0 flex flex-col">
           {DEMO && <DemoBanner />}
           <Topbar />
           {/* overflow-x-clip is a guard, not a workaround for sloppy layout:
@@ -36,13 +36,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               for the whole app on a phone, shifting every screen sideways.
               `clip` rather than `hidden` so this never becomes a scroll
               container — sticky children and fixed dialogs keep working. */}
-          <main className="relative flex-1 px-4 lg:px-12 pt-5 lg:pt-7 pb-28 lg:pb-14 max-w-[1440px] w-full overflow-x-clip">
+          <main className="relative flex-1 px-4 lg:px-12 pt-5 lg:pt-7 pb-28 lg:pb-14 w-full overflow-x-clip">
             {/* The wordmark sits at the end of the title line on a desktop: the
                 top left corner in Arabic. The phone has it in the top bar. */}
             <div className="hidden lg:block absolute top-6 end-12 no-print">
               <Brand />
             </div>
-            {children}
+            {/* Wide enough to use a large monitor, short of rows too long to follow. */}
+            <div className="max-w-[1760px]">{children}</div>
           </main>
         </div>
       </div>

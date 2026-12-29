@@ -38,7 +38,10 @@ export function HomeSection({
   );
 }
 
-/** Something recorded many times a day: a glyph and one word, no box. */
+/**
+ * Something recorded many times a day: a glyph over one word on a phone, a
+ * button in a row on a desktop.
+ */
 export function QuickAction({
   href,
   label,
@@ -51,7 +54,7 @@ export function QuickAction({
   return (
     <Link
       href={href}
-      className="flex flex-col items-center gap-2 py-3 rounded-sm text-2xs font-medium text-center hover:bg-sunken active:bg-sunken transition-colors duration-[var(--dur-swift)]"
+      className="flex flex-col items-center gap-2 py-3 rounded-sm text-2xs font-medium text-center lg:flex-row lg:gap-2.5 lg:h-11 lg:py-0 lg:px-4 lg:text-xs lg:border lg:border-line-strong hover:bg-sunken active:bg-sunken transition-colors duration-[var(--dur-swift)]"
     >
       {icon}
       {label}

@@ -11,7 +11,7 @@ import { formatMoney } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
 import { PURCHASE_TONE, purchaseKey } from "@/lib/labels";
 import { PageHeader, StatTile, DetailRow, EmptyState } from "@/components/ui/page";
-import { Badge, Card, CardHeader, Num, LinkButton } from "@/components/ui/primitives";
+import { Badge, Card, CardHeader, Num } from "@/components/ui/primitives";
 import type { MessageKey } from "@/lib/i18n";
 import { requireAccess } from "@/lib/auth/server";
 import { RecordHistory } from "@/components/app/record-history";
@@ -51,12 +51,8 @@ export default async function SupplierPage({
     <>
       <PageHeader
         title={supplier.name}
+        back={{ href: "/suppliers", label: t("nav.suppliers") }}
         subtitle={`${supplier.code} · ${t(`kind.${supplier.kind}` as MessageKey)}`}
-        actions={
-          <>
-            <LinkButton href="/suppliers">{t("action.back")}</LinkButton>
-          </>
-        }
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
@@ -118,7 +114,7 @@ export default async function SupplierPage({
                       <th className="h-10 px-3 text-start font-medium">{t("label.number")}</th>
                       <th className="h-10 px-3 text-start font-medium">{t("label.date")}</th>
                       <th className="h-10 px-3 text-start font-medium">{t("label.status")}</th>
-                      <th className="h-10 px-3 text-end font-medium">{t("label.total")}</th>
+                      <th className="h-10 px-3 text-end rtl:text-start font-medium">{t("label.total")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -137,7 +133,7 @@ export default async function SupplierPage({
                             {t(purchaseKey(order.status))}
                           </Badge>
                         </td>
-                        <td className="h-10 px-3 text-end">
+                        <td className="h-10 px-3 text-end rtl:text-start">
                           <Num>{money(purchaseTotalBase(order))}</Num>
                         </td>
                       </tr>
@@ -166,7 +162,7 @@ export default async function SupplierPage({
                           <span className="ms-2"><Num className="text-2xs text-faint">{p.reference}</Num></span>
                         )}
                       </td>
-                      <td className="h-10 px-3 text-end w-32">
+                      <td className="h-10 px-3 text-end rtl:text-start w-32">
                         <Num className="text-accent font-medium">{money(paymentBase(p))}</Num>
                       </td>
                     </tr>

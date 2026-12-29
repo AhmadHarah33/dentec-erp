@@ -52,7 +52,7 @@ size sm|md), `LinkButton`, `Input`, `NumberInput`, `Select`, `Textarea`, `Field`
 `Avatar` (a tinted initial: square for companies, round for a `person`), `Card`,
 `CardHeader`, `Num`. `LinkButton` is a Next `Link`.
 
-`@/components/ui/page` — `PageHeader` (title/subtitle/actions), `StatTile`
+`@/components/ui/page` — `PageHeader` (title/subtitle/badge/back/actions), `StatTile`
 (label/value/meta/delta/tone/chip/href), `ListCard` + `ListRow`, `EmptyState`,
 `DetailRow`, `SectionTitle`, `Toolbar`.
 **A list opens with a sentence, not a row of tiles.** The subtitle says how
@@ -84,10 +84,15 @@ covers addresses outside every route.
 
 `@/components/ui/table` — `DataTable<T>` with `Column<T>` =
 `{key, header, align?, sort?, search?, render, width?, tertiary?, phone?, phoneRender?}`.
+`selectedKey` marks the row whose record is open. **Pass it with every
+`onRowClick` that opens a drawer:** from 1280px the drawer docks beside the list
+and arrow keys step through the rows. Columns hide by the width of the table
+itself, not the window. Figures (`align: "end"`) keep to the right in both
+directions so decimals line up.
 **On a phone it is a list, not a table.** The column without a `width` is the
 row's title. Of the others, mark at most two or three `phone: "meta"` (the line
 under the title), one `"tag"` and one `"value"` (the figure at the end); the
-rest live in the drawer. `tertiary` hides a column below `xl`.
+rest live in the drawer. `tertiary` hides a column when the table is narrower than 56rem.
 Props: `rows, columns, rowKey, onRowClick?, avatar?, groups?, groupOf?, folded?,
 filters?, filtersActive?, extra?, action?, emptyTitle?, emptyAction?, pageSize?,
 searchable?`. `groups` splits the rows by state, most urgent first. Set

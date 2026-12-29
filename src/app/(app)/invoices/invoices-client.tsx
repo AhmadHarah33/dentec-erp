@@ -92,7 +92,16 @@ export function InvoicesClient({
       header: t("label.customer"),
       sort: (r) => r.customerName,
       search: (r) => `${r.customerName} ${r.invoice.number}`,
-      render: (r) => r.customerName,
+      // The headings already say the status; a part payment is the one they don't.
+      render: (r) =>
+        r.invoice.status === "partial" ? (
+          <>
+            <bdi>{r.customerName}</bdi>{" "}
+            <Badge tone={INVOICE_TONE.partial}>{t(invoiceKey("partial"))}</Badge>
+          </>
+        ) : (
+          r.customerName
+        ),
     },
     {
       key: "number",
@@ -128,29 +137,6 @@ export function InvoicesClient({
       },
     },
     {
-      key: "status",
-      header: t("label.status"),
-      width: "110px",
-      sort: (r) => r.invoice.status,
-      render: (r) => (
-        <Badge tone={INVOICE_TONE[r.invoice.status]}>{t(invoiceKey(r.invoice.status))}</Badge>
-      ),
-    },
-    {
-      key: "currency",
-      header: t("label.currency"),
-      width: "70px",
-      tertiary: true,
-      sort: (r) => r.invoice.currency,
-      render: (r) =>
-        r.invoice.currency === currency ? (
-          <span className="text-faint text-2xs">—</span>
-        ) : (
-          // Only worth showing when it differs from the books' currency.
-          <Num className="text-2xs text-muted">{r.invoice.currency}</Num>
-        ),
-    },
-    {
       key: "total",
       header: t("label.total"),
       align: "end",
@@ -173,7 +159,7 @@ export function InvoicesClient({
       sort: (r) => r.outstanding,
       render: (r) => (
         <Num className={isLate(r) ? "text-danger" : r.outstanding > 0.005 ? "" : "text-faint"}>
-          {money(r.outstanding)}
+          {r.outstanding > 0.005 ? money(r.outstanding) : "—"}
         </Num>
       ),
     },
@@ -204,6 +190,7 @@ export function InvoicesClient({
         columns={columns}
         rowKey={(r) => r.invoice.id}
         onRowClick={(r) => setOpen(r)}
+        selectedKey={open?.invoice.id}
         avatar={(r) => r.customerName}
         groups={groups}
         groupOf={groupOf}

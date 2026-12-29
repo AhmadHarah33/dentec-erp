@@ -29,7 +29,6 @@ import {
   CardHeader,
   Field,
   Input,
-  LinkButton,
   Num,
   NumberInput,
   Select,
@@ -160,11 +159,11 @@ export function InvoiceDetailClient({
       {/* Screen chrome — excluded from print by `no-print`. */}
       <PageHeader
         title={invoice.number}
+        back={{ href: "/invoices", label: t("nav.sales") }}
         subtitle={`${customer?.name ?? "—"} · ${formatDate(invoice.date, locale)}`}
+        badge={<Badge tone={INVOICE_TONE[invoice.status]}>{t(invoiceKey(invoice.status))}</Badge>}
         actions={
           <>
-            <Badge tone={INVOICE_TONE[invoice.status]}>{t(invoiceKey(invoice.status))}</Badge>
-            <LinkButton href="/invoices">{t("action.back")}</LinkButton>
             <Button onClick={() => window.print()}>
               <IconPrint />
               {t("action.print")}

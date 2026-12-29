@@ -196,6 +196,11 @@ export function DocumentEditor({
     <>
       <PageHeader
         title={docId ? t("action.edit") : title}
+        back={
+          isSales
+            ? { href: "/invoices", label: t("nav.sales") }
+            : { href: "/purchases", label: t("nav.purchasing") }
+        }
         subtitle={isSales ? t("page.invoices.subtitle") : t("page.purchases.subtitle")}
         actions={
           <>

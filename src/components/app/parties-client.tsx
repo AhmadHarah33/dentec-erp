@@ -228,7 +228,7 @@ export function PartiesClient({
             // Flag anyone past the credit limit we granted them.
             title={over ? t("label.creditLimit") : undefined}
           >
-            {money(r.balance)}
+            {Math.abs(r.balance) > 0.005 ? money(r.balance) : "—"}
           </Num>
         );
       },
@@ -261,6 +261,7 @@ export function PartiesClient({
         columns={columns}
         rowKey={(r) => r.party.id}
         onRowClick={(r) => setViewing(r)}
+        selectedKey={viewing?.party.id}
         avatar={(r) => r.party.name}
         filtersActive={showInactive || onlyOver}
         action={

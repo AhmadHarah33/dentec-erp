@@ -2,34 +2,64 @@ import type { ComponentType, ReactNode, SVGProps } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { Badge, Dot, Num, type Tone } from "./primitives";
+import { IconChevronStart } from "./icons";
 
 type IconType = ComponentType<SVGProps<SVGSVGElement> & { size?: number }>;
 
 /**
  * Title, one muted sentence that says how things stand, then the page's
- * actions on their own line. The end of the title line stays clear on a
- * desktop because the wordmark sits there.
+ * actions on their own line. The wordmark sits at the end of the first line on
+ * a desktop, so that line stays clear.
+ *
+ * A record's page passes `back` (its list, by name) and its status as `badge`.
+ * There the first line is the way back, which leaves the whole title line free
+ * to carry the actions on a desktop.
  */
 export function PageHeader({
   title,
   subtitle,
+  badge,
+  back,
   actions,
 }: {
   title: string;
   subtitle?: ReactNode;
+  badge?: ReactNode;
+  back?: { href: string; label: string };
   actions?: ReactNode;
 }) {
   return (
     <header className="mb-5">
-      <div className="min-w-0 lg:pe-48">
-        <h1 className="text-lg font-bold text-balance">
-          <bdi>{title}</bdi>
-        </h1>
-        {subtitle && <div className="text-xs text-muted mt-0.5">{subtitle}</div>}
-      </div>
-      {actions && (
-        <div className="flex flex-wrap items-center gap-2 mt-4 no-print">{actions}</div>
+      {back && (
+        <Link
+          href={back.href}
+          className="no-print flex w-fit items-center gap-1 h-11 -mt-2 lg:-mt-1 text-2xs text-muted hover:text-ink transition-colors"
+        >
+          <IconChevronStart size={16} className="rtl:rotate-180" />
+          {back.label}
+        </Link>
       )}
+      <div className={cn(back && "lg:flex lg:items-start lg:justify-between lg:gap-8")}>
+        <div className={cn("min-w-0", !back && "lg:pe-48")}>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="text-lg font-bold text-balance">
+              <bdi>{title}</bdi>
+            </h1>
+            {badge}
+          </div>
+          {subtitle && <div className="text-xs text-muted mt-0.5">{subtitle}</div>}
+        </div>
+        {actions && (
+          <div
+            className={cn(
+              "flex flex-wrap items-center gap-2 mt-4 no-print",
+              back && "lg:mt-0 lg:shrink-0 lg:justify-end",
+            )}
+          >
+            {actions}
+          </div>
+        )}
+      </div>
     </header>
   );
 }

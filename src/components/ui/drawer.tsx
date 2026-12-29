@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { useT } from "@/lib/i18n/context";
 import { IconClose } from "./icons";
@@ -12,6 +12,9 @@ import { IconClose } from "./icons";
  * place in a scan — so a row opens here, read-only, and editing is the one
  * thing that takes you to a full page. That is the rule everywhere in the app:
  * drawer to look, page to edit.
+ *
+ * On a wide desktop it docks: the list moves over, stays lit and stays
+ * clickable, so you can step through records without closing anything.
  *
  * On a phone it is a bottom sheet instead of a side panel, because a 320px
  * side panel on a 375px screen is a full-screen dialog wearing a costume.
@@ -36,6 +39,23 @@ export function Drawer({
   children: ReactNode;
 }) {
   const t = useT();
+  const [docked, setDocked] = useState(false);
+
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 80rem)");
+    const update = () => setDocked(wide.matches);
+    update();
+    wide.addEventListener("change", update);
+    return () => wide.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (!open || !docked) return;
+    document.documentElement.dataset.docked = "";
+    return () => {
+      delete document.documentElement.dataset.docked;
+    };
+  }, [open, docked]);
 
   useEffect(() => {
     if (!open) return;
@@ -44,26 +64,26 @@ export function Drawer({
     }
     document.addEventListener("keydown", onKey);
     const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    if (!docked) document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = previous;
     };
-  }, [open, onClose]);
+  }, [open, onClose, docked]);
 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 no-print">
+    <div className="fixed inset-0 z-50 no-print xl:pointer-events-none">
       <div
-        className="anim-fade absolute inset-0 bg-ink/35"
+        className="anim-fade absolute inset-0 bg-ink/35 xl:hidden"
         onClick={onClose}
         aria-hidden="true"
       />
 
       <div
         role="dialog"
-        aria-modal="true"
+        aria-modal={!docked}
         aria-label={title}
         className={cn(
           "absolute bg-surface shadow-modal flex flex-col",
@@ -76,6 +96,7 @@ export function Drawer({
           // Tablet and up: a panel down the inline end, full height.
           "sm:inset-y-0 sm:start-auto sm:end-0 sm:w-[26rem] sm:max-h-none",
           "sm:rounded-none sm:border-s sm:border-line",
+          "xl:pointer-events-auto xl:w-(--panel-width) xl:shadow-none",
         )}
       >
         <Grabber />

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { useT } from "@/lib/i18n/context";
 import { Avatar, Badge, Button, Num, type Tone } from "./primitives";
@@ -30,7 +30,11 @@ export interface Column<T> {
    * scan; the rest are one row-click away in the drawer.
    *
    *   (default)        always visible in the table
-   *   tertiary: true   hidden below `xl` — reference data, rarely scanned
+   *   tertiary: true   hidden when the table is narrow — reference data
+   *
+   * What counts is the table's own width, not the window's: a record docked
+   * beside the list narrows it. Narrower still, the `phone: "meta"` columns
+   * fold under the name.
    *
    * Below `md` there is no table at all: see `phone`.
    */
@@ -65,6 +69,8 @@ interface Props<T> {
    * rather than navigating, so this is how a row becomes interactive.
    */
   onRowClick?: (row: T) => void;
+  /** The row whose record is open beside the list. */
+  selectedKey?: string | null;
   searchable?: boolean;
   filters?: ReactNode;
   /** True while any filter is narrowing the list; puts a dot on the icon. */
@@ -97,6 +103,7 @@ export function DataTable<T>({
   columns,
   rowKey,
   onRowClick,
+  selectedKey,
   searchable = true,
   filters,
   filtersActive,
@@ -223,6 +230,25 @@ export function DataTable<T>({
     columns.find((c) => c.phone === "value") ??
     [...columns].reverse().find((c) => c.align === "end" && c.header && !c.phone && !c.tertiary);
 
+  // Arrow keys walk the rows; with a record open, it follows along.
+  function onRowKey(e: KeyboardEvent<HTMLTableRowElement>, row: T) {
+    if (e.target !== e.currentTarget || !onRowClick) return;
+    if (e.key === "Enter") return onRowClick(row);
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const all = [...e.currentTarget.parentElement!.querySelectorAll<HTMLElement>("tr[data-row]")];
+    const next = all[all.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)];
+    next?.focus();
+    if (selectedKey) next?.click();
+  }
+
+  // Figures line up on their decimals, so they keep to the right in both
+  // directions; everything else follows the page.
+  const alignOf = (c: Column<T>) =>
+    c.align === "end" ? "text-end rtl:text-start" : c.align === "center" ? "text-center" : "text-start";
+  const showOf = (c: Column<T>) =>
+    c.tertiary ? "hidden @4xl:table-cell" : c.phone === "meta" ? "hidden @3xl:table-cell" : "";
+
   return (
     <div>
       {(searchable || filters || action) && (
@@ -299,7 +325,7 @@ export function DataTable<T>({
       </div>
 
       {/* Tablet and up: the table -------------------------------------- */}
-      <div className="hidden md:block overflow-x-auto">
+      <div className="hidden md:block overflow-x-auto @container">
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="hairline-b">
@@ -312,12 +338,8 @@ export function DataTable<T>({
                     aria-sort={active ? (asc ? "ascending" : "descending") : undefined}
                     className={cn(
                       "h-10 px-2.5 font-medium text-2xs text-muted whitespace-nowrap",
-                      c.align === "end"
-                        ? "text-end"
-                        : c.align === "center"
-                          ? "text-center"
-                          : "text-start",
-                      c.tertiary && "hidden xl:table-cell",
+                      alignOf(c),
+                      showOf(c),
                     )}
                   >
                     {c.sort ? (
@@ -357,16 +379,13 @@ export function DataTable<T>({
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     // A row is a button for the keyboard too.
                     tabIndex={onRowClick ? 0 : undefined}
-                    onKeyDown={
-                      onRowClick
-                        ? (e) => {
-                            if (e.key === "Enter" && e.target === e.currentTarget) onRowClick(row);
-                          }
-                        : undefined
-                    }
+                    data-row
+                    aria-selected={selectedKey === rowKey(row) || undefined}
+                    onKeyDown={onRowClick ? (e) => onRowKey(e, row) : undefined}
                     className={cn(
                       "hairline-b transition-colors",
-                      onRowClick && "cursor-pointer hover:bg-sunken",
+                      onRowClick && "cursor-pointer",
+                      selectedKey === rowKey(row) ? "bg-accent-soft" : onRowClick && "hover:bg-sunken",
                     )}
                   >
                     {columns.map((c) => (
@@ -378,22 +397,27 @@ export function DataTable<T>({
                           // so a long name is cut rather than widening the
                           // whole table.
                           !c.width && "max-w-0 truncate",
-                          c.align === "end"
-                            ? "text-end"
-                            : c.align === "center"
-                              ? "text-center"
-                              : "text-start",
-                          c.tertiary && "hidden xl:table-cell",
+                          alignOf(c),
+                          showOf(c),
                         )}
                       >
                         {/* An inline isolate per cell: a Latin name keeps its
                             punctuation on its own end while the cell's
                             alignment still follows the page. */}
-                        {c === titleCol && avatar ? (
-                          <span className="flex items-center gap-3 min-w-0 font-medium">
-                            <Avatar name={avatar(row)} />
-                            <span className="min-w-0 truncate">
-                              <span className="[unicode-bidi:plaintext]">{c.render(row)}</span>
+                        {c === titleCol ? (
+                          <span className="flex items-center gap-3 min-w-0">
+                            {avatar && <Avatar name={avatar(row)} />}
+                            <span className="min-w-0">
+                              <span className="block truncate font-medium">
+                                <span className="[unicode-bidi:plaintext]">{c.render(row)}</span>
+                              </span>
+                              {metaCols.length > 0 && (
+                                <span className="flex @3xl:hidden gap-x-3 text-2xs text-muted leading-4 overflow-hidden whitespace-nowrap">
+                                  {metaCols.map((m) => (
+                                    <span key={m.key}>{m.render(row)}</span>
+                                  ))}
+                                </span>
+                              )}
                             </span>
                           </span>
                         ) : (

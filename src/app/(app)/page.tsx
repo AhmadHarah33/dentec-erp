@@ -231,7 +231,9 @@ export default async function DashboardPage({
     .filter((x) => x !== false)
     .slice(0, 4);
 
-  const card = "border border-line rounded-lg shadow-card p-4";
+  const card =
+    "border border-line rounded-lg shadow-card p-4 lg:p-5 lg:flex lg:items-center lg:justify-between lg:gap-8";
+  const cardActions = "flex gap-2 mt-3.5 [&>*]:flex-1 lg:mt-0 lg:shrink-0 lg:[&>*]:flex-none";
 
   return (
     <>
@@ -250,7 +252,7 @@ export default async function DashboardPage({
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_330px] gap-x-14 gap-y-8 items-start">
         <div className="min-w-0 flex flex-col gap-8">
-          <div className="grid grid-cols-4 gap-1">
+          <div className="grid grid-cols-4 gap-1 lg:flex lg:flex-wrap lg:gap-2">
             {actions.map((a) => (
               <QuickAction key={a.href} {...a} />
             ))}
@@ -258,18 +260,20 @@ export default async function DashboardPage({
 
           {lateInvoice && (
             <section className={card} aria-label={t("home.mostImportant")}>
-              <div className="flex items-center gap-2 text-2xs text-muted">
-                <Badge tone="danger">{t("dash.daysLate", counted("day", oldestOverdue))}</Badge>
-                {t("home.mostImportant")}
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-2xs text-muted">
+                  <Badge tone="danger">{t("dash.daysLate", counted("day", oldestOverdue))}</Badge>
+                  {t("home.mostImportant")}
+                </div>
+                <h2 className="mt-2 text-xl font-semibold text-balance">
+                  <bdi>{customerName(lateInvoice.customerId)}</bdi>{" "}
+                  {t("home.owes")} <Num>{money(invoiceOutstanding(lateInvoice, db.payments))}</Num>
+                </h2>
+                <p className="text-2xs text-muted mt-0.5">
+                  {t("home.invoice")} <Num>{lateInvoice.number}</Num>
+                </p>
               </div>
-              <h2 className="mt-2 text-xl font-semibold text-balance">
-                <bdi>{customerName(lateInvoice.customerId)}</bdi>{" "}
-                {t("home.owes")} <Num>{money(invoiceOutstanding(lateInvoice, db.payments))}</Num>
-              </h2>
-              <p className="text-2xs text-muted mt-0.5">
-                {t("home.invoice")} <Num>{lateInvoice.number}</Num>
-              </p>
-              <div className="flex gap-2 mt-3.5 [&>*]:flex-1">
+              <div className={cardActions}>
                 {allowed("finance", "edit") && (
                   <LinkButton href={`/invoices/${lateInvoice.id}?new=payment`} variant="primary">
                     {t("action.recordPayment")}
@@ -282,18 +286,20 @@ export default async function DashboardPage({
 
           {leadJob && (
             <section className={card} aria-label={t("home.mostImportant")}>
-              <div className="flex items-center gap-2 text-2xs text-muted">
-                <Badge tone={SERVICE_TONE[leadJob.status]}>{t(serviceKey(leadJob.status))}</Badge>
-                {t("service.daysOpen", counted("day", daysBetween(leadJob.date, now)))}
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-2xs text-muted">
+                  <Badge tone={SERVICE_TONE[leadJob.status]}>{t(serviceKey(leadJob.status))}</Badge>
+                  {t("service.daysOpen", counted("day", daysBetween(leadJob.date, now)))}
+                </div>
+                <h2 className="mt-2 text-xl font-semibold text-balance">
+                  {leadJob.machineLabel || leadJob.reportedFault || customerName(leadJob.customerId)}
+                </h2>
+                <p className="text-2xs text-muted mt-0.5">
+                  <bdi>{customerName(leadJob.customerId)}</bdi>
+                </p>
+                {leadJob.machineLabel && leadJob.reportedFault && <p className="text-xs mt-2">{leadJob.reportedFault}</p>}
               </div>
-              <h2 className="mt-2 text-xl font-semibold text-balance">
-                {leadJob.machineLabel || leadJob.reportedFault || customerName(leadJob.customerId)}
-              </h2>
-              <p className="text-2xs text-muted mt-0.5">
-                <bdi>{customerName(leadJob.customerId)}</bdi>
-              </p>
-              {leadJob.machineLabel && leadJob.reportedFault && <p className="text-xs mt-2">{leadJob.reportedFault}</p>}
-              <div className="flex gap-2 mt-3.5 [&>*]:flex-1">
+              <div className={cardActions}>
                 <LinkButton href={"/service/" + leadJob.id} variant="primary">
                   {t("home.openJob")}
                 </LinkButton>
@@ -301,74 +307,76 @@ export default async function DashboardPage({
             </section>
           )}
 
-          <HomeSection title={t("home.waiting")}>
-            {waiting.length === 0 ? (
-              <EmptyState compact title={t("dash.allClear")} hint={t("dash.allClearHint")} />
-            ) : (
-              <ul>
-                {waiting.map((w) => (
-                  <WaitingRow key={w.label} {...w} />
-                ))}
-              </ul>
+          <div className="grid grid-cols-1 2xl:grid-cols-2 gap-x-14 gap-y-8 items-start">
+            <HomeSection title={t("home.waiting")}>
+              {waiting.length === 0 ? (
+                <EmptyState compact title={t("dash.allClear")} hint={t("dash.allClearHint")} />
+              ) : (
+                <ul>
+                  {waiting.map((w) => (
+                    <WaitingRow key={w.label} {...w} />
+                  ))}
+                </ul>
+              )}
+            </HomeSection>
+
+            {showMoney && (
+              <HomeSection
+                title={t("dash.salesTrend")}
+                action={
+                  <PeriodToggle
+                    param="period"
+                    value={trendMonths === 6 ? "6" : "12"}
+                    ariaLabel={t("dash.salesTrend")}
+                    options={[
+                      { value: "6", label: t("dash.months6") },
+                      { value: "12", label: t("dash.months12") },
+                    ]}
+                  />
+                }
+              >
+                <div className="pt-6">
+                  <TrendBars
+                    points={trend.map((p) => ({
+                      label: formatMonth(p.month, locale),
+                      tick: formatMonthTick(p.month, locale),
+                      value: p.sales,
+                      meta: t("dash.fromInvoices", counted("invoice", p.count)),
+                      highlight: p.month === thisMonth,
+                    }))}
+                    currency={baseCurrency}
+                    locale={locale}
+                  />
+                </div>
+              </HomeSection>
             )}
-          </HomeSection>
 
-          {showMoney && (
-            <HomeSection
-              title={t("dash.salesTrend")}
-              action={
-                <PeriodToggle
-                  param="period"
-                  value={trendMonths === 6 ? "6" : "12"}
-                  ariaLabel={t("dash.salesTrend")}
-                  options={[
-                    { value: "6", label: t("dash.months6") },
-                    { value: "12", label: t("dash.months12") },
-                  ]}
-                />
-              }
-            >
-              <div className="pt-6">
-                <TrendBars
-                  points={trend.map((p) => ({
-                    label: formatMonth(p.month, locale),
-                    tick: formatMonthTick(p.month, locale),
-                    value: p.sales,
-                    meta: t("dash.fromInvoices", counted("invoice", p.count)),
-                    highlight: p.month === thisMonth,
-                  }))}
-                  currency={baseCurrency}
-                  locale={locale}
-                />
-              </div>
-            </HomeSection>
-          )}
-
-          {!showMoney && jobs.length > 0 && (
-            <HomeSection title={t("dash.openJobs")} href="/service" linkLabel={t("dash.viewAll")}>
-              <ul>
-                {workable.slice(0, 6).map((job) => (
-                  <li key={job.id}>
-                    <Link
-                      href={"/service/" + job.id}
-                      className="flex items-center gap-3 min-h-16 py-2 hairline-b hover:bg-sunken transition-colors"
-                    >
-                      <Avatar name={customerName(job.customerId)} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-xs font-medium truncate">
-                          {job.machineLabel || job.reportedFault || customerName(job.customerId)}
+            {!showMoney && jobs.length > 0 && (
+              <HomeSection title={t("dash.openJobs")} href="/service" linkLabel={t("dash.viewAll")}>
+                <ul>
+                  {workable.slice(0, 6).map((job) => (
+                    <li key={job.id}>
+                      <Link
+                        href={"/service/" + job.id}
+                        className="flex items-center gap-3 min-h-16 py-2 hairline-b hover:bg-sunken transition-colors"
+                      >
+                        <Avatar name={customerName(job.customerId)} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-xs font-medium truncate">
+                            {job.machineLabel || job.reportedFault || customerName(job.customerId)}
+                          </span>
+                          <span className="block text-2xs text-muted truncate">
+                            {customerName(job.customerId)}
+                          </span>
                         </span>
-                        <span className="block text-2xs text-muted truncate">
-                          {customerName(job.customerId)}
-                        </span>
-                      </span>
-                      <Badge tone={SERVICE_TONE[job.status]}>{t(serviceKey(job.status))}</Badge>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </HomeSection>
-          )}
+                        <Badge tone={SERVICE_TONE[job.status]}>{t(serviceKey(job.status))}</Badge>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </HomeSection>
+            )}
+          </div>
         </div>
 
         <div className="min-w-0 flex flex-col gap-8">

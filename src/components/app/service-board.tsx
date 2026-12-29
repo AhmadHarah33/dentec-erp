@@ -360,7 +360,7 @@ export function ServiceBoard({
 
               {/* A tall column even when empty: a 0-item stage still has to be a
                   drop target big enough to aim a dragged card at. */}
-              <div className="px-2 pb-2 flex flex-col gap-2 min-h-32 xl:min-h-[260px]">
+              <div className="px-2 pb-2 flex flex-col gap-2 min-h-32 xl:min-h-[max(260px,calc(100dvh-23rem))]">
                 {cards.length === 0 ? (
                   <div
                     className={cn(

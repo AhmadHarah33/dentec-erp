@@ -40,6 +40,7 @@
   --color-progress: #7c4a06;
   --color-progress-soft: #fbefcf;
 
+  --panel-width: 25rem;
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -132,6 +133,17 @@
 @keyframes sheet-up {
   from {
     transform: translateY(100%);
+  }
+}
+
+/* An open record docks beside its list on a desktop: the page makes room for
+   the panel instead of being covered by it. Set by Drawer. */
+@media (min-width: 80rem) {
+  .app-column {
+    transition: margin-inline-end var(--dur-swift) ease-out;
+  }
+  [data-docked] .app-column {
+    margin-inline-end: var(--panel-width);
   }
 }
 

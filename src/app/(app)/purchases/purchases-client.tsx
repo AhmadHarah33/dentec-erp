@@ -104,13 +104,6 @@ export function PurchasesClient({
       ),
     },
     {
-      key: "status",
-      header: t("label.status"),
-      width: "110px",
-      sort: (r) => r.status,
-      render: (r) => <Badge tone={PURCHASE_TONE[r.status]}>{t(purchaseKey(r.status))}</Badge>,
-    },
-    {
       key: "lines",
       header: t("label.quantity"),
       width: "80px",
@@ -154,6 +147,7 @@ export function PurchasesClient({
         columns={columns}
         rowKey={(r) => r.id}
         onRowClick={(r) => setViewing(r)}
+        selectedKey={viewing?.id}
         avatar={(r) => supplierById.get(r.supplierId)?.name ?? "—"}
         groups={groups}
         groupOf={(r) => r.status}

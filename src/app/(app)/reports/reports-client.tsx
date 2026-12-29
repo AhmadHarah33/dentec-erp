@@ -259,19 +259,19 @@ export function ReportsClient({
                   <th className="px-3 text-start font-medium w-20">
                     {t("label.sku")}
                   </th>
-                  <th className="px-3 text-end font-medium w-16">
+                  <th className="px-3 text-end rtl:text-start font-medium w-16">
                     {t("report.unitsSold")}
                   </th>
-                  <th className="px-3 text-end font-medium w-24">
+                  <th className="px-3 text-end rtl:text-start font-medium w-24">
                     {t("report.revenue")}
                   </th>
-                  <th className="cost-col px-3 text-end font-medium w-20">
+                  <th className="cost-col px-3 text-end rtl:text-start font-medium w-20">
                     {t("label.cost")}
                   </th>
-                  <th className="cost-col px-3 text-end font-medium w-20">
+                  <th className="cost-col px-3 text-end rtl:text-start font-medium w-20">
                     {t("report.grossProfit")}
                   </th>
-                  <th className="cost-col px-3 text-end font-medium w-16">
+                  <th className="cost-col px-3 text-end rtl:text-start font-medium w-16">
                     {t("label.margin")}
                   </th>
                 </tr>
@@ -293,17 +293,17 @@ export function ReportsClient({
                       <td className="px-3 text-muted">
                         <Num className="text-2xs">{row.item?.sku ?? "—"}</Num>
                       </td>
-                      <td className="px-3 text-end">
+                      <td className="px-3 text-end rtl:text-start">
                         <Num>{fmt(row.units, 0)}</Num>
                       </td>
-                      <td className="px-3 text-end">
+                      <td className="px-3 text-end rtl:text-start">
                         <Num>{money(row.revenue)}</Num>
                       </td>
-                      <td className="cost-col px-3 text-end">
+                      <td className="cost-col px-3 text-end rtl:text-start">
                         <Num>{money(row.cost)}</Num>
                       </td>
                       <td
-                        className={`cost-col px-3 text-end ${
+                        className={`cost-col px-3 text-end rtl:text-start ${
                           row.profit > 0
                             ? "text-accent"
                             : row.profit < 0
@@ -313,7 +313,7 @@ export function ReportsClient({
                       >
                         <Num>{money(row.profit)}</Num>
                       </td>
-                      <td className="cost-col px-3 text-end">
+                      <td className="cost-col px-3 text-end rtl:text-start">
                         <Num>{fmt(margin, 1)}%</Num>
                       </td>
                     </tr>
@@ -326,7 +326,7 @@ export function ReportsClient({
                     {t("label.total")}
                   </td>
                   <td colSpan={2} />
-                  <td className="px-3 text-end font-semibold">
+                  <td className="px-3 text-end rtl:text-start font-semibold">
                     <Num>
                       {fmt(
                         salesData.items
@@ -336,21 +336,21 @@ export function ReportsClient({
                       )}
                     </Num>
                   </td>
-                  <td className="px-3 text-end font-semibold">
+                  <td className="px-3 text-end rtl:text-start font-semibold">
                     <Num>
                       {money(
                         salesData.items.slice(0, 15).reduce((s, r) => s + r.revenue, 0),
                       )}
                     </Num>
                   </td>
-                  <td className="cost-col px-3 text-end font-semibold">
+                  <td className="cost-col px-3 text-end rtl:text-start font-semibold">
                     <Num>
                       {money(
                         salesData.items.slice(0, 15).reduce((s, r) => s + r.cost, 0),
                       )}
                     </Num>
                   </td>
-                  <td className="cost-col px-3 text-end font-semibold">
+                  <td className="cost-col px-3 text-end rtl:text-start font-semibold">
                     <Num>
                       {money(
                         salesData.items.slice(0, 15).reduce((s, r) => s + r.profit, 0),
@@ -388,13 +388,13 @@ export function ReportsClient({
                       <th className="px-3 text-start font-medium">
                         {t("label.customer")}
                       </th>
-                      <th className="px-3 text-end font-medium w-20">
+                      <th className="px-3 text-end rtl:text-start font-medium w-20">
                         {t("page.invoices.title")}
                       </th>
-                      <th className="px-3 text-end font-medium w-24">
+                      <th className="px-3 text-end rtl:text-start font-medium w-24">
                         {t("report.revenue")}
                       </th>
-                      <th className="px-3 text-end font-medium w-20">
+                      <th className="px-3 text-end rtl:text-start font-medium w-20">
                         %
                       </th>
                     </tr>
@@ -411,13 +411,13 @@ export function ReportsClient({
                           className="hairline-b last:border-b-0 h-11"
                         >
                           <td className="px-3">{row.name}</td>
-                          <td className="px-3 text-end">
+                          <td className="px-3 text-end rtl:text-start">
                             <Num>{fmt(row.invoices, 0)}</Num>
                           </td>
-                          <td className="px-3 text-end">
+                          <td className="px-3 text-end rtl:text-start">
                             <Num>{money(row.revenue)}</Num>
                           </td>
-                          <td className="px-3 text-end">
+                          <td className="px-3 text-end rtl:text-start">
                             <Num>{fmt(share, 1)}%</Num>
                           </td>
                         </tr>
@@ -449,13 +449,13 @@ export function ReportsClient({
                     <th className="px-3 text-start font-medium w-20">
                       {t("label.sku")}
                     </th>
-                    <th className="px-3 text-end font-medium w-16">
+                    <th className="px-3 text-end rtl:text-start font-medium w-16">
                       {t("label.onHand")}
                     </th>
-                    <th className="px-3 text-end font-medium w-16">
+                    <th className="px-3 text-end rtl:text-start font-medium w-16">
                       {t("label.cost")}
                     </th>
-                    <th className="px-3 text-end font-medium w-24">
+                    <th className="px-3 text-end rtl:text-start font-medium w-24">
                       {t("label.total")}
                     </th>
                   </tr>
@@ -470,13 +470,13 @@ export function ReportsClient({
                       <td className="px-3 text-muted">
                         <Num className="text-2xs">{row.item.sku}</Num>
                       </td>
-                      <td className="px-3 text-end">
+                      <td className="px-3 text-end rtl:text-start">
                         <Num>{fmt(row.qty, 0)}</Num>
                       </td>
-                      <td className="px-3 text-end">
+                      <td className="px-3 text-end rtl:text-start">
                         <Num>{money(row.item.cost)}</Num>
                       </td>
-                      <td className="px-3 text-end">
+                      <td className="px-3 text-end rtl:text-start">
                         <Num>{money(row.value)}</Num>
                       </td>
                     </tr>
@@ -487,7 +487,7 @@ export function ReportsClient({
                     <td colSpan={4} className="px-3 font-semibold">
                       {t("label.total")}
                     </td>
-                    <td className="px-3 text-end font-semibold">
+                    <td className="px-3 text-end rtl:text-start font-semibold">
                       <Num>
                         {money(
                           stockValuation
@@ -524,13 +524,13 @@ export function ReportsClient({
                   <th className="px-3 text-start font-medium w-20">
                     {t("label.sku")}
                   </th>
-                  <th className="px-3 text-end font-medium w-16">
+                  <th className="px-3 text-end rtl:text-start font-medium w-16">
                     {t("label.onHand")}
                   </th>
-                  <th className="px-3 text-end font-medium w-20">
+                  <th className="px-3 text-end rtl:text-start font-medium w-20">
                     {t("label.total")}
                   </th>
-                  <th className="px-3 text-end font-medium w-32">
+                  <th className="px-3 text-end rtl:text-start font-medium w-32">
                     {t("report.noMovementDays")}
                   </th>
                 </tr>
@@ -545,13 +545,13 @@ export function ReportsClient({
                     <td className="px-3 text-muted">
                       <Num className="text-2xs">{row.item.sku}</Num>
                     </td>
-                    <td className="px-3 text-end">
+                    <td className="px-3 text-end rtl:text-start">
                       <Num>{fmt(row.qty, 0)}</Num>
                     </td>
-                    <td className="px-3 text-end">
+                    <td className="px-3 text-end rtl:text-start">
                       <Num>{money(row.value)}</Num>
                     </td>
-                    <td className="px-3 text-end">
+                    <td className="px-3 text-end rtl:text-start">
                       {/* Bare figures: the unit is in the header, which keeps
                           the column aligned and sidesteps Arabic agreement. */}
                       <Num>{fmt(row.days, 0)}</Num>

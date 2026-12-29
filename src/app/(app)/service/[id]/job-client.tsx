@@ -253,10 +253,11 @@ export function JobClient({
     <>
       <PageHeader
         title={job.number}
+        back={{ href: "/service", label: t("nav.service") }}
         subtitle={`${customer?.name || "—"} · ${formatDate(job.date, locale)}`}
+        badge={<Badge tone={SERVICE_TONE[job.status]}>{t(serviceKey(job.status))}</Badge>}
         actions={
           <>
-            <Badge tone={SERVICE_TONE[job.status]}>{t(serviceKey(job.status))}</Badge>
             {invoice ? (
               <Link
                 href={`/invoices/${invoice.id}`}
