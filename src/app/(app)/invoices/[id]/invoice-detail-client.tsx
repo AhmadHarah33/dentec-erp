@@ -30,7 +30,7 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { Modal, Confirm } from "@/components/ui/modal";
-import { IconPrint } from "@/components/ui/icons";
+import { PrintButton } from "@/components/app/print-button";
 import { LinkButton } from "@/components/ui/primitives";
 import { DownloadPdfButton } from "@/components/app/download-pdf";
 import { InvoiceBilling } from "@/components/app/invoice-billing";
@@ -168,7 +168,6 @@ export function InvoiceDetailClient({
 
   return (
     <>
-      {/* Screen chrome — excluded from print by `no-print`. */}
       <PageHeader
         title={invoice.number}
         back={{ href: "/invoices", label: t("nav.sales") }}
@@ -176,10 +175,7 @@ export function InvoiceDetailClient({
         badge={<Badge tone={INVOICE_TONE[invoice.status]}>{t(invoiceKey(invoice.status))}</Badge>}
         actions={
           <>
-            <Button onClick={() => window.print()}>
-              <IconPrint />
-              {t("action.print")}
-            </Button>
+            <PrintButton kind="invoice" id={invoice.id} />
             <DownloadPdfButton kind="invoices" id={invoice.id} />
             {isDraft && canDraft && (
               <Button variant="danger" onClick={() => setConfirming("delete")}>
@@ -216,61 +212,11 @@ export function InvoiceDetailClient({
         </p>
       )}
 
-      {/* ---- The document itself. This is what prints. ---- */}
-      <div className="print-doc">
-        {/* Letterhead: only on paper, where there is no app chrome to say who we are. */}
-        <div className="hidden print:block mb-6">
-          <div className="flex items-start justify-between gap-6 pb-3 border-b border-line-strong">
-            <div>
-              <h1 className="text-base font-semibold">{settings.companyName}</h1>
-              <p className="text-2xs text-muted mt-1 leading-relaxed">
-                {settings.address}
-                <br />
-                {settings.phone} · {settings.email}
-                <br />
-                {t("label.taxNumber")}: {settings.taxNumber}
-              </p>
-            </div>
-            <div className="text-end">
-              <h2 className="text-sm font-semibold">{t("print.invoice")}</h2>
-              <p className="text-2xs text-muted mt-1 leading-relaxed">
-                {t("print.invoiceNo")}: <span className="num">{invoice.number}</span>
-                <br />
-                {t("print.issuedOn")}: <span className="num">{formatDate(invoice.date, locale)}</span>
-                <br />
-                {t("print.dueOn")}: <span className="num">{formatDate(invoice.dueDate, locale)}</span>
-              </p>
-            </div>
-          </div>
-          {customer && (
-            <div className="mt-4">
-              <p className="text-2xs text-muted">{t("print.billTo")}</p>
-              <p className="text-xs font-medium mt-0.5">{customer.name}</p>
-              <p className="text-2xs text-muted leading-relaxed">
-                {[customer.address, customer.city].filter(Boolean).join(locale === "ar" ? "، " : ", ")}
-                {customer.phone && (
-                  <>
-                    <br />
-                    <span className="num">{customer.phone}</span>
-                  </>
-                )}
-                {customer.taxNumber && (
-                  <>
-                    <br />
-                    {t("label.taxNumber")}: <span className="num">{customer.taxNumber}</span>
-                  </>
-                )}
-              </p>
-            </div>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start print:block">
+      <div>
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
           <div className="min-w-0 flex flex-col gap-4">
-            <Card className="print:border-0">
-              <div className="print:hidden">
-                <CardHeader title={t("label.lines")} />
-              </div>
+            <Card>
+              <CardHeader title={t("label.lines")} />
 
               <DocumentLines
                 doc={invoice}
@@ -295,14 +241,6 @@ export function InvoiceDetailClient({
                 )}
               </DocumentLines>
             </Card>
-
-            {/* Signature strip — paper only. */}
-            <div className="hidden print:flex justify-between items-end pt-10">
-              <p className="text-2xs text-muted">{t("print.thanks")}</p>
-              <div className="text-2xs text-muted border-t border-line-strong pt-1 w-48 text-center">
-                {t("print.signature")}
-              </div>
-            </div>
           </div>
 
           <div className="flex flex-col gap-4 no-print">

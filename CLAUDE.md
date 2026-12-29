@@ -75,6 +75,10 @@ npx tsc --noEmit       # must be silent before you call anything done
   tab; a second view of the same data is a tab on its page.
 - **Roles are enforced on the server** (see Scope boundaries below). The old
   cookie-based view role is retired.
+- **The bell says what happened, the dashboard how things stand.** The bell is read
+  from the audit log (`src/lib/bell.ts`); see CONVENTIONS.md for it, the cash box,
+  document pieces and settings sections.
+- **`today()` is Syria's day.** Never take a date from `toISOString()`.
 - **Service jobs are a board, not a table.** Cards must support both drag and
   an explicit move menu — touch has no drag.
 

@@ -30,7 +30,7 @@ export function DemoBanner() {
   return (
     <div
       data-demo
-      className="bg-accent/10 text-accent text-2xs hairline-b px-4 py-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1"
+      className="no-print bg-accent/10 text-accent text-2xs hairline-b px-4 py-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1"
     >
       <span className="font-medium">{t("demo.banner")}</span>
       <span className="flex flex-wrap items-center justify-center gap-1.5">

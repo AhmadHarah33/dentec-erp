@@ -339,3 +339,27 @@ never `=== "tr"` for "not Arabic". Digits in strings are Latin (`12
 ## Verify before reporting done
 
 Run `npx tsc --noEmit` from the repo root. It must be silent.
+
+## Money, papers, settings and the bell
+
+- **The dollar is the main currency** and is fixed once any amount is stored (`hasMoneyRecords`). Every
+  document and payment keeps the rate it was written at. Rates are edited with `RatesForm` only.
+- **Levels include `own` and the question `draft`** (`permissions.ts`). A technician writes quotes and draft
+  invoices and opens only their own; open a document with `opensDocument`, never with `can(…, "view")` alone.
+- **Cash box** (`src/lib/cash.ts`): the balance is worked out from cash payments, cash expenses and
+  `cashEntries`. A count is an entry holding the difference, never an edit of a balance.
+- **Quick money entry** goes through the windows in `money-windows.tsx`; `Figures` shows totals above a list
+  and `Choice` replaces a menu of up to about eight options.
+- **Documents**: `DocumentEditor` writes invoices, quotes and orders; `DocumentLines` shows them;
+  `PrintButton` opens `/print/<kind>/<id>`, the page the PDF is made from. Never print a detail page.
+- **Customers and suppliers**: `PartyActions` holds the buttons, `LedgerCard` the running account
+  (`src/lib/statement.ts`).
+- **Every list exports to Excel** through `DataTable` (`exportName`). A column holding a code needs `excel`.
+- **Settings** are one page per subject under `settings/layout.tsx`. `SettingsForm` sends only what changed.
+- **Audit log in words**: `src/lib/audit-words.ts`. A new stored field needs a name there
+  (`audit.field.<key>` or `label.<key>`), or its changes are not shown.
+- **The bell** (`src/lib/bell.ts`) is read from the audit log and says what *happened*; how things stand now
+  belongs on the dashboard. Each event decides which roles may hear it.
+- **Today is Syria's today**: use `today()`, `dayOf()` and `timeOf()` from `dates.ts`. The server runs on UTC.
+- **Arabic is everyday Syrian** and says زبون, مورّد, طلب شراء, بطاقة صيانة. The `print.`, `statement.` and
+  `mail.` keys stay formal: they leave the company.

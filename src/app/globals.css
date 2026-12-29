@@ -483,7 +483,25 @@
   margin: 14mm;
 }
 
+/* A year in months is wider than it is tall. */
+@page wide {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
 @media print {
+  main:has(.print-wide) {
+    page: wide;
+  }
+  .print-wide table {
+    font-size: 8pt;
+  }
+  .print-wide :is(th, td) {
+    height: 8mm;
+    padding-inline: 1mm;
+    min-width: 0;
+  }
+
   .no-print {
     display: none !important;
   }

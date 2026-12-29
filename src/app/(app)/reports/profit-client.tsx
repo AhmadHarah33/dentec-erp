@@ -60,7 +60,7 @@ export function ProfitClient({
     ).catch(() => toast(t("msg.error"), "danger"));
 
   return (
-    <>
+    <div className="print-wide">
       <Figures
         items={[
           { label: t("report.pl.sales"), value: whole(total("sales")) },
@@ -92,7 +92,7 @@ export function ProfitClient({
         </Button>
       </div>
 
-      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("report.profit")}>
+      <div className="overflow-x-auto print:overflow-visible" tabIndex={0} role="region" aria-label={t("report.profit")}>
         <table className="w-full text-xs">
           <thead>
             <tr className="hairline-b text-2xs text-muted">
@@ -136,6 +136,6 @@ export function ProfitClient({
         </table>
       </div>
       <p className="text-2xs text-muted mt-4 max-w-prose">{t("report.pl.note", { c: t(`cur.${currency}`) })}</p>
-    </>
+    </div>
   );
 }

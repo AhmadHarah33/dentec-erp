@@ -304,7 +304,7 @@ const ar = {
   "move.return": "مرتجع",
 
   /* Payment methods ----------------------------------------------- */
-  "method.cash": "كاش",
+  "method.cash": "نقدي",
   "method.bank": "حوالة بنكية",
   "method.cheque": "شيك",
   "method.card": "بطاقة",
@@ -670,11 +670,11 @@ const ar = {
   "print.signature": "التوقيع والختم",
 
   /* Billing region and e-transformation ---------------------------- */
-  "billing.region": "وين الزبون؟",
+  "billing.region": "بلد الفاتورة",
   "billing.region.TR": "تركيا",
   "billing.region.SY": "سوريا",
   "billing.profileTR": "معلومات الضريبة بتركيا",
-  "billing.profileSY": "معلومات التصدير لسوريا",
+  "billing.profileSY": "بيانات التصدير",
   "billing.taxIdKind": "نوع الرقم",
   "billing.vkn": "رقم ضريبي (VKN)",
   "billing.tckn": "رقم هوية (T.C. Kimlik)",

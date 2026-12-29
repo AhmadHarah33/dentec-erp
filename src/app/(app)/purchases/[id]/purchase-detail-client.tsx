@@ -14,6 +14,7 @@ import { DetailRow, PageHeader } from "@/components/ui/page";
 import { Badge, Card, CardHeader, Num, NumberInput, Button, LinkButton } from "@/components/ui/primitives";
 import { Confirm, Modal } from "@/components/ui/modal";
 import { round2 } from "@/lib/money";
+import { PrintButton } from "@/components/app/print-button";
 import { DownloadPdfButton } from "@/components/app/download-pdf";
 import { useToast } from "@/components/ui/toast";
 import { DocumentLines } from "@/components/app/document-lines";
@@ -134,6 +135,7 @@ export function PurchaseDetailClient({
         badge={<Badge tone={PURCHASE_TONE[order.status]}>{t(purchaseKey(order.status))}</Badge>}
         actions={
           <>
+            <PrintButton kind="purchase" id={order.id} />
             <DownloadPdfButton kind="purchases" id={order.id} />
             {canDelete && (
               <Button variant="danger" onClick={() => setDeleteOpen(true)} disabled={pending}>
