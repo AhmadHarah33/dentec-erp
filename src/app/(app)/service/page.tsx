@@ -1,4 +1,6 @@
 import { snapshot } from "@/lib/data/repository";
+import { jobArrivals } from "@/lib/audit";
+import type { ServiceJob } from "@/lib/data/types";
 import { getI18n } from "@/lib/i18n/server";
 import { jobContext } from "@/lib/service-context";
 import { ServiceClient } from "./service-client";
@@ -9,9 +11,13 @@ export default async function ServicePage() {
   const { locale } = await getI18n();
   const db = await snapshot();
 
-  // Oldest first inside a column: the job that has waited longest sits on top,
-  // which is the order the workshop should clear them in.
-  const jobs = [...db.serviceJobs].sort((a, b) => (a.date > b.date ? 1 : -1));
+  // Newest arrival first inside a column: a card that is moved goes to the top
+  // of its new stage, for everyone. A job from before the log counts from its date.
+  const arrivals = await jobArrivals();
+  const since = (j: ServiceJob) => arrivals[j.id] ?? j.date;
+  const jobs = [...db.serviceJobs].sort(
+    (a, b) => since(b).localeCompare(since(a)) || b.date.localeCompare(a.date),
+  );
 
   return <ServiceClient jobs={jobs} context={jobContext(db, member.role, jobs)} locale={locale} />;
 }

@@ -35,7 +35,7 @@ const DRAG_THRESHOLD = 6;
 const VELOCITY_WINDOW_MS = 100;
 /** Within this distance of the board's edge, a dragged card scrolls it. */
 const EDGE = 72;
-const SLIDE = { duration: 220, easing: "cubic-bezier(0.22, 0.8, 0.28, 1)" };
+const SLIDE = { duration: 340, easing: "cubic-bezier(0.22, 0.8, 0.28, 1)" };
 
 type Sample = { x: number; y: number; t: number };
 
@@ -53,6 +53,12 @@ type Drag = {
   ghost: HTMLElement | null;
   samples: Sample[];
   frame: number;
+  /** Where the copy is, which trails the pointer slightly, and how it leans. */
+  dx: number;
+  dy: number;
+  tilt: number;
+  scale: number;
+  last: number;
 };
 
 function velocityFromSamples(samples: Sample[]): { vx: number; vy: number } {
@@ -68,8 +74,8 @@ function velocityFromSamples(samples: Sample[]): { vx: number; vy: number } {
 
 /**
  * Repairs as columns by stage. Click a card to open it, drag it to move it.
- * While a card is held, a gap opens exactly where it would land and the other
- * cards slide aside for it.
+ * A moved card goes to the top of its new column: while it is held, a gap opens
+ * there and the other cards slide down for it.
  */
 export function ServiceBoard({
   jobs,
@@ -108,7 +114,7 @@ export function ServiceBoard({
   const cardRefs = useRef(new Map<string, HTMLElement>());
   const drag = useRef<Drag | null>(null);
   const stop = useRef<(() => void) | null>(null);
-  const landing = useRef<{ id: string; ghost: HTMLElement; vx: number; vy: number } | null>(null);
+  const landing = useRef<{ id: string; ghost: HTMLElement; vx: number; vy: number; tilt: number; scale: number } | null>(null);
   /** Set while a finished drag's click is still on its way. */
   const swallowClick = useRef(false);
   const places = useRef(new Map<string, { status: ServiceStatus; top: number }>());
@@ -123,21 +129,6 @@ export function ServiceBoard({
     },
     [],
   );
-
-  // Opening a card narrows the board; keep that card in sight.
-  useEffect(() => {
-    if (!openId) return;
-    const timer = setTimeout(
-      () =>
-        cardRefs.current.get(openId)?.scrollIntoView({
-          block: "nearest",
-          inline: "nearest",
-          behavior: prefersReducedMotion() ? "auto" : "smooth",
-        }),
-      200, // after the board has finished narrowing
-    );
-    return () => clearTimeout(timer);
-  }, [openId]);
 
   function columnAt(x: number): ServiceStatus | null {
     for (const status of columns) {
@@ -163,6 +154,11 @@ export function ServiceBoard({
       ghost: null,
       samples: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }],
       frame: 0,
+      dx: 0,
+      dy: 0,
+      tilt: 0,
+      scale: 1,
+      last: 0,
     };
     const onMovePointer = (ev: PointerEvent) => handlePointerMove(ev);
     const onUp = (ev: PointerEvent) => ev.pointerId === drag.current?.pointerId && finish(true);
@@ -204,22 +200,37 @@ export function ServiceBoard({
       zIndex: "60",
       pointerEvents: "none",
       willChange: "transform",
-      boxShadow: "var(--shadow-pop)",
+      transition: "box-shadow 200ms ease-out",
     });
     document.body.append(ghost);
+    void ghost.offsetWidth; // so the shadow grows from the card's own
+    ghost.style.boxShadow = "var(--shadow-lift)";
     d.ghost = ghost;
     document.documentElement.style.cursor = "grabbing";
     setDragging(d.id);
     setOver(d.from);
+    d.last = performance.now();
     d.frame = requestAnimationFrame(follow);
   }
 
   /** Once a frame: keep the copy on the pointer, and scroll near an edge. */
-  function follow() {
+  function follow(now: number) {
     const d = drag.current;
     const board = boardRef.current;
     if (!d?.ghost || !board) return;
-    d.ghost.style.transform = `translate(${d.x - d.startX}px, ${d.y - d.startY}px) rotate(1.5deg)`;
+    // Close most of the gap to the pointer each frame, by elapsed time so it
+    // feels the same on any screen. It leans into the direction it travels.
+    const dt = Math.min(Math.max(now - d.last, 0), 64);
+    d.last = now;
+    const still = prefersReducedMotion();
+    const ease = (ms: number) => (still ? 1 : 1 - Math.exp(-dt / ms));
+    const stepX = (d.x - d.startX - d.dx) * ease(42);
+    d.dx += stepX;
+    d.dy += (d.y - d.startY - d.dy) * ease(42);
+    const lean = still || !dt ? 0 : Math.max(-4, Math.min(4, (stepX / dt) * 2.4));
+    d.tilt += (lean - d.tilt) * ease(90);
+    d.scale += ((still ? 1 : 1.025) - d.scale) * ease(70);
+    d.ghost.style.transform = `translate(${d.dx}px, ${d.dy}px) rotate(${d.tilt}deg) scale(${d.scale})`;
     const r = board.getBoundingClientRect();
     const past = d.x < r.left + EDGE ? d.x - r.left - EDGE : d.x > r.right - EDGE ? d.x - r.right + EDGE : 0;
     if (past) board.scrollLeft += Math.max(-1, Math.min(1, past / EDGE)) * 14;
@@ -251,7 +262,7 @@ export function ServiceBoard({
     const resting = performance.now() - d.samples[d.samples.length - 1].t > VELOCITY_WINDOW_MS;
     const { vx, vy } = resting ? { vx: 0, vy: 0 } : velocityFromSamples(d.samples);
     const target = drop ? (columnAt(d.x + project(vx)) ?? columnAt(d.x)) : null;
-    landing.current = { id: d.id, ghost: d.ghost, vx, vy };
+    landing.current = { id: d.id, ghost: d.ghost, vx, vy, tilt: d.tilt, scale: d.scale };
     setDragging(null);
     setOver(null);
     if (target && target !== d.from) onMove(d.id, target);
@@ -263,20 +274,22 @@ export function ServiceBoard({
     const land = landing.current;
     if (!land || dragging) return;
     landing.current = null;
-    const { ghost, vx, vy } = land;
+    const { ghost, vx, vy, tilt, scale } = land;
     const el = cardRefs.current.get(land.id);
     if (!el || prefersReducedMotion()) {
       ghost.remove();
       return;
     }
     const slot = el.getBoundingClientRect();
+    ghost.style.transition = "box-shadow 380ms ease-out";
+    ghost.style.boxShadow = "var(--shadow-card)";
     const at = new DOMMatrixReadOnly(getComputedStyle(ghost).transform);
     let x = parseFloat(ghost.style.left) + at.m41;
     let y = parseFloat(ghost.style.top) + at.m42;
     ghost.style.left = "0";
     ghost.style.top = "0";
     el.style.visibility = "hidden";
-    // The tilt eases out with the distance still to go.
+    // It straightens and settles with the distance still to go.
     const start = Math.max(1, Math.hypot(x - slot.left, y - slot.top));
     let near = 0;
     let done = false;
@@ -291,32 +304,41 @@ export function ServiceBoard({
     const paint = () => {
       if (done) return;
       const left = Math.hypot(x - slot.left, y - slot.top);
-      ghost.style.transform = `translate(${x}px, ${y}px) rotate(${1.5 * Math.min(1, left / start)}deg)`;
+      const togo = Math.min(1, left / start);
+      ghost.style.transform = `translate(${x}px, ${y}px) rotate(${tilt * togo}deg) scale(${1 + (scale - 1) * togo})`;
       // A spring creeps for a long time after it looks still. Two paints this
       // close mean it has arrived, and the card can be picked up again.
       near = left < 0.75 ? near + 1 : 0;
       if (near > 3) settle();
     };
     paint();
-    const spring = { response: 0.24, onSettle: () => paint() };
+    const spring = { response: 0.42, onSettle: () => paint() };
     cancel.push(
       animateSpring({ ...spring, from: x, to: slot.left, velocity: vx, onUpdate: (v) => ((x = v), paint()) }),
       animateSpring({ ...spring, from: y, to: slot.top, velocity: vy, onUpdate: (v) => ((y = v), paint()) }),
     );
   }, [dragging, jobs]);
 
+  // Where every card sits right now: the held one is already in the column it
+  // is over, at the top, which is exactly where it will be once it is dropped.
+  const held = dragging ? jobs.find((j) => j.id === dragging) : undefined;
+  const arranged =
+    held && over && over !== held.status
+      ? [{ ...held, status: over }, ...jobs.filter((j) => j.id !== held.id)]
+      : jobs;
+
   // Every other card slides from where it was to where it now is. Positions
   // are layout offsets, so scrolling and running animations do not skew them.
   useLayoutEffect(() => {
     const still = prefersReducedMotion();
     const next = new Map<string, { status: ServiceStatus; top: number }>();
-    for (const job of jobs) {
+    for (const job of arranged) {
       const el = cardRefs.current.get(job.id);
       if (!el) continue;
       const now = { status: job.status, top: el.offsetTop };
       next.set(job.id, now);
       const was = places.current.get(job.id);
-      if (!was || still || el.style.visibility === "hidden") continue;
+      if (!was || still || job.id === dragging || el.style.visibility === "hidden") continue;
       const wasColumn = columnRefs.current.get(was.status);
       const nowColumn = columnRefs.current.get(now.status);
       let dx = wasColumn && nowColumn ? wasColumn.offsetLeft - nowColumn.offsetLeft : 0;
@@ -327,12 +349,18 @@ export function ServiceBoard({
       dx += seen.m41;
       dy += seen.m42;
       for (const a of el.getAnimations()) if (a.id === "slide") a.cancel();
-      el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { ...SLIDE, id: "slide" });
+      // One that changes column passes over the others on its way.
+      const zIndex = was.status === now.status ? "auto" : "5";
+      el.animate(
+        [
+          { transform: `translate(${dx}px, ${dy}px)`, zIndex },
+          { transform: "none", zIndex },
+        ],
+        { ...SLIDE, id: "slide" },
+      );
     }
     places.current = next;
-  }, [jobs, over, dragging, showDelivered]);
-
-  const held = dragging ? jobs.find((j) => j.id === dragging) : undefined;
+  });
 
   return (
     <div
@@ -343,12 +371,9 @@ export function ServiceBoard({
         "[scrollbar-width:thin]",
       )}
     >
-      <div className={cn("relative flex gap-3 items-start", !dragging && "snap-x snap-mandatory lg:snap-none")}>
+      <div className={cn("relative flex gap-3 items-start", dragging ? "[&_article]:pointer-events-none" : "snap-x snap-mandatory lg:snap-none")}>
         {columns.map((status) => {
-          const cards = jobs.filter((j) => j.status === status);
-          // The held card's future neighbours make room at its real position.
-          const incoming = held && over === status && held.status !== status;
-          const rows = incoming ? jobs.filter((j) => j.status === status || j.id === held.id) : cards;
+          const cards = arranged.filter((j) => j.status === status);
           return (
             <section
               key={status}
@@ -383,15 +408,7 @@ export function ServiceBoard({
               {/* Tall even when empty: a stage with no cards still has to be a
                   target big enough to aim a dragged one at. */}
               <div className="px-2 pb-2 flex flex-col gap-2 min-h-32 xl:min-h-[max(260px,calc(100dvh-23rem))]">
-                {rows.map((job) =>
-                  incoming && job.id === held.id ? (
-                    <div
-                      key="slot"
-                      aria-hidden="true"
-                      style={{ height: cardRefs.current.get(held.id)?.offsetHeight }}
-                      className="shrink-0 rounded-md bg-ink/5"
-                    />
-                  ) : (
+                {cards.map((job) => (
                     <JobCard
                       key={job.id}
                       job={job}
@@ -414,8 +431,7 @@ export function ServiceBoard({
                       }}
                       onMove={(s) => onMove(job.id, s)}
                     />
-                  ),
-                )}
+                ))}
                 {onNew && status !== "delivered" && (
                   <button
                     type="button"
@@ -475,7 +491,8 @@ function JobCard({
         "border shadow-card transition-[background-color,border-color,opacity] duration-[var(--dur-swift)]",
         open ? "border-accent ring-1 ring-accent" : "border-line",
         !open && "hover:bg-[color-mix(in_srgb,var(--color-surface)_96%,var(--color-ink))]",
-        held && "opacity-35",
+        // The gap a held card will drop into.
+        held && "anim-fade border-transparent! bg-ink/[0.045]! shadow-none! [&>*]:invisible",
       )}
     >
       <div className={cn("min-w-0", !readOnly && "pe-7 lg:pe-0")}>

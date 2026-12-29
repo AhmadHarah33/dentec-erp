@@ -264,6 +264,20 @@ async function main() {
     t("and nothing more can be paid", (await pay(1)).ok === false);
   }
 
+  console.log("\nBoard order");
+  {
+    const { jobArrivals } = await import("@/lib/audit");
+    as("owner");
+    const job = (await getDb()).serviceJobs.find((j) => j.status !== "in_progress" && !j.invoiceId)!;
+    const service = await import("@/app/actions/service");
+    const before = (await jobArrivals())[job.id] ?? "";
+    await service.updateJob(job.id, { notes: "order check" });
+    t("editing a note does not move a card up", ((await jobArrivals())[job.id] ?? "") === before);
+    await service.updateJob(job.id, { status: "in_progress" });
+    const all = await jobArrivals();
+    t("changing stage makes it the newest arrival", all[job.id] > before && Object.values(all).every((at) => at <= all[job.id]));
+  }
+
   console.log("\nSettings");
   {
     t("a valid settings patch is saved", (await admin.updateSettings({ companyName: "Dentec Test" })).ok);

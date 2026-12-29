@@ -90,7 +90,7 @@ const EDITABLE = cn(VALUE, "hover:bg-sunken data-[state=open]:bg-sunken transiti
 
 /**
  * A repair card, opened. Every value is edited where it is read and saves
- * itself. The same component is the side panel on the board, the full page,
+ * itself. The same component is the floating window over the board, the full page,
  * and a new card before it exists.
  */
 export function JobDetails({
@@ -236,7 +236,7 @@ export function JobDetails({
         </div>
       )}
 
-      <dl className="flex flex-col gap-0.5">
+      <dl className="grid gap-y-0.5 sm:grid-cols-2 sm:gap-x-8">
         <Property icon={IconLoader} label={t("label.status")}>
           <Picker
             label={t("label.status")}
@@ -595,7 +595,7 @@ function Property({
   children: ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[8.5rem_minmax(0,1fr)] sm:grid-cols-[11rem_minmax(0,1fr)] items-start">
+    <div className="grid grid-cols-[8.5rem_minmax(0,1fr)] items-start">
       <dt className="flex items-center gap-2 min-h-11 md:min-h-9 text-xs text-muted">
         <Icon size={17} className="shrink-0" />
         <span className="truncate">{label}</span>

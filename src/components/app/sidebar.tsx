@@ -31,7 +31,7 @@ export function NavList({ onNavigate }: { onNavigate?: () => void }) {
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "flex items-center gap-2.5 h-12 lg:h-10 px-2.5 rounded-sm text-xs font-medium transition-colors duration-[var(--dur-swift)]",
-                    active ? "bg-press text-ink font-semibold" : "text-muted hover:text-ink hover:bg-press/60",
+                    active ? "bg-cream text-ink font-semibold" : "text-muted hover:text-ink hover:bg-cream/60",
                   )}
                 >
                   <item.icon size={20} className="shrink-0" />
@@ -73,7 +73,7 @@ export function Brand({ className }: { className?: string }) {
 export function Sidebar() {
   const t = useT();
   return (
-    <aside className="hidden lg:flex flex-col w-60 shrink-0 bg-sunken border-e border-line h-dvh sticky top-0 no-print">
+    <aside className="hidden lg:flex flex-col w-60 shrink-0 bg-rail shadow-rail h-dvh sticky top-0 z-10 no-print">
       <div className="flex items-center gap-1.5 p-2.5 pt-3.5">
         <button
           type="button"

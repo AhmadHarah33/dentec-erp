@@ -27,6 +27,8 @@ interface DemoState {
   loading: Promise<Database> | null;
   /** Writes run one at a time, like the advisory lock in the real store. */
   queue: Promise<unknown>;
+  /** Job id → when it last changed stage. The real store reads this from the audit log. */
+  arrivals?: Record<string, string>;
 }
 
 const KEY = Symbol.for("dentec.demo-store");
@@ -73,9 +75,15 @@ export async function demoMutate<T>(fn: (db: Database) => T | Promise<T>): Promi
     // A callback that threw never gets here, so nothing half-written is kept.
     const next = { ...current } as Record<string, unknown>;
     for (const name of touched()) next[name] = (draft as unknown as Record<string, unknown>)[name];
+    const before = new Map(current.serviceJobs.map((j) => [j.id, j.status]));
+    for (const job of (next as unknown as Database).serviceJobs) {
+      if (before.get(job.id) !== job.status) (state.arrivals ??= {})[job.id] = new Date().toISOString();
+    }
     state.db = next as unknown as Database;
     return result;
   });
   state.queue = run.catch(() => undefined);
   return run;
 }
+
+export const demoJobArrivals = (): Record<string, string> => state.arrivals ?? {};

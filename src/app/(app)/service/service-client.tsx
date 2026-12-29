@@ -18,9 +18,9 @@ import { IconBoard, IconList, IconMaximize, IconPlus, IconTrash } from "@/compon
 import { useOpenFromUrl } from "@/lib/use-open-from-url";
 import { Button, Num, Segmented, Select } from "@/components/ui/primitives";
 import { Confirm } from "@/components/ui/modal";
-import { Drawer } from "@/components/ui/drawer";
+import { RecordWindow } from "@/components/ui/record-window";
 import { ServiceBoard } from "@/components/app/service-board";
-import { JobDetails, useJobs } from "@/components/app/job-details";
+import { JobDetails, useJobs, type JobPatch } from "@/components/app/job-details";
 import { useToast } from "@/components/ui/toast";
 import { useCan, useMember } from "@/components/app/member-context";
 
@@ -74,13 +74,28 @@ export function ServiceClient({
   const member = useMember();
   const toast = useToast();
   const { customers, users, shortages } = context;
-  const { view: jobs, save, saving } = useJobs(saved);
+  const { view, save: saveJobPatch, saving } = useJobs(saved);
+  // Cards moved just now, newest last. A moved card goes to the top of its new
+  // column at once; the server sorts it there too when the change arrives. It
+  // counts only while the job is in that stage, so a refused move leaves no trace.
+  const [moved, setMoved] = useState<{ id: string; status: ServiceStatus }[]>([]);
+  const jobs = useMemo(() => {
+    const rank = (j: ServiceJob) => moved.findIndex((m) => m.id === j.id && m.status === j.status);
+    return moved.length ? [...view].sort((a, b) => rank(b) - rank(a)) : view;
+  }, [view, moved]);
+  const save = (id: string, patch: JobPatch) => {
+    const { status } = patch;
+    if (status && status !== jobs.find((j) => j.id === id)?.status) {
+      setMoved((m) => [...m.filter((x) => x.id !== id), { id, status }]);
+    }
+    saveJobPatch(id, patch);
+  };
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState("");
   const [technicianFilter, setTechnicianFilter] = useState("");
   const [whose, setWhose] = useState<"all" | "mine">("all");
   const [onlyShort, setOnlyShort] = useState(false);
-  const [view, setView] = useState<"board" | "list">("board");
+  const [layout, setLayout] = useState<"board" | "list">("board");
   const [showDelivered, setShowDelivered] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -229,7 +244,7 @@ export function ServiceClient({
   }));
 
   const viewSwitch = (["board", "list"] as const).map((v) => (
-    <IconButton key={v} label={t(`service.${v}`)} active={view === v} onClick={() => setView(v)}>
+    <IconButton key={v} label={t(`service.${v}`)} active={layout === v} onClick={() => setLayout(v)}>
       {v === "board" ? <IconBoard size={20} /> : <IconList size={20} />}
     </IconButton>
   ));
@@ -305,7 +320,7 @@ export function ServiceClient({
         }
       />
 
-      {view === "board" ? (
+      {layout === "board" ? (
         <ServiceBoard
           jobs={filtered}
           customers={customers}
@@ -334,8 +349,7 @@ export function ServiceClient({
       )}
 
       {/* The open card, or a new one ------------------------------ */}
-      <Drawer
-        record
+      <RecordWindow
         open={drafting || Boolean(openJob)}
         onClose={close}
         title={drafting ? t("page.service.new") : (openJob?.number ?? "")}
@@ -400,7 +414,7 @@ export function ServiceClient({
             />
           )
         )}
-      </Drawer>
+      </RecordWindow>
 
       <Confirm
         open={confirmDelete}

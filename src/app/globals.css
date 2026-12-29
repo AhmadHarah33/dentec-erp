@@ -11,6 +11,10 @@
   --color-surface: #ffffff;
   --color-sunken: #f6f5f3;
   --color-press: #e8e6e1;
+  /* The sidebar: white paper with a breath of cream, and the cream itself
+     for the page you are on. */
+  --color-rail: #fffefc;
+  --color-cream: #f6f2e9;
   --color-line: #edece9;
   --color-line-strong: #d8d6d1;
   --color-ink: #2f2e2b;
@@ -55,6 +59,12 @@
   --shadow-card: 0 1px 2px rgba(15, 15, 15, 0.04);
   --shadow-pop: 0 4px 14px rgba(15, 15, 15, 0.09), 0 1px 3px rgba(15, 15, 15, 0.06);
   --shadow-modal: 0 18px 48px rgba(15, 15, 15, 0.2);
+  /* A card in the hand, and a window floating over the page: wide and soft. */
+  --shadow-lift: 0 14px 30px -8px rgba(47, 42, 30, 0.2), 0 3px 8px rgba(47, 42, 30, 0.06);
+  --shadow-window: 0 28px 70px -16px rgba(47, 42, 30, 0.26), 0 6px 20px rgba(47, 42, 30, 0.07);
+  /* Divides the sidebar from the page in place of a line. Same on both sides,
+     so it works in either reading direction. */
+  --shadow-rail: 0 0 26px rgba(47, 42, 30, 0.08), 0 0 3px rgba(47, 42, 30, 0.05);
 
   /* Inter carries Latin and digits; it has no Arabic, so Arabic falls through. */
   --font-sans: var(--font-inter), var(--font-plex-arabic), system-ui, sans-serif;
@@ -105,6 +115,33 @@
   }
 }
 
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* A floating record grows out of the card that opened it. */
+@keyframes window-in {
+  from {
+    opacity: 0;
+    transform: scale(0.93);
+  }
+}
+
+@keyframes window-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+
 @keyframes pop-in {
   from {
     opacity: 0;
@@ -149,6 +186,22 @@
 
 @utility anim-fade {
   animation: fade-in var(--dur-swift) var(--ease-settle) both;
+}
+
+@utility anim-fade-out {
+  animation: fade-out var(--dur-swift) ease-out both;
+}
+
+@utility anim-window {
+  animation: window-in var(--dur-glide) var(--ease-settle) both;
+}
+
+@utility anim-window-out {
+  animation: window-out var(--dur-swift) ease-out both;
+}
+
+@utility anim-sheet-out {
+  animation: sheet-down var(--dur-swift) ease-in both;
 }
 
 /* Menus and popovers: they belong to the control that opened them. */

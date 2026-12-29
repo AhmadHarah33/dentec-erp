@@ -106,9 +106,11 @@ There is deliberately no `href`: rows open a drawer, never a page.
 to edit.** A list row opens a read-only drawer over the list (`onRowClick` on
 `DataTable`, not `href`), so filters and scroll position survive a look-up;
 editing is the one thing that navigates. Side panel from `sm` up, bottom sheet
-below it. Do not put form fields in a drawer. The one exception is `record`: a
-wide panel for a record that is edited value by value in place (repair cards),
-where each value saves itself and there is no Save button.
+below it. Do not put form fields in a drawer.
+
+`@/components/ui/record-window` — `RecordWindow`: a floating window for a record
+that is edited value by value in place (repair cards), where each value saves
+itself and there is no Save button. A sheet on a phone.
 
 `@/components/ui/picker` — `Picker`: a searchable menu that opens on the value
 itself (Radix Popover + cmdk). For editing a property in place; forms keep
@@ -212,10 +214,12 @@ left-align them away from their labels.
 `@/components/app/service-board` renders jobs as columns by stage. Cards are
 draggable on a pointer device and every card also carries an explicit move
 menu, because touch has no drag — any board you add needs both. Clicking a card
-opens `JobDetails` in the side panel; the same component is the full page
+opens `JobDetails` in a floating window; the same component is the full page
 (`/service/[id]`) and a new card. Save through `useJobs().save(id, patch)`,
 which calls `updateJob` with **only the changed fields**, never the whole job,
-so two people can edit one card. `delivered` is
+so two people can edit one card. Newest arrival
+sits on top of a column: `jobArrivals()` reads when each job last changed stage
+from the audit log, so a moved card is on top for everyone. `delivered` is
 not a column: a column that only grows is a column nobody reads.
 
 Two workflows live in `src/app/actions/service-workflow.ts`:
