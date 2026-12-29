@@ -6,6 +6,7 @@ import type { Database, ServiceJob, ServiceStatus } from "@/lib/data/types";
 import { buildStockIndex, onHand } from "@/lib/stock";
 import { guard } from "@/lib/auth/server";
 import { jobInput, jobPatch, SERVICE_STATUSES, type JobFields, type PartInput } from "@/lib/inputs";
+import { mergeCustom, type JobChange } from "@/lib/job-template";
 import { oneOf, parse } from "@/lib/validate";
 import { attempt, fail, ok, STOCK_PATHS, type Result } from "./shared";
 
@@ -113,7 +114,7 @@ async function saveJobImpl(id: string | null, input: JobInput): Promise<Result<s
  * time, so two people working on the same job never write back each other's
  * stale copy of the rest of it.
  */
-async function updateJobImpl(id: string, patch: Partial<JobInput>): Promise<Result<string>> {
+async function updateJobImpl(id: string, patch: JobChange): Promise<Result<string>> {
   const gate = await guard("service", "edit");
   if (!gate.ok) return gate;
   const named = parse(() => jobPatch(patch));
@@ -122,7 +123,11 @@ async function updateJobImpl(id: string, patch: Partial<JobInput>): Promise<Resu
   const outcome = await transaction((db, h): Result<string> => {
     const row = db.serviceJobs.find((j) => j.id === id);
     if (!row) return fail("msg.error", "not-found");
-    const merged = { ...row, ...named.data };
+    const merged = {
+      ...row,
+      ...named.data,
+      ...(named.data.custom ? { custom: mergeCustom(row.custom, named.data.custom as JobChange["custom"]) } : {}),
+    };
     // A machine belongs to its owner: another customer means another machine.
     if (named.data.customerId !== undefined && named.data.unitId === undefined && merged.unitId) {
       const unit = db.units.find((u) => u.id === merged.unitId);

@@ -50,3 +50,10 @@ export type Translator = (
 export function translatorFor(locale: Locale): Translator {
   return (key, vars) => translate(locale, key, vars);
 }
+
+/** Company wording that replaces a dictionary entry in every language. */
+export type Names = Partial<Record<MessageKey, string>>;
+
+export function withNames(t: Translator, names?: Names): Translator {
+  return names ? (key, vars) => names[key] ?? t(key, vars) : t;
+}

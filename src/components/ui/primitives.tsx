@@ -16,14 +16,14 @@ type ButtonVariant = "primary" | "default" | "ghost" | "danger";
 type ButtonSize = "sm" | "md";
 
 const BUTTON_BASE =
-  "inline-flex items-center justify-center gap-2 rounded-sm border font-semibold " +
+  "inline-flex items-center justify-center gap-2 rounded-btn border font-semibold " +
   "transition-[background-color,border-color,color,transform] duration-[var(--dur-swift)] select-none whitespace-nowrap " +
   "active:scale-[0.97] disabled:opacity-40 disabled:pointer-events-none disabled:active:scale-100";
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary:
     "bg-accent text-white border-accent hover:bg-accent-strong hover:border-accent-strong",
-  default: "bg-surface text-ink border-line-strong hover:bg-sunken",
+  default: "bg-surface text-ink border-line-strong/70 shadow-card hover:bg-sunken",
   ghost: "bg-transparent text-muted border-transparent hover:bg-sunken hover:text-ink",
   danger: "bg-surface text-danger border-line hover:bg-danger-soft hover:border-danger",
 };
@@ -161,7 +161,7 @@ export type Tone = "neutral" | "accent" | "success" | "danger" | "warn" | "progr
 
 const TONES: Record<Tone, string> = {
   neutral: "bg-press text-ink",
-  accent: "bg-accent-soft text-accent",
+  accent: "bg-info-soft text-info",
   success: "bg-success-soft text-success",
   danger: "bg-danger-soft text-danger",
   warn: "bg-warn-soft text-warn",

@@ -237,6 +237,13 @@ async function main() {
     t("a one-field edit cannot touch server-owned fields", after.number === row.number && !after.invoiceId && !after.closedAt);
     t("a one-field edit cannot remove a consumed part", !(await service.updateJob(job, { parts: [] })).ok);
     t("the fault cannot be emptied", !(await service.updateJob(job, { reportedFault: " " })).ok);
+    await Promise.all([service.updateJob(job, { custom: { x_aaaa: "red" } }), service.updateJob(job, { custom: { x_bbbb: 4 } }), service.updateJob(job, { custom: { x_cccc: true } })]);
+    let own = (await getDb()).serviceJobs.find((j) => j.id === job)!.custom;
+    t("the owner's own fields are stored, and saving one keeps the others", own?.x_aaaa === "red" && own?.x_bbbb === 4 && own?.x_cccc === true, JSON.stringify(own));
+    ok(await service.updateJob(job, { custom: { x_aaaa: null } }));
+    own = (await getDb()).serviceJobs.find((j) => j.id === job)!.custom;
+    t("a cleared field is removed", own !== undefined && !("x_aaaa" in own) && own.x_bbbb === 4);
+    t("a made-up field id is refused", !(await service.updateJob(job, { custom: { evil: 1 } })).ok);
     ok(await service.updateJob(job, { status: "delivered" }));
     t("delivering a job closes it", Boolean((await getDb()).serviceJobs.find((j) => j.id === job)!.closedAt));
     as("viewer");
@@ -283,6 +290,30 @@ async function main() {
     t("a valid settings patch is saved", (await admin.updateSettings({ companyName: "Dentec Test" })).ok);
     t("extra keys are ignored, not stored", (await admin.updateSettings({ companyName: "Dentec Test", updatedAt: "1999", evil: "x" } as never)).ok &&
       !("evil" in (await getDb()).settings));
+  }
+
+  console.log("\nCard template, colour, customers");
+  {
+    as("owner");
+    const card = { title: "What broke?", fields: [{ id: "x_shelf", type: "choice", label: "Shelf", options: ["A", "B"], onCard: true }, { id: "status", hidden: true }], stages: { done: "Ready!" } };
+    t("a card template is saved", (await admin.updateSettings({ jobCard: card } as never)).ok);
+    const saved = (await getDb()).settings.jobCard!;
+    t("the status field cannot be hidden", saved.fields.length === 2 && !saved.fields[1].hidden && saved.stages?.done === "Ready!");
+    t("an unnamed field is refused", !(await admin.updateSettings({ jobCard: { fields: [{ id: "x_abcd", type: "text", label: " " }] } } as never)).ok);
+    t("an unknown field is refused", !(await admin.updateSettings({ jobCard: { fields: [{ id: "evil" }] } } as never)).ok);
+    t("a colour is saved", (await admin.updateSettings({ accent: "#0f766e" })).ok && (await getDb()).settings.accent === "#0f766e");
+    t("anything but a colour is refused", !(await admin.updateSettings({ accent: "red}</" })).ok);
+    as("technician");
+    t("a technician cannot change the template or colour", !(await admin.updateSettings({ jobCard: card } as never)).ok && !(await admin.updateSettings({ accent: "#15803d" })).ok);
+    as("owner");
+    await Promise.all([parties.updateParty("customers", cust, { phone: "111" }), parties.updateParty("customers", cust, { city: "Homs" })]);
+    const c = (await getDb()).customers.find((x) => x.id === cust)!;
+    t("two edits to one customer both stay", c.phone === "111" && c.city === "Homs");
+    t("a customer's name cannot be emptied", !(await parties.updateParty("customers", cust, { name: " " })).ok);
+    const twin = ok(await parties.saveParty("customers", null, partyInput("C9") as never));
+    t("a code already in use is refused", !(await parties.updateParty("customers", twin, { code: "c1" })).ok);
+    as("viewer");
+    t("a viewer cannot edit a customer", !(await parties.updateParty("customers", cust, { city: "x" })).ok);
   }
 
   await closeDb();

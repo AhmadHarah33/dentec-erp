@@ -46,50 +46,96 @@ export function QuickAction({
   href,
   label,
   icon,
+  tone,
 }: {
   href: string;
   label: string;
   icon: ReactNode;
+  /** Colours the glyph, so each button is found by eye. */
+  tone: WaitingTone;
 }) {
   return (
     <Link
       href={href}
-      className="flex flex-col items-center gap-2 py-3 rounded-sm text-2xs font-medium text-center lg:flex-row lg:gap-2.5 lg:h-11 lg:py-0 lg:px-4 lg:text-xs lg:border lg:border-line-strong hover:bg-sunken active:bg-sunken transition-colors duration-[var(--dur-swift)]"
+      className="flex flex-col items-center gap-2 py-3 rounded-btn text-2xs font-medium text-center lg:flex-row lg:gap-2.5 lg:h-11 lg:py-0 lg:px-4 lg:text-xs lg:border lg:border-line-strong/70 lg:shadow-card hover:bg-sunken active:bg-sunken transition-colors duration-[var(--dur-swift)]"
     >
-      {icon}
+      <span
+        className={cn(
+          "grid place-items-center size-12 rounded-btn lg:size-auto lg:bg-transparent",
+          WAITING_TILE[tone],
+        )}
+      >
+        {icon}
+      </span>
       {label}
     </Link>
   );
 }
 
-/** How many of something are waiting, and the button that opens exactly those. */
+export type WaitingTone = "danger" | "warn" | "success" | "info";
+
+const WAITING_TILE: Record<WaitingTone, string> = {
+  danger: "bg-danger-soft text-danger",
+  warn: "bg-warn-soft text-warn",
+  success: "bg-success-soft text-success",
+  info: "bg-info-soft text-info",
+};
+
+/**
+ * One thing that needs doing, told in full: what it is and how many, who or
+ * what it concerns, why it matters now, and the button that opens exactly
+ * those records.
+ */
 export function WaitingRow({
+  icon,
+  tone,
   n,
   label,
+  names,
+  detail,
+  value,
   action,
   href,
-  tone,
 }: {
+  icon: ReactNode;
+  tone: WaitingTone;
   n: number;
   label: string;
+  /** Who or what is waiting, the most pressing first. */
+  names: ReactNode;
+  /** The reason it matters: how late, how many ran out. */
+  detail?: string;
+  /** The money at stake. */
+  value?: string;
   action: string;
   href: string;
-  tone: "danger" | "warn" | "ink";
 }) {
   return (
-    <li className="flex items-center gap-3 min-h-14 py-1.5 hairline-b">
-      <Num
-        className={cn(
-          "w-8 shrink-0 text-center text-xl font-semibold",
-          tone === "danger" ? "text-danger" : tone === "warn" ? "text-warn" : "text-ink",
-        )}
+    <li className="flex items-start sm:items-center gap-3 py-3.5 hairline-b last:border-b-0">
+      <span
+        aria-hidden="true"
+        className={cn("shrink-0 grid place-items-center size-11 rounded-btn", WAITING_TILE[tone])}
       >
-        {n}
-      </Num>
-      <span className="flex-1 min-w-0 text-xs">{label}</span>
-      <LinkButton href={href} size="sm" aria-label={`${action}: ${label}`}>
-        {action}
-      </LinkButton>
+        {icon}
+      </span>
+      <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-6">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            {label}
+            <Num className="grid place-items-center min-w-6 h-6 px-1.5 rounded-full bg-sunken text-2xs text-muted">{n}</Num>
+          </p>
+          <p className="text-xs mt-0.5 sm:truncate">{names}</p>
+          {detail && (
+            <p className={cn("text-2xs mt-0.5", tone === "danger" ? "text-danger" : "text-muted")}>{detail}</p>
+          )}
+        </div>
+        <div className="flex items-center justify-between gap-4 max-sm:mt-2.5">
+          {value && <Num className="text-base font-semibold">{value}</Num>}
+          <LinkButton href={href} size="sm" className="ms-auto min-w-24" aria-label={`${action}: ${label}`}>
+            {action}
+          </LinkButton>
+        </div>
+      </div>
     </li>
   );
 }

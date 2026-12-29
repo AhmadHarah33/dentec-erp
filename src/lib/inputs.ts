@@ -17,6 +17,8 @@ import type {
   Expense,
   InvoiceDocumentType,
   Item,
+  JobCardTemplate,
+  JobField,
   Party,
   Payment,
   Role,
@@ -29,6 +31,8 @@ import type {
   User,
   Warehouse,
 } from "@/lib/data/types";
+import { builtIn, CUSTOM_ID, FIELD_TYPES } from "@/lib/job-template";
+import { isHex } from "@/lib/theme";
 import { arr, bool, date, nullableRef, num, obj, oneOf, optional, ref, str, type Obj } from "./validate";
 
 export const CURRENCIES: readonly CurrencyCode[] = ["USD", "TRY", "SAR", "AED", "EUR", "SYP"];
@@ -380,9 +384,22 @@ export function jobInput(x: unknown): { fields: JobFields; parts: PartInput[] } 
       underWarranty: bool(o.underWarranty ?? false, "underWarranty"),
       notes: text(o, "notes", 5000),
       ...optional(o, "unitId", (v) => str(v, "unitId", 100)),
+      ...optional(o, "custom", customValues),
     },
     parts,
   };
+}
+
+/** Values of the owner's own card fields. Clearing one arrives as null and is dropped by the merge. */
+function customValues(x: unknown): Record<string, string | number | boolean> {
+  const entries = arr(Object.entries(obj(x, "custom")), "custom", 60, (e) => {
+    const [key, value] = e as [string, unknown];
+    if (!CUSTOM_ID.test(key)) obj(null, "custom.key");
+    if (typeof value === "boolean") return [key, value] as const;
+    if (typeof value === "number") return [key, num(value, "custom", { min: -MONEY_MAX, max: MONEY_MAX })] as const;
+    return [key, str(value, "custom", 2000)] as const;
+  });
+  return Object.fromEntries(entries);
 }
 
 const JOB_KEYS = [
@@ -400,6 +417,7 @@ const JOB_KEYS = [
   "notes",
   "unitId",
   "parts",
+  "custom",
 ] as const;
 
 /** The editable keys present in `x`, unchecked: merge them onto the job, then run `jobInput`. */
@@ -421,6 +439,48 @@ export function userInput(x: unknown): Omit<User, "id" | "createdAt" | "updatedA
     role: oneOf(o.role, "role", ROLES_ALL),
     active: bool(o.active, "active"),
   };
+}
+
+function jobCard(x: unknown): JobCardTemplate {
+  const o = obj(x, "jobCard");
+  const fields = arr(o.fields, "jobCard.fields", 60, (f): JobField => {
+    const r = obj(f, "field");
+    const id = str(r.id, "field.id", 40);
+    const own = CUSTOM_ID.test(id);
+    if (!own && !builtIn(id)) obj(null, "field.id");
+    const label = text(r, "label", 60).trim();
+    // A field of the owner's own has no other name to fall back on.
+    if (own && !label) obj(null, "field.label");
+    return {
+      id,
+      ...(label ? { label } : {}),
+      ...(own ? { type: oneOf(r.type, "field.type", FIELD_TYPES) } : {}),
+      ...(own && r.type === "choice"
+        ? { options: arr(r.options ?? [], "field.options", 40, (v) => str(v, "field.option", 80).trim()).filter(Boolean) }
+        : {}),
+      ...(r.hidden === true && !builtIn(id)?.locked ? { hidden: true } : {}),
+      onCard: r.onCard === true,
+    };
+  });
+  if (new Set(fields.map((f) => f.id)).size !== fields.length) obj(null, "field.id");
+  const stages = obj(o.stages ?? {}, "stages");
+  return {
+    ...(text(o, "title", 80).trim() ? { title: text(o, "title", 80).trim() } : {}),
+    fields,
+    stages: Object.fromEntries(
+      SERVICE_STATUSES.filter((s) => text(stages, s, 40).trim()).map((s) => [s, text(stages, s, 40).trim()]),
+    ),
+  };
+}
+
+/** The editable keys of a customer or supplier present in `x`, unchecked: merge, then run `partyInput`. */
+export function partyPatch(x: unknown): Obj {
+  const o = obj(x, "party");
+  const keys = [
+    "code", "name", "kind", "contactPerson", "phone", "email", "address", "city", "taxNumber",
+    "creditLimit", "notes", "active", "billingRegion", "turkey", "syria",
+  ];
+  return Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 }
 
 /** A settings patch: only the keys the form owns, each checked. `updatedAt` is never read. */
@@ -454,5 +514,7 @@ export function settingsPatch(x: unknown): Partial<Settings> {
     ...s("taxOffice", 200),
     ...s("tradeRegistryNo", 100),
     ...s("mersisNo", 100),
+    ...optional(o, "accent", (v) => (isHex(str(v, "accent", 7)) ? (v as string) : (obj(null, "accent") as never))),
+    ...optional(o, "jobCard", jobCard),
   } as Partial<Settings>;
 }

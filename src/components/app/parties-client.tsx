@@ -1,45 +1,24 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import type {
-  BillingRegion,
-  CurrencyCode,
-  Party,
-  PartyKind,
-} from "@/lib/data/types";
-import { BILLING_REGIONS } from "@/lib/data/types";
-import {
-  blankSyriaProfile,
-  blankTurkeyProfile,
-  isValidTurkishTaxId,
-} from "@/lib/billing/region";
+import { useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
+import Link from "next/link";
+import type { CurrencyCode, Party } from "@/lib/data/types";
 import { useT } from "@/lib/i18n/context";
 import type { MessageKey } from "@/lib/i18n";
-import { PARTY_KINDS } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
-import { saveParty } from "@/app/actions/parties";
+import { useOpenFromUrl } from "@/lib/use-open-from-url";
+import { saveParty, updateParty } from "@/app/actions/parties";
 import { PageHeader } from "@/components/ui/page";
 import { LeadAction } from "@/components/ui/list-toolbar";
 import { PageTabs } from "@/components/ui/tabs";
 import { PURCHASING_TABS } from "@/lib/tabs";
-import {
-  Badge,
-  Button,
-  Field,
-  Input,
-  LinkButton,
-  Num,
-  NumberInput,
-  Select,
-  Textarea,
-} from "@/components/ui/primitives";
+import { Button, Num } from "@/components/ui/primitives";
 import { DataTable, type Column } from "@/components/ui/table";
-import { Modal } from "@/components/ui/modal";
-import { Drawer, DrawerSection } from "@/components/ui/drawer";
-import { DetailRow } from "@/components/ui/page";
-import { IconPlus } from "@/components/ui/icons";
+import { RecordWindow } from "@/components/ui/record-window";
+import { IconMaximize, IconPlus } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { useCan } from "@/components/app/member-context";
+import { PartyDetails, type PartyFields } from "@/components/app/party-details";
 
 export interface PartyRow {
   party: Party;
@@ -47,30 +26,17 @@ export interface PartyRow {
   documents: number;
 }
 
-const BLANK = {
-  code: "",
-  name: "",
-  kind: "clinic" as PartyKind,
-  contactPerson: "",
-  phone: "",
-  email: "",
-  address: "",
-  city: "",
-  taxNumber: "",
-  creditLimit: 0,
-  notes: "",
-  active: true,
-  // Dentec is Turkish, so a new customer is domestic until told otherwise.
-  billingRegion: "TR" as BillingRegion,
-  turkey: blankTurkeyProfile(),
-  syria: blankSyriaProfile(),
-};
+const TOOL =
+  "shrink-0 grid place-items-center size-11 md:size-9 rounded-sm text-muted hover:text-ink hover:bg-sunken transition-colors";
+
+/** Letters and digits only, so spacing and dots do not hide a repeat. */
+const plain = (name: string) => name.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 export function PartiesClient({
   which,
   title,
   newLabel,
-  rows,
+  rows: saved,
   currency,
   locale,
 }: {
@@ -88,13 +54,16 @@ export function PartiesClient({
   // Customers and suppliers sit in different areas of the permission table.
   const canEdit = useCan(isCustomer ? "customers" : "purchasing", "edit");
   const [pending, startTransition] = useTransition();
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<Party | null>(null);
-  const [viewing, setViewing] = useState<PartyRow | null>(null);
-  const [form, setForm] = useState(BLANK);
-  const [error, setError] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<PartyFields | null>(null);
   const [showInactive, setShowInactive] = useState(false);
   const [onlyOver, setOnlyOver] = useState(false);
+
+  // An edit shows at once and is saved behind it.
+  const [rows, apply] = useOptimistic(saved, (state: PartyRow[], change: { id: string; patch: Partial<PartyFields> }) =>
+    state.map((r) => (r.party.id === change.id ? { ...r, party: { ...r.party, ...change.patch } } : r)),
+  );
+  const viewing = rows.find((r) => r.party.id === openId);
 
   const money = (n: number) => formatMoney(n, currency, locale);
   const isOver = (r: PartyRow) => r.party.creditLimit > 0 && r.balance > r.party.creditLimit;
@@ -113,55 +82,57 @@ export function PartiesClient({
       .filter((n) => Number.isFinite(n))
       .reduce((a, b) => Math.max(a, b), which === "customers" ? 1000 : 2000);
 
-    setForm({
-      ...BLANK,
+    setOpenId(null);
+    setDraft({
       code: prefix + (highest + 1),
+      name: "",
       kind: which === "suppliers" ? "dealer" : "clinic",
+      contactPerson: "",
+      phone: "",
+      email: "",
+      address: "",
+      city: "",
+      taxNumber: "",
+      creditLimit: 0,
+      notes: "",
+      active: true,
+      // Dentec is Turkish, so a new customer is domestic until told otherwise.
+      ...(isCustomer ? { billingRegion: "TR" as const } : {}),
     });
-    setEditing(null);
-    setError(null);
-    setOpen(true);
   }
 
-  function openEdit(party: Party) {
-    const { id, createdAt, updatedAt, ...rest } = party;
-    void id;
-    void createdAt;
-    void updatedAt;
-    // A row written before dual-region billing has neither profile; the form
-    // needs both present or its inputs flip from controlled to uncontrolled.
-    setForm({
-      ...rest,
-      billingRegion: rest.billingRegion ?? "TR",
-      turkey: rest.turkey ?? blankTurkeyProfile(),
-      syria: rest.syria ?? blankSyriaProfile(),
+  const close = useCallback(() => {
+    setOpenId(null);
+    setDraft(null);
+  }, []);
+
+  function save(id: string, patch: Partial<PartyFields>) {
+    startTransition(async () => {
+      apply({ id, patch });
+      const result = await updateParty(which, id, patch);
+      if (!result.ok) toast(t(result.errorKey as MessageKey), "danger");
     });
-    setEditing(party);
-    setError(null);
-    setOpen(true);
   }
 
-  function submit() {
-    setError(null);
-
-    // A malformed VKN is caught here rather than at the integrator, where the
-    // rejection arrives hours later attached to a document already sent.
-    if (isCustomer && form.billingRegion === "TR" && form.turkey.taxId.trim()) {
-      if (!isValidTurkishTaxId(form.turkey.taxIdKind, form.turkey.taxId)) {
-        setError(t("compliance.invalidTaxId", { detail: form.turkey.taxId }));
+  function create() {
+    if (!draft) return;
+    startTransition(async () => {
+      const result = await saveParty(which, null, draft);
+      if (!result.ok) {
+        toast(t(result.errorKey as MessageKey), "danger");
         return;
       }
-    }
-
-    startTransition(async () => {
-      const result = await saveParty(which, editing?.id ?? null, form);
-      if (result.ok) {
-        setOpen(false);
-        toast(t("msg.saved"));
-      }
-      else setError(t(result.errorKey as MessageKey));
+      setDraft(null);
+      toast(t("msg.saved"));
     });
   }
+
+  useOpenFromUrl(isCustomer ? "customer" : "supplier", () => {
+    if (canEdit) openNew();
+  });
+
+  const typed = plain(draft?.name ?? "");
+  const similar = typed.length > 2 ? rows.find((r) => plain(r.party.name) === typed)?.party.name : undefined;
 
   const columns: Column<PartyRow>[] = [
     {
@@ -260,8 +231,8 @@ export function PartiesClient({
         rows={visible}
         columns={columns}
         rowKey={(r) => r.party.id}
-        onRowClick={(r) => setViewing(r)}
-        selectedKey={viewing?.party.id}
+        onRowClick={(r) => setOpenId(r.party.id)}
+        selectedKey={openId ?? undefined}
         avatar={(r) => r.party.name}
         filtersActive={showInactive || onlyOver}
         action={
@@ -293,376 +264,62 @@ export function PartiesClient({
         }
       />
 
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title={editing ? editing.name : newLabel}
-        width="lg"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>
-              {t("action.cancel")}
-            </Button>
-            <Button variant="primary" onClick={submit} disabled={pending}>
-              {t("action.save")}
-            </Button>
-          </>
-        }
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label={t("label.name")} required className="sm:col-span-2">
-            <Input
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              autoFocus
-            />
-          </Field>
-          <Field label={t("label.code")}>
-            <Input
-              value={form.code}
-              onChange={(e) => setForm({ ...form, code: e.target.value })}
-              dir="ltr"
-            />
-          </Field>
-          <Field label={t("label.type")}>
-            <Select
-              value={form.kind}
-              onChange={(e) => setForm({ ...form, kind: e.target.value as PartyKind })}
-            >
-              {PARTY_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {t(`kind.${k}` as MessageKey)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={t("label.contactPerson")}>
-            <Input
-              value={form.contactPerson}
-              onChange={(e) => setForm({ ...form, contactPerson: e.target.value })}
-            />
-          </Field>
-          <Field label={t("label.phone")}>
-            <Input
-              type="tel"
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              dir="ltr"
-            />
-          </Field>
-          <Field label={t("label.email")}>
-            <Input
-              type="email"
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              dir="ltr"
-            />
-          </Field>
-          <Field label={t("label.city")}>
-            <Input
-              value={form.city}
-              onChange={(e) => setForm({ ...form, city: e.target.value })}
-            />
-          </Field>
-          <Field label={t("label.address")} className="sm:col-span-2">
-            <Input
-              value={form.address}
-              onChange={(e) => setForm({ ...form, address: e.target.value })}
-            />
-          </Field>
-          <Field label={t("label.taxNumber")}>
-            <Input
-              value={form.taxNumber}
-              onChange={(e) => setForm({ ...form, taxNumber: e.target.value })}
-              dir="ltr"
-            />
-          </Field>
-          <Field label={`${t("label.creditLimit")} (${currency})`} hint={t("label.optional")}>
-            <NumberInput
-              value={form.creditLimit}
-              min={0}
-              onChange={(e) => setForm({ ...form, creditLimit: Number(e.target.value) })}
-            />
-          </Field>
-          {isCustomer && (
-            <>
-              <Field label={t("billing.region")} className="sm:col-span-2">
-                <Select
-                  value={form.billingRegion}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      billingRegion: e.target.value as BillingRegion,
-                    })
-                  }
-                >
-                  {BILLING_REGIONS.map((r) => (
-                    <option key={r} value={r}>
-                      {t(("billing.region." + r) as MessageKey)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-
-              {form.billingRegion === "TR" ? (
-                <>
-                  <Field label={t("billing.taxIdKind")}>
-                    <Select
-                      value={form.turkey.taxIdKind}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          turkey: {
-                            ...form.turkey,
-                            taxIdKind: e.target.value as "vkn" | "tckn",
-                          },
-                        })
-                      }
-                    >
-                      <option value="vkn">{t("billing.vkn")}</option>
-                      <option value="tckn">{t("billing.tckn")}</option>
-                    </Select>
-                  </Field>
-                  <Field label={t("billing.taxId")}>
-                    <Input
-                      dir="ltr"
-                      value={form.turkey.taxId}
-                      inputMode="numeric"
-                      maxLength={form.turkey.taxIdKind === "tckn" ? 11 : 10}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          turkey: {
-                            ...form.turkey,
-                            // Digits only: pasted numbers arrive with spaces.
-                            taxId: e.target.value.replace(/\D/g, ""),
-                          },
-                        })
-                      }
-                    />
-                  </Field>
-                  <Field label={t("billing.taxOffice")}>
-                    <Input
-                      value={form.turkey.taxOffice}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          turkey: { ...form.turkey, taxOffice: e.target.value },
-                        })
-                      }
-                    />
-                  </Field>
-                  <Field label={t("billing.tradeRegistry")}>
-                    <Input
-                      value={form.turkey.tradeRegistryNo}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          turkey: {
-                            ...form.turkey,
-                            tradeRegistryNo: e.target.value,
-                          },
-                        })
-                      }
-                    />
-                  </Field>
-                  <Field label={t("billing.gibAlias")} className="sm:col-span-2">
-                    <Input
-                      value={form.turkey.gibAlias}
-                      placeholder="urn:mail:defaultpk@example.com.tr"
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          turkey: { ...form.turkey, gibAlias: e.target.value },
-                        })
-                      }
-                    />
-                  </Field>
-                  <Field label={t("billing.mersis")}>
-                    <Input
-                      value={form.turkey.mersisNo}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          turkey: { ...form.turkey, mersisNo: e.target.value },
-                        })
-                      }
-                    />
-                  </Field>
-                  <label className="flex items-start gap-2 text-xs cursor-pointer sm:col-span-2">
-                    <input
-                      type="checkbox"
-                      checked={form.turkey.eInvoiceUser}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          turkey: {
-                            ...form.turkey,
-                            eInvoiceUser: e.target.checked,
-                          },
-                        })
-                      }
-                      className="accent-[var(--color-accent)] mt-0.5"
-                    />
-                    <span>
-                      {t("billing.eInvoiceUser")}
-                      <span className="block text-2xs text-muted">
-                        {t("billing.eInvoiceUserHint")}
-                      </span>
-                    </span>
-                  </label>
-                </>
-              ) : (
-                <>
-                  <Field label={t("billing.commercialRegister")}>
-                    <Input
-                      value={form.syria.commercialRegisterNo}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          syria: {
-                            ...form.syria,
-                            commercialRegisterNo: e.target.value,
-                          },
-                        })
-                      }
-                    />
-                  </Field>
-                  <Field label={t("billing.importLicense")}>
-                    <Input
-                      value={form.syria.importLicenseNo}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          syria: {
-                            ...form.syria,
-                            importLicenseNo: e.target.value,
-                          },
-                        })
-                      }
-                    />
-                  </Field>
-                  <Field label={t("billing.customsOffice")}>
-                    <Input
-                      value={form.syria.customsOffice}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          syria: { ...form.syria, customsOffice: e.target.value },
-                        })
-                      }
-                    />
-                  </Field>
-                  <Field
-                    label={t("billing.exemptionNote")}
-                    className="sm:col-span-2"
-                  >
-                    <Textarea
-                      value={form.syria.exemptionNote}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          syria: { ...form.syria, exemptionNote: e.target.value },
-                        })
-                      }
-                    />
-                  </Field>
-                </>
-              )}
-            </>
-          )}
-
-          <Field label={t("label.notes")} className="sm:col-span-2">
-            <Textarea
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-            />
-          </Field>
-          <label className="flex items-center gap-2 text-xs cursor-pointer sm:col-span-2">
-            <input
-              type="checkbox"
-              checked={form.active}
-              onChange={(e) => setForm({ ...form, active: e.target.checked })}
-              className="accent-[var(--color-accent)]"
-            />
-            {t("label.active")}
-          </label>
-        </div>
-        {error && <p className="text-2xs text-danger mt-3">{error}</p>}
-      </Modal>
-
-      <Drawer
-        open={viewing !== null}
-        onClose={() => setViewing(null)}
-        title={viewing?.party.name ?? ""}
-        meta={viewing?.party.code}
-        badge={
-          viewing && <Badge tone="muted">{t(`kind.${viewing.party.kind}` as MessageKey)}</Badge>
-        }
-        footer={
+      <RecordWindow
+        open={draft !== null || viewing !== undefined}
+        onClose={close}
+        title={draft ? newLabel : (viewing?.party.code ?? "")}
+        tools={
           viewing && (
             <>
-              <LinkButton
+              {pending && (
+                <span role="status" className="text-2xs text-faint px-1">
+                  {t("job.saving")}
+                </span>
+              )}
+              <Link
                 href={`/${which}/${viewing.party.id}`}
-                variant="primary"
-                className="flex-1"
+                aria-label={t("action.openFull")}
+                title={t("action.openFull")}
+                className={TOOL}
               >
-                {t("action.openFull")}
-              </LinkButton>
-              {canEdit && (
-<Button
-                onClick={() => {
-                  const party = viewing.party;
-                  setViewing(null);
-                  openEdit(party);
-                }}
-              >
-                {t("action.edit")}
-              </Button>
-)}
+                <IconMaximize size={18} />
+              </Link>
             </>
           )
         }
+        footer={
+          draft && (
+            <Button variant="primary" onClick={create} disabled={pending || !draft.name.trim()}>
+              {t(`party.create.${which}`)}
+            </Button>
+          )
+        }
       >
-        {viewing && (
-          <>
-            <DrawerSection>
-              <DetailRow label={t("label.contactPerson")}>
-                {viewing.party.contactPerson || "—"}
-              </DetailRow>
-              <DetailRow label={t("label.phone")}>
-                <Num>{viewing.party.phone || "—"}</Num>
-              </DetailRow>
-              <DetailRow label={t("label.email")}>{viewing.party.email || "—"}</DetailRow>
-              <DetailRow label={t("label.city")}>{viewing.party.city || "—"}</DetailRow>
-              <DetailRow label={t("label.address")}>{viewing.party.address || "—"}</DetailRow>
-              <DetailRow label={t("label.taxNumber")}>
-                <Num>{viewing.party.taxNumber || "—"}</Num>
-              </DetailRow>
-            </DrawerSection>
-
-            <DrawerSection title={t("label.balance")}>
-              <DetailRow label={t("label.balance")}>
-                <Num className={viewing.balance > 0.005 ? "text-danger font-semibold" : undefined}>
-                  {money(viewing.balance)}
-                </Num>
-              </DetailRow>
-              <DetailRow label={t("label.creditLimit")}>
-                <Num>{viewing.party.creditLimit > 0 ? money(viewing.party.creditLimit) : "—"}</Num>
-              </DetailRow>
-              <DetailRow label={which === "customers" ? t("nav.invoices") : t("nav.purchases")}>
-                <Num>{viewing.documents}</Num>
-              </DetailRow>
-            </DrawerSection>
-
-            {viewing.party.notes && (
-              <DrawerSection title={t("label.notes")}>
-                <p className="text-2xs text-muted leading-relaxed py-2">{viewing.party.notes}</p>
-              </DrawerSection>
-            )}
-          </>
+        {draft ? (
+          <PartyDetails
+            key="draft"
+            draft
+            which={which}
+            party={draft}
+            similar={similar}
+            currency={currency}
+            canEdit
+            onPatch={(patch) => setDraft((d) => d && { ...d, ...patch })}
+          />
+        ) : (
+          viewing && (
+            <PartyDetails
+              key={viewing.party.id}
+              which={which}
+              party={viewing.party}
+              money={viewing}
+              currency={currency}
+              canEdit={canEdit}
+              onPatch={(patch) => save(viewing.party.id, patch)}
+            />
+          )
         )}
-      </Drawer>
+      </RecordWindow>
     </>
   );
 }

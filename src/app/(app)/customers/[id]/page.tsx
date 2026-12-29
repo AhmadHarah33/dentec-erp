@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { snapshot } from "@/lib/data/repository";
 import { getI18n } from "@/lib/i18n/server";
+import { withNames } from "@/lib/i18n";
+import { stageNames } from "@/lib/job-template";
 import {
   customerBalance,
   invoiceOutstanding,
@@ -30,8 +32,9 @@ export default async function CustomerPage({
 }) {
   const member = await requireAccess("customers", "view");
   const { id } = await params;
-  const { locale, t } = await getI18n();
+  const { locale, t: words } = await getI18n();
   const db = await snapshot();
+  const t = withNames(words, stageNames(db.settings.jobCard));
 
   const customer = db.customers.find((c) => c.id === id);
   if (!customer) notFound();

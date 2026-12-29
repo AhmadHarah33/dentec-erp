@@ -1,4 +1,5 @@
-import type { CurrencyCode, Customer, Database, Item, MachineUnit, Role, ServiceJob, User, Warehouse } from "./data/types";
+import type { CurrencyCode, Customer, Database, Item, JobCardTemplate, MachineUnit, Role, ServiceJob, User, Warehouse } from "./data/types";
+import { resolveTemplate } from "./job-template";
 import { withoutCost } from "./permissions";
 import { jobShortages, type Shortage } from "./service";
 import { buildStockIndex, onHand } from "./stock";
@@ -14,6 +15,8 @@ export interface JobContext {
   units: MachineUnit[];
   warehouses: Warehouse[];
   currency: CurrencyCode;
+  /** The card as the owner arranged it. */
+  template: JobCardTemplate;
   /** Item id → on hand across all warehouses. */
   onHand: Record<string, number>;
   /** Job id → parts it cannot get. Jobs in the clear are omitted. */
@@ -38,6 +41,7 @@ export function jobContext(db: Database, role: Role, jobs: ServiceJob[]): JobCon
     units: db.units,
     warehouses: db.warehouses,
     currency: db.settings.baseCurrency,
+    template: resolveTemplate(db.settings.jobCard),
     onHand: Object.fromEntries(db.items.map((i) => [i.id, onHand(index, i.id)])),
     shortages,
     invoices: Object.fromEntries(

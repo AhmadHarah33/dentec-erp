@@ -21,6 +21,7 @@ export function InlineText({
   autoFocus = false,
   ltr = false,
   live: everyKey = false,
+  inputMode,
   className,
 }: {
   value: string;
@@ -37,6 +38,8 @@ export function InlineText({
   ltr?: boolean;
   /** Report every keystroke: for a record that is not saved yet. */
   live?: boolean;
+  /** Which keyboard a phone brings up. */
+  inputMode?: "tel" | "email" | "numeric";
   className?: string;
 }) {
   // What is being typed; null when the field simply shows the saved value.
@@ -77,6 +80,7 @@ export function InlineText({
       ref={ref}
       rows={1}
       value={text}
+      inputMode={inputMode}
       // An empty field has no letters to take a direction from: follow the page.
       dir={ltr ? "ltr" : text ? "auto" : undefined}
       disabled={disabled}
@@ -120,13 +124,19 @@ export function InlineText({
 export function InlineNumber({
   value,
   onSave,
+  onClear,
+  placeholder,
   label,
   min = 0,
   step = "any",
   className,
 }: {
-  value: number;
+  /** Null shows an empty field. */
+  value: number | null;
   onSave: (next: number) => void;
+  /** Lets the field be emptied. Without it, an emptied field goes back to what it said. */
+  onClear?: () => void;
+  placeholder?: string;
   label: string;
   min?: number;
   step?: string;
@@ -142,7 +152,8 @@ export function InlineNumber({
       min={min}
       step={step}
       aria-label={label}
-      value={draft ?? String(value)}
+      placeholder={placeholder}
+      value={draft ?? (value === null ? "" : String(value))}
       onChange={(e) => setDraft(e.target.value)}
       onFocus={(e) => {
         cancelled.current = false;
@@ -150,6 +161,7 @@ export function InlineNumber({
       }}
       onBlur={() => {
         const next = Number(draft);
+        if (!cancelled.current && draft === "" && value !== null) onClear?.();
         if (!cancelled.current && draft !== null && draft !== "" && next >= min && next !== value) onSave(next);
         setDraft(null);
       }}
@@ -160,7 +172,7 @@ export function InlineNumber({
         e.currentTarget.blur();
       }}
       className={cn(
-        "num h-11 md:h-9 rounded-sm bg-transparent px-2 text-sm md:text-xs outline-none transition-colors",
+        "num h-11 md:h-9 rounded-sm bg-transparent px-2 placeholder:text-faint text-sm md:text-xs outline-none transition-colors",
         "hover:bg-sunken focus:bg-sunken [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none",
         className,
       )}

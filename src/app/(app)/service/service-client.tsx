@@ -14,12 +14,14 @@ import { deleteJob, saveJob } from "@/app/actions/service";
 import { PageHeader } from "@/components/ui/page";
 import { IconButton, LeadAction, ListToolbar } from "@/components/ui/list-toolbar";
 import { DataTable, type Column, type RowGroup } from "@/components/ui/table";
-import { IconBoard, IconList, IconMaximize, IconPlus, IconTrash } from "@/components/ui/icons";
+import { IconAdjust, IconBoard, IconList, IconMaximize, IconPlus, IconTrash } from "@/components/ui/icons";
 import { useOpenFromUrl } from "@/lib/use-open-from-url";
 import { Button, Num, Segmented, Select } from "@/components/ui/primitives";
 import { Confirm } from "@/components/ui/modal";
 import { RecordWindow } from "@/components/ui/record-window";
 import { ServiceBoard } from "@/components/app/service-board";
+import { JobTemplateEditor } from "@/components/app/job-template-editor";
+import { applyChange } from "@/lib/job-template";
 import { JobDetails, useJobs, type JobPatch } from "@/components/app/job-details";
 import { useToast } from "@/components/ui/toast";
 import { useCan, useMember } from "@/components/app/member-context";
@@ -98,6 +100,8 @@ export function ServiceClient({
   const [layout, setLayout] = useState<"board" | "list">("board");
   const [showDelivered, setShowDelivered] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const canShape = useCan("settings", "edit");
+  const [shaping, setShaping] = useState(false);
 
   // The open card is in the address, so a refresh or a shared link keeps it.
   const params = useSearchParams();
@@ -232,7 +236,9 @@ export function ServiceClient({
       sort: (j) => j.date,
       render: (j) => (
         <span className="text-2xs text-muted">
-          {t("service.daysOpen", { d: countedPhrase(locale, "day", daysBetween(j.date, today())) })}
+          {j.date >= today()
+            ? t("service.today")
+            : t("service.daysOpen", { d: countedPhrase(locale, "day", daysBetween(j.date, today())) })}
         </span>
       ),
     },
@@ -326,6 +332,7 @@ export function ServiceClient({
           customers={customers}
           users={users}
           shortages={shortages}
+          template={context.template}
           showDelivered={showDelivered}
           openId={openId}
           readOnly={!canEdit}
@@ -354,8 +361,19 @@ export function ServiceClient({
         onClose={close}
         title={drafting ? t("page.service.new") : (openJob?.number ?? "")}
         tools={
-          !drafting &&
-          openJob && (
+          <>
+            {canShape && (
+              <button
+                type="button"
+                onClick={() => setShaping(true)}
+                aria-label={t("template.edit")}
+                title={t("template.edit")}
+                className={TOOL}
+              >
+                <IconAdjust size={18} />
+              </button>
+            )}
+            {!drafting && openJob && (
             <>
               {saving && (
                 <span role="status" className="text-2xs text-faint px-1">
@@ -382,7 +400,8 @@ export function ServiceClient({
                 <IconMaximize size={18} />
               </Link>
             </>
-          )
+            )}
+          </>
         }
         footer={
           drafting && (
@@ -402,7 +421,7 @@ export function ServiceClient({
             draft
             job={draft}
             context={context}
-            onPatch={(patch) => setDraft((d) => d && { ...d, ...patch })}
+            onPatch={(patch) => setDraft((d) => d && applyChange(d, patch))}
           />
         ) : (
           openJob && (
@@ -415,6 +434,10 @@ export function ServiceClient({
           )
         )}
       </RecordWindow>
+
+      {canShape && (
+        <JobTemplateEditor open={shaping} onClose={() => setShaping(false)} template={context.template} />
+      )}
 
       <Confirm
         open={confirmDelete}

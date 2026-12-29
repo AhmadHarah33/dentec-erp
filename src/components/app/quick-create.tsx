@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n/context";
-import { IconCart, IconDocument, IconPlus, IconReceipt, IconWrench } from "@/components/ui/icons";
+import { IconCart, IconDocument, IconPlus, IconReceipt, IconUsers, IconWrench } from "@/components/ui/icons";
 import type { MessageKey } from "@/lib/i18n";
 import { useMember } from "./member-context";
 import { can, type Area, type Level } from "@/lib/permissions";
@@ -12,6 +12,7 @@ const ITEMS: { href: string; labelKey: MessageKey; icon: typeof IconDocument; ar
   { href: "/invoices/new", labelKey: "dash.newInvoice", icon: IconDocument, area: "invoices", level: "limited" },
   { href: "/purchases/new", labelKey: "dash.newPurchase", icon: IconCart, area: "purchasing", level: "edit" },
   { href: "/service?new=job", labelKey: "dash.newJob", icon: IconWrench, area: "service", level: "edit" },
+  { href: "/customers?new=customer", labelKey: "page.customers.new", icon: IconUsers, area: "customers", level: "edit" },
   { href: "/accounting?new=expense", labelKey: "page.accounting.newExpense", icon: IconReceipt, area: "finance", level: "edit" },
 ];
 
@@ -52,7 +53,7 @@ export function QuickCreate() {
         aria-haspopup="menu"
         aria-label={t("shell.create")}
         title={t("shell.create")}
-        className="grid place-items-center size-10 rounded-sm border border-line bg-surface text-ink hover:border-line-strong transition-colors"
+        className="grid place-items-center size-10 rounded-btn border border-line bg-surface text-ink hover:border-line-strong transition-colors"
       >
         <IconPlus size={18} />
       </button>

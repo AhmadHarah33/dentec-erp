@@ -27,10 +27,11 @@ export function NavList({ onNavigate }: { onNavigate?: () => void }) {
               <li key={item.href}>
                 <Link
                   href={item.href}
+                  prefetch
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex items-center gap-2.5 h-12 lg:h-10 px-2.5 rounded-sm text-xs font-medium transition-colors duration-[var(--dur-swift)]",
+                    "flex items-center gap-2.5 h-12 lg:h-10 px-2.5 rounded-btn text-xs font-medium transition-colors duration-[var(--dur-swift)]",
                     active ? "bg-cream text-ink font-semibold" : "text-muted hover:text-ink hover:bg-cream/60",
                   )}
                 >
@@ -78,7 +79,7 @@ export function Sidebar() {
         <button
           type="button"
           onClick={openSearch}
-          className="flex-1 min-w-0 flex items-center gap-2.5 h-10 px-2.5 rounded-sm border border-line bg-surface text-xs text-muted hover:border-line-strong transition-colors"
+          className="flex-1 min-w-0 flex items-center gap-2.5 h-10 px-2.5 rounded-btn border border-line bg-surface text-xs text-muted hover:border-line-strong transition-colors"
         >
           <IconSearch size={18} className="shrink-0" />
           <span className="flex-1 text-start truncate">{t("action.search")}</span>

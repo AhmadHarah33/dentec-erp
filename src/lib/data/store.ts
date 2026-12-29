@@ -303,7 +303,7 @@ export async function mutate<T>(fn: (db: Database) => T | Promise<T>): Promise<T
 
     if (changed.has("settings") && !same({ ...fresh.settings, updatedAt: null }, { ...draft.settings, updatedAt: null })) {
       const { updatedAt: _u, ...data } = draft.settings;
-      await tx`update erp.settings set data = ${tx.json(data as postgres.JSONValue)}, updated_at = now() where id = 1`;
+      await tx`update erp.settings set data = ${tx.json(data as unknown as postgres.JSONValue)}, updated_at = now() where id = 1`;
     }
     for (const name of COLLECTIONS) {
       if (!changed.has(name)) continue;

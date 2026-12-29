@@ -28,7 +28,13 @@ const nextConfig = {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
   // The import tool posts a file's rows (up to a few thousand) in one server action.
-  experimental: { serverActions: { bodySizeLimit: "8mb" } },
+  experimental: {
+    serverActions: { bodySizeLimit: "8mb" },
+    // A screen already seen or preloaded opens at once instead of waiting for
+    // the server. Any save clears this copy, so your own changes show straight
+    // away; someone else's can take up to a minute to appear.
+    staleTimes: { dynamic: 30, static: 60 },
+  },
   // A production build can be pointed at its own folder so it never
   // overwrites the .next of a dev server running in the same checkout:
   //   NEXT_DIST_DIR=.next-build npm run build

@@ -25,6 +25,9 @@
   --color-accent-strong: #1d2b70;
   --color-accent-soft: #e6e8f3;
   --color-accent-line: #c1c8e4;
+  /* The navy states keep, whatever button colour the company picks. */
+  --color-info: #27388c;
+  --color-info-soft: #e6e8f3;
 
   /*
    * Status is information, not decoration. Every state in the system maps to
@@ -47,6 +50,8 @@
   --panel-width: 25rem;
   --radius-xs: 4px;
   --radius-sm: 6px;
+  /* Buttons, search boxes and menu rows. */
+  --radius-btn: 10px;
   --radius-md: 8px;
   --radius-lg: 8px;
   /* The top corners of a phone sheet. */
@@ -102,7 +107,7 @@
    */
   --ease-settle: cubic-bezier(0.22, 0.8, 0.28, 1);
   --dur-swift: 160ms;
-  --dur-glide: 260ms;
+  --dur-glide: 220ms;
 }
 
 /* ------------------------------------------------------------------ */

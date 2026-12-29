@@ -232,8 +232,10 @@ export const SPECS: Record<CollectionName, TableSpec> = {
       "closedAt",
       "invoiceId",
       "unitId",
+      "custom",
     ],
-    optional: ["invoiceId", "unitId"],
+    json: ["custom"],
+    optional: ["invoiceId", "unitId", "custom"],
     children: {
       prop: "parts",
       table: "service_job_parts",

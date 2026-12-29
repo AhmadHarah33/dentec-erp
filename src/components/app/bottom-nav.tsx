@@ -43,6 +43,7 @@ export function BottomNav() {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch
                 aria-label={t(item.labelKey)}
                 aria-current={active ? "page" : undefined}
                 className={cn(SLOT, active ? "text-ink" : "text-muted")}

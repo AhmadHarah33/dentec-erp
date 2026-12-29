@@ -3,9 +3,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/lib/i18n/context";
-import type { Customer, ServiceJob, ServiceStatus, User } from "@/lib/data/types";
+import type { Customer, JobCardTemplate, ServiceJob, ServiceStatus, User } from "@/lib/data/types";
 import { serviceKey } from "@/lib/labels";
-import { daysBetween, today } from "@/lib/dates";
+import { daysBetween, formatDate, today } from "@/lib/dates";
 import { formatNumber } from "@/lib/money";
 import { countedPhrase } from "@/lib/plural";
 import { Avatar, Badge, Num } from "@/components/ui/primitives";
@@ -35,7 +35,7 @@ const DRAG_THRESHOLD = 6;
 const VELOCITY_WINDOW_MS = 100;
 /** Within this distance of the board's edge, a dragged card scrolls it. */
 const EDGE = 72;
-const SLIDE = { duration: 340, easing: "cubic-bezier(0.22, 0.8, 0.28, 1)" };
+const SLIDE = { duration: 260, easing: "cubic-bezier(0.22, 0.8, 0.28, 1)" };
 
 type Sample = { x: number; y: number; t: number };
 
@@ -82,6 +82,7 @@ export function ServiceBoard({
   customers,
   users,
   shortages,
+  template,
   showDelivered,
   openId,
   readOnly = false,
@@ -95,6 +96,8 @@ export function ServiceBoard({
   users: User[];
   /** Job id → the parts it is short. */
   shortages: Record<string, unknown[]>;
+  /** Says which fields show on a card. */
+  template: JobCardTemplate;
   showDelivered: boolean;
   /** The job whose card is open beside the board. */
   openId?: string | null;
@@ -224,9 +227,9 @@ export function ServiceBoard({
     d.last = now;
     const still = prefersReducedMotion();
     const ease = (ms: number) => (still ? 1 : 1 - Math.exp(-dt / ms));
-    const stepX = (d.x - d.startX - d.dx) * ease(42);
+    const stepX = (d.x - d.startX - d.dx) * ease(26);
     d.dx += stepX;
-    d.dy += (d.y - d.startY - d.dy) * ease(42);
+    d.dy += (d.y - d.startY - d.dy) * ease(26);
     const lean = still || !dt ? 0 : Math.max(-4, Math.min(4, (stepX / dt) * 2.4));
     d.tilt += (lean - d.tilt) * ease(90);
     d.scale += ((still ? 1 : 1.025) - d.scale) * ease(70);
@@ -312,7 +315,7 @@ export function ServiceBoard({
       if (near > 3) settle();
     };
     paint();
-    const spring = { response: 0.42, onSettle: () => paint() };
+    const spring = { response: 0.3, onSettle: () => paint() };
     cancel.push(
       animateSpring({ ...spring, from: x, to: slot.left, velocity: vx, onUpdate: (v) => ((x = v), paint()) }),
       animateSpring({ ...spring, from: y, to: slot.top, velocity: vy, onUpdate: (v) => ((y = v), paint()) }),
@@ -414,6 +417,7 @@ export function ServiceBoard({
                       job={job}
                       customer={customers.find((c) => c.id === job.customerId)}
                       technician={users.find((u) => u.id === job.technicianId)}
+                      template={template}
                       short={shortages[job.id]?.length ?? 0}
                       held={dragging === job.id}
                       open={openId === job.id}
@@ -458,6 +462,7 @@ function JobCard({
   job,
   customer,
   technician,
+  template,
   short,
   held,
   open,
@@ -470,6 +475,7 @@ function JobCard({
   job: ServiceJob;
   customer?: Customer;
   technician?: User;
+  template: JobCardTemplate;
   short: number;
   held: boolean;
   open: boolean;
@@ -481,6 +487,23 @@ function JobCard({
 }) {
   const { t, locale } = useLocale();
   const age = daysBetween(job.date, today());
+  const shows = (id: string) => template.fields.some((f) => f.id === id && f.onCard && !f.hidden);
+  const own = template.fields.flatMap((f) => {
+    const value = job.custom?.[f.id];
+    if (!f.type || !f.onCard || f.hidden || value === undefined || value === false) return [];
+    if (value === true) return [{ id: f.id, text: f.label ?? "" }];
+    const text =
+      f.type === "date" ? formatDate(String(value), locale) : typeof value === "number" ? formatNumber(value, locale) : value;
+    return [{ id: f.id, text: f.type === "choice" ? text : `${f.label}: ${text}` }];
+  });
+
+  const tagged =
+    short > 0 ||
+    own.length > 0 ||
+    (shows("warranty") && job.underWarranty) ||
+    (shows("machine") && job.machineLabel) ||
+    (shows("serial") && job.serialNo) ||
+    (shows("labor") && job.laborCharge > 0);
 
   return (
     <article
@@ -506,29 +529,48 @@ function JobCard({
         >
           <bdi>{job.reportedFault || job.machineLabel || job.number}</bdi>
         </a>
+        {shows("customer") && (
         <p className="text-2xs text-muted truncate mt-0.5">
           <bdi>{customer?.name ?? "—"}</bdi>
         </p>
+        )}
       </div>
 
-      {(short > 0 || job.underWarranty || job.machineLabel) && (
+      {tagged && (
         <div className="flex items-center gap-1.5 flex-wrap">
-          {job.machineLabel && (
+          {shows("machine") && job.machineLabel && (
             <Badge tone="neutral" className="max-w-full">
               <bdi className="truncate">{job.machineLabel}</bdi>
             </Badge>
           )}
           {short > 0 && <Badge tone="warn">{t("service.shortageOf", { n: short })}</Badge>}
-          {job.underWarranty && <Badge tone="success">{t("label.warranty")}</Badge>}
+          {shows("warranty") && job.underWarranty && <Badge tone="success">{t("label.warranty")}</Badge>}
+          {shows("serial") && job.serialNo && (
+            <Badge tone="neutral">
+              <Num>{job.serialNo}</Num>
+            </Badge>
+          )}
+          {shows("labor") && job.laborCharge > 0 && (
+            <Badge tone="neutral">
+              <Num>{formatNumber(job.laborCharge, locale)}</Num>
+            </Badge>
+          )}
+          {own.map((o) => (
+            <Badge key={o.id} tone="neutral" className="max-w-full">
+              <bdi className="truncate">{o.text}</bdi>
+            </Badge>
+          ))}
         </div>
       )}
 
       <div className="flex items-center gap-2 text-2xs text-muted">
-        {technician && <Avatar person name={technician.name} />}
+        {shows("technician") && technician && <Avatar person name={technician.name} />}
         <span className="flex-1 min-w-0 truncate">
-          <bdi>{technician?.name}</bdi>
+          <bdi>{shows("technician") && technician?.name}</bdi>
         </span>
-        <span className="shrink-0">{t("service.daysOpen", { d: countedPhrase(locale, "day", age) })}</span>
+        {shows("date") && (
+          <span className="shrink-0">{age < 1 ? t("service.today") : t("service.daysOpen", { d: countedPhrase(locale, "day", age) })}</span>
+        )}
       </div>
 
       {/* Touch has no drag, so every card also carries a move menu. A mouse

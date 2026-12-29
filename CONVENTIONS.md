@@ -109,8 +109,10 @@ editing is the one thing that navigates. Side panel from `sm` up, bottom sheet
 below it. Do not put form fields in a drawer.
 
 `@/components/ui/record-window` — `RecordWindow`: a floating window for a record
-that is edited value by value in place (repair cards), where each value saves
-itself and there is no Save button. A sheet on a phone.
+that is edited value by value in place (repair cards, customers, suppliers), where each value saves
+itself and there is no Save button; a new record has one Create button. A sheet on
+a phone. Its lines come from `@/components/app/record-fields` (`Property`, `Section`,
+`TextSection`).
 
 `@/components/ui/picker` — `Picker`: a searchable menu that opens on the value
 itself (Radix Popover + cmdk). For editing a property in place; forms keep
@@ -281,7 +283,8 @@ so a key missing there is a compile error. Digits in strings are Latin (`12
   the page (the home lead card, board cards); `shadow-pop` for tooltips and popovers;
   `shadow-modal` for dialogs and the mobile drawer. Nothing else has a shadow,
   and hairline borders still carry most of the separation.
-- Radius: `rounded-lg` (8px) cards and tiles, `rounded-sm` (6px) controls,
+- Radius: `rounded-lg` (8px) cards and tiles, `rounded-btn` (10px) buttons, search
+  boxes and menu rows, `rounded-sm` (6px) fields and in-place values,
   `rounded-xs` (4px) badges, `rounded-t-sheet` (16px) phone sheets. No pills.
 - **Two brand colours, both the same navy off the logo, and they do different
   jobs.** `text-brand` (`#1b2350`, straight off the logo) is the wordmark and

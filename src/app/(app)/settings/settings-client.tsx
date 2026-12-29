@@ -19,6 +19,7 @@ import {
 import { PageTabs } from "@/components/ui/tabs";
 import { SETTINGS_TABS } from "@/lib/tabs";
 import { IconPlus, IconTrash } from "@/components/ui/icons";
+import { LookSettings } from "@/components/app/look-settings";
 import { useToast } from "@/components/ui/toast";
 
 const CURRENCY_CODES: CurrencyCode[] = ["USD", "TRY", "SAR", "AED", "EUR", "SYP"];
@@ -40,7 +41,11 @@ export function SettingsClient({
   function saveForm() {
     setError(null);
     startTransition(async () => {
-      const result = await updateSettings(form);
+      // Saved on their own, elsewhere: this form must not write back an old copy.
+      const { accent, jobCard, ...rest } = form;
+      void accent;
+      void jobCard;
+      const result = await updateSettings(rest);
       if (result.ok) {
         toast(t("msg.saved"));
       } else {
@@ -67,6 +72,8 @@ export function SettingsClient({
       <PageTabs tabs={SETTINGS_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
 
       <div className="space-y-6 max-w-4xl">
+
+      <LookSettings settings={settings} />
 
       {/* Company Card */}
       <Card>

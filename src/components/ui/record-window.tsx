@@ -77,6 +77,9 @@ export function RecordWindow({
     function onKey(e: KeyboardEvent) {
       // A menu, a text field or a dialog on top takes the key first.
       if (e.defaultPrevented || document.querySelector("[data-modal]")) return;
+      // One window can open over another; only the top one answers.
+      const windows = document.querySelectorAll("[data-window]:not([inert])");
+      if (!windows[windows.length - 1]?.contains(panel.current)) return;
       if (e.key === "Escape") onClose();
       if (e.key !== "Tab" || !panel.current?.contains(document.activeElement)) return;
       // Tab goes round inside the window, never to the page behind it.
@@ -99,7 +102,7 @@ export function RecordWindow({
   const view = open ? { title, footer, tools, children } : last.current;
 
   return (
-    <div className="fixed inset-0 z-50 no-print" inert={!open}>
+    <div className="fixed inset-0 z-50 no-print" data-window inert={!open}>
       <div
         className={cn("absolute inset-0 bg-ink/35 sm:bg-ink/8", open ? "anim-fade" : "anim-fade-out")}
         onClick={onClose}

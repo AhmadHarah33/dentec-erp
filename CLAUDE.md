@@ -61,8 +61,15 @@ npx tsc --noEmit       # must be silent before you call anything done
 
 - **A row opens a drawer, not a page.** Lists pass `onRowClick` to
   `DataTable`; the drawer is read-only and its footer links to the full page.
-  Editing navigates. See `src/components/ui/drawer.tsx`. **Repair cards are the
-  exception:** they open in a floating `RecordWindow` and every value is edited there.
+  Editing navigates. See `src/components/ui/drawer.tsx`. **Repair cards,
+  customers and suppliers are the exception:** they open in a floating `RecordWindow`
+  and every value is edited there.
+- **The owner shapes the repair card.** Its fields, order, names and stage names
+  come from `settings.jobCard` through `src/lib/job-template.ts`; never assume a
+  field is shown. Values of the owner's own fields live in `serviceJobs.custom`.
+- **The button colour is a setting** (`settings.accent`, `src/lib/theme.ts`). Use
+  the `accent` tokens for buttons, links and charts, and `info` for a navy state:
+  a state must not change colour with the buttons.
 - **Navigation holds nine destinations** (`src/lib/nav.ts`): a sidebar on a
   desktop, a bottom bar on a phone. Configuration goes under `/settings` as a
   tab; a second view of the same data is a tab on its page.

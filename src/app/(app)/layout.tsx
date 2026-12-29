@@ -6,6 +6,9 @@ import { snapshot } from "@/lib/data/repository";
 import { getI18n } from "@/lib/i18n/server";
 import { DEMO } from "@/lib/demo";
 import { DemoBanner } from "@/components/app/demo-banner";
+import { LocaleProvider } from "@/lib/i18n/context";
+import { stageNames } from "@/lib/job-template";
+import { accentCss } from "@/lib/theme";
 import { buildSearchIndex } from "@/lib/search";
 import { requireMember } from "@/lib/auth/server";
 import { MemberProvider } from "@/components/app/member-context";
@@ -22,7 +25,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const db = await snapshot();
   const search = buildSearchIndex(db, locale, member.role);
 
+  const theme = accentCss(db.settings.accent);
+
   return (
+    <LocaleProvider locale={locale} names={stageNames(db.settings.jobCard)}>
+    {theme && <style>{theme}</style>}
     <MemberProvider
       member={{ id: member.user.id, name: member.user.name, email: member.email, role: member.role }}
     >
@@ -50,5 +57,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <BottomNav />
       <GlobalSearch entries={search} />
     </MemberProvider>
+    </LocaleProvider>
   );
 }

@@ -58,7 +58,7 @@ export function IconButton({
       title={label}
       aria-pressed={active}
       className={cn(
-        "relative grid place-items-center size-11 md:size-10 rounded-sm shrink-0 transition-colors",
+        "relative grid place-items-center size-11 md:size-10 rounded-btn shrink-0 transition-colors",
         active ? "bg-sunken text-ink" : "text-muted hover:text-ink hover:bg-sunken",
       )}
     >
@@ -110,7 +110,7 @@ export function ListToolbar({
               onChange={(e) => onQuery(e.target.value)}
               placeholder={t("action.search")}
               aria-label={t("action.search")}
-              className="h-11 md:h-10 rounded-sm bg-sunken ps-10 pe-3 text-sm md:text-xs placeholder:text-muted"
+              className="h-11 md:h-10 rounded-btn bg-sunken ps-10 pe-3 text-sm md:text-xs placeholder:text-muted"
             />
           </div>
         )}

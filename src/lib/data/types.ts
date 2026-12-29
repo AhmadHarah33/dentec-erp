@@ -49,6 +49,33 @@ export interface Settings {
   taxOffice?: string;
   tradeRegistryNo?: string;
   mersisNo?: string;
+  /** Colour of buttons and links, "#rrggbb". Absent: the default navy. */
+  accent?: string;
+  /** The repair card as the owner arranged it. Absent: the built-in one. */
+  jobCard?: JobCardTemplate;
+}
+
+export type JobFieldType = "text" | "number" | "date" | "choice" | "yesno";
+
+export interface JobField {
+  /** A built-in field's id, or "x_…" for one the owner added. */
+  id: string;
+  /** The owner's name for it. Absent: the built-in name. */
+  label?: string;
+  /** Only on the owner's own fields. */
+  type?: JobFieldType;
+  options?: string[];
+  hidden?: boolean;
+  /** Also shown on the board's cards. */
+  onCard?: boolean;
+}
+
+export interface JobCardTemplate {
+  /** The question a new card opens with. */
+  title?: string;
+  fields: JobField[];
+  /** The owner's names for the stages. */
+  stages?: Partial<Record<ServiceStatus, string>>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -450,6 +477,8 @@ export interface ServiceJob extends Base {
   invoiceId?: ID | null;
   /** The exact machine being serviced, when it was sold through the ERP. */
   unitId?: ID | null;
+  /** Values of the owner's own fields, by field id. */
+  custom?: Record<string, string | number | boolean>;
 }
 
 /**
