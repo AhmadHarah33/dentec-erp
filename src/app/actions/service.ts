@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { transaction } from "@/lib/data/repository";
 import type { Database, ServiceJob, ServiceStatus } from "@/lib/data/types";
 import { buildStockIndex, onHand } from "@/lib/stock";
+import { fittedOnInvoice } from "@/lib/service";
 import { guard } from "@/lib/auth/server";
 import { jobInput, jobPatch, SERVICE_STATUSES, type JobFields, type PartInput } from "@/lib/inputs";
 import { mergeCustom, type JobChange } from "@/lib/job-template";
@@ -195,6 +196,8 @@ async function consumePartsImpl(id: string): Promise<Result<number>> {
       });
       part.consumed = true;
     }
+    const draft = store.salesInvoices.find((i) => i.id === row.invoiceId && i.status === "draft");
+    if (draft) Object.assign(draft, { lines: fittedOnInvoice(draft.lines, pending, h.id), updatedAt: ts });
     row.updatedAt = ts;
     return ok(pending.length);
   });

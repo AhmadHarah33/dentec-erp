@@ -1,4 +1,5 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { Brand, Sidebar } from "@/components/app/sidebar";
 import { ScrollColumn } from "@/components/app/scroll-column";
 import { BottomNav } from "@/components/app/bottom-nav";
@@ -13,6 +14,8 @@ import { accentCss } from "@/lib/theme";
 import { RAIL_COOKIE } from "@/lib/nav";
 import { buildSearchIndex } from "@/lib/search";
 import { requireMember } from "@/lib/auth/server";
+import { PATH_HEADER } from "@/lib/auth/cookie";
+import { areaForPath, opensPath, seesCost } from "@/lib/permissions";
 import { MemberProvider } from "@/components/app/member-context";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -23,6 +26,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // turned away requests with no session; this turns away sessions that do
   // not belong to an active ERP member.
   const member = await requireMember();
+  // Before the page starts to stream: a redirect from inside it is carried out
+  // by the browser halfway through loading, which Next's router trips over.
+  const path = (await headers()).get(PATH_HEADER) ?? "/";
+  if (!opensPath(member.role, path)) redirect(`/?denied=${areaForPath(path)}`);
+  // The first report is profit; those who may not see costs start at the second.
+  if (path === "/reports" && !seesCost(member.role)) redirect("/reports/sales");
   const { locale } = await getI18n();
   const folded = (await cookies()).get(RAIL_COOKIE)?.value === "folded";
   const db = await snapshot();

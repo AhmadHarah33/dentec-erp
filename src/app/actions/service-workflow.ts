@@ -10,7 +10,7 @@ import type {
   ServiceJob,
 } from "@/lib/data/types";
 import { buildStockIndex } from "@/lib/stock";
-import { jobShortages, partPrice } from "@/lib/service";
+import { fittedOnInvoice, jobShortages, partPrice } from "@/lib/service";
 import { addDays, today } from "@/lib/dates";
 import { round2 } from "@/lib/money";
 import { getI18n } from "@/lib/i18n/server";
@@ -115,6 +115,8 @@ async function invoiceJobImpl(jobId: string): Promise<Result<string>> {
     if (!current) return null;
     if (current.invoiceId && store.salesInvoices.some((i) => i.id === current.invoiceId)) return null;
     const ts = h.now();
+    // Taken from stock while this was being written.
+    const since = current.parts.filter((p) => p.consumed && !job.parts.some((q) => q.id === p.id && q.consumed));
     const invoice: SalesInvoice = {
       id: h.id(),
       number: nextNumber(
@@ -130,7 +132,7 @@ async function invoiceJobImpl(jobId: string): Promise<Result<string>> {
       status: "draft",
       discountKind: "percent",
       discountValue: 0,
-      lines,
+      lines: fittedOnInvoice(lines, since, h.id),
       notes: job.number,
       issuedAt: null,
       // Whoever did the repair sold it, unless nobody was named on it.

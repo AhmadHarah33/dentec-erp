@@ -24,6 +24,8 @@ const nextConfig = {
   // Vercel and never sets VERCEL_ENV. See DEMO.md.
   env: process.env.VERCEL_ENV === "preview" ? { NEXT_PUBLIC_DEMO: "1" } : {},
   poweredByHeader: false,
+  // No picture goes through Next's resizing service, so its public address is off.
+  images: { unoptimized: true },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

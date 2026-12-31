@@ -5,6 +5,7 @@ import { transaction } from "@/lib/data/repository";
 import type { BillingRegion, DispatchInfo, InvoiceDocumentType, SalesInvoice } from "@/lib/data/types";
 import { needsDispatch, normalisePlate } from "@/lib/billing/region";
 import { buildStockIndex, onHand } from "@/lib/stock";
+import { soldFromJob, stillFitted } from "@/lib/service";
 import { computeTotals, round2, toBase } from "@/lib/money";
 import { invoiceOutstanding, paidForInvoice } from "@/lib/queries";
 import { can, opensDocument } from "@/lib/permissions";
@@ -23,7 +24,7 @@ import { parse } from "@/lib/validate";
 type InvoiceInput = Omit<SalesInvoice, "id" | "createdAt" | "updatedAt" | "number" | "issuedAt">;
 
 function refresh(id?: string) {
-  for (const p of [...STOCK_PATHS, "/invoices", "/quotes", "/customers", "/accounting"]) {
+  for (const p of [...STOCK_PATHS, "/invoices", "/quotes", "/service", "/customers", "/accounting"]) {
     revalidatePath(p);
   }
   if (id) revalidatePath(`/invoices/${id}`);
@@ -252,6 +253,9 @@ async function issueInvoiceImpl(
         updatedAt: ts,
       });
     }
+
+    const job = store.serviceJobs.find((j) => j.invoiceId === id);
+    if (job) Object.assign(job, { parts: soldFromJob(job.parts, row.lines, h.id), updatedAt: ts });
     return ok(undefined);
   });
   if (!outcome.ok) return outcome;
@@ -301,6 +305,9 @@ async function voidInvoiceImpl(id: string): Promise<Result> {
     // The machines are no longer sold: drop their records so the serials can
     // be sold again. Service jobs that pointed at them keep the typed serial.
     store.units = store.units.filter((u) => u.invoiceId !== id);
+
+    const job = store.serviceJobs.find((j) => j.invoiceId === id);
+    if (job) Object.assign(job, { parts: stillFitted(job, store.stockMoves), updatedAt: ts });
 
     row.status = "void";
     row.updatedAt = ts;

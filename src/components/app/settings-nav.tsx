@@ -13,7 +13,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { useT } from "@/lib/i18n/context";
-import { LANGUAGE_PAGE, SETTINGS_TABS } from "@/lib/tabs";
+import { LANGUAGE_PAGE } from "@/lib/permissions";
+import { SETTINGS_TABS } from "@/lib/tabs";
 import { useCan } from "@/components/app/member-context";
 import { Picker } from "@/components/ui/picker";
 import {

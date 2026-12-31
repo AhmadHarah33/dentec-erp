@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE } from "@/lib/auth/cookie";
+import { PATH_HEADER, SESSION_COOKIE } from "@/lib/auth/cookie";
 import { DEMO } from "@/lib/demo";
 
 /**
@@ -22,9 +22,16 @@ const PUBLIC = [/^\/login$/, /^\/forgot$/, /^\/auth\//];
  */
 const ANONYMOUS_BODY_LIMIT = 32 * 1024;
 
+/** On to the page, telling the layout which one it is: Next does not. */
+function pass(request: NextRequest) {
+  const headers = new Headers(request.headers);
+  headers.set(PATH_HEADER, request.nextUrl.pathname);
+  return NextResponse.next({ request: { headers } });
+}
+
 export function middleware(request: NextRequest) {
   // The showcase copy has no sign-in: everyone browses as a demo role.
-  if (DEMO) return NextResponse.next();
+  if (DEMO) return pass(request);
   const path = request.nextUrl.pathname;
   const signedIn = request.cookies.has(SESSION_COOKIE);
   if (!signedIn && request.method === "POST") {
@@ -32,7 +39,7 @@ export function middleware(request: NextRequest) {
     if (length > ANONYMOUS_BODY_LIMIT) return new NextResponse(null, { status: 413 });
   }
   if (signedIn || PUBLIC.some((re) => re.test(path))) {
-    return NextResponse.next();
+    return pass(request);
   }
   // API routes answer 401 instead of a login page a script cannot use.
   if (path.startsWith("/api/")) {

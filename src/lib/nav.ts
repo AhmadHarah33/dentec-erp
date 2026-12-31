@@ -1,8 +1,7 @@
 import type { ComponentType, SVGProps } from "react";
 import type { MessageKey } from "./i18n";
 import type { Role } from "./data/types";
-import { areaForPath, can } from "./permissions";
-import { LANGUAGE_PAGE } from "./tabs";
+import { areaForPath, can, LANGUAGE_PAGE } from "./permissions";
 import {
   IconCart,
   IconChart,

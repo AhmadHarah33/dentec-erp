@@ -14,12 +14,13 @@
 import Module from "node:module";
 import path from "node:path";
 
-/* ---- Route the three things that only work inside Next to stubs ------- */
+/* ---- Route the few things that only work inside Next to stubs ------- */
 const stubs = path.resolve(__dirname, "stubs");
 const mod = Module as unknown as { _resolveFilename: (request: string, ...rest: unknown[]) => string };
 const original = mod._resolveFilename;
 mod._resolveFilename = function (request: string, ...rest: unknown[]) {
   if (request === "next/cache") return path.join(stubs, "next-cache.ts");
+  if (request === "next/headers") return path.join(stubs, "next-headers.ts");
   if (request === "server-only") return path.join(stubs, "empty.ts");
   const resolved = original.call(this, request, ...rest);
   if (resolved.replace(/\\/g, "/").endsWith("/src/lib/auth/server.ts")) return path.join(stubs, "auth-server.ts");
@@ -372,6 +373,68 @@ async function main() {
     as("viewer");
     t("a viewer cannot edit a job", !(await service.updateJob(job, { notes: "x" })).ok);
     as("owner");
+  }
+
+  console.log("\nA repair part leaves stock once");
+  {
+    const workflow = await import("../src/app/actions/service-workflow");
+    as("owner");
+    const find = async (id: string) => (await getDb()).serviceJobs.find((j) => j.id === id)!;
+    const lines = async (id: string) => (await getDb()).salesInvoices.find((i) => i.id === id)!.lines;
+    const billed = async (job: string) => {
+      as("sales");
+      const id = ok(await workflow.invoiceJob(job));
+      as("owner");
+      return id;
+    };
+    const repair = async (item: string) =>
+      ok(await service.saveJob(null, {
+        date: today, customerId: cust, machineItemId: null, machineLabel: "m", serialNo: "", reportedFault: "f", diagnosis: "",
+        status: "received", technicianId: null, laborCharge: 0, underWarranty: false, notes: "",
+        parts: [{ id: crypto.randomUUID(), itemId: item, qty: 2, unitPrice: 50, warehouseId: wh }],
+      } as never));
+
+    const a = await mkItem("ONCE-A", 10);
+    const jobA = await repair(a);
+    const invA = await billed(jobA);
+    t("a part still on the shelf is on the invoice as an item", (await lines(invA))[0].itemId === a);
+    ok(await service.consumeParts(jobA));
+    const [line] = await lines(invA);
+    t("taking it leaves the line and its price, without the item", line.itemId === null && line.qty === 2 && line.unitPrice === 50);
+    ok(await sales.issueInvoice(invA));
+    t("invoice, take, issue: 10 -> 8", (await stockOf(a)) === 8, `on hand ${await stockOf(a)}`);
+    ok(await sales.voidInvoice(invA));
+    t("cancelling keeps what the repair itself took", (await stockOf(a)) === 8 && (await find(jobA)).parts[0].consumed);
+
+    const b = await mkItem("ONCE-B", 10);
+    const jobB = await repair(b);
+    const invB = await billed(jobB);
+    ok(await sales.issueInvoice(invB));
+    t("issuing marks the repair's part as taken", (await find(jobB)).parts[0].consumed);
+    ok(await service.consumeParts(jobB));
+    t("invoice, issue, take: 10 -> 8", (await stockOf(b)) === 8, `on hand ${await stockOf(b)}`);
+    ok(await sales.voidInvoice(invB));
+    t("cancelling gives it back, to the shelf and to the repair", (await stockOf(b)) === 10 && !(await find(jobB)).parts[0].consumed);
+    ok(await service.consumeParts(jobB));
+    t("and it can then be taken once", (await stockOf(b)) === 8, `on hand ${await stockOf(b)}`);
+
+    const c = await mkItem("ONCE-C", 10);
+    const jobC = await repair(c);
+    const invC = await billed(jobC);
+    ok(await sales.saveInvoice(invC, { ...invInput(c, 3), lines: (await lines(invC)).map((l) => ({ ...l, qty: 3 })) } as never));
+    ok(await service.consumeParts(jobC));
+    t("an invoice for more than was fitted keeps the rest as an item", (await lines(invC)).map((l) => `${l.itemId === c}:${l.qty}`).join() === "false:2,true:1");
+    ok(await sales.issueInvoice(invC));
+    t("fitted 2 of 3 sold: 10 -> 7", (await stockOf(c)) === 7, `on hand ${await stockOf(c)}`);
+
+    const d = await mkItem("ONCE-D", 10);
+    const jobD = await repair(d);
+    const invD = await billed(jobD);
+    ok(await sales.saveInvoice(invD, { ...invInput(d, 1), lines: (await lines(invD)).map((l) => ({ ...l, qty: 1 })) } as never));
+    ok(await sales.issueInvoice(invD));
+    t("an invoice for fewer leaves the rest to the repair", (await find(jobD)).parts.map((p) => `${p.consumed}:${p.qty}`).join() === "true:1,false:1");
+    ok(await service.consumeParts(jobD));
+    t("sold 1, took 1: 10 -> 8", (await stockOf(d)) === 8, `on hand ${await stockOf(d)}`);
   }
 
   console.log("\nMoney");

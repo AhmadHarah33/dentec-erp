@@ -157,6 +157,9 @@ export function opensDocument(who: { id: ID; role: Role }, doc: { sellerId?: ID 
   return can(who.role, "invoices", "view") || (can(who.role, "invoices", "own") && doc.sellerId === who.id);
 }
 
+/** The one part of the settings that is open to every role. */
+export const LANGUAGE_PAGE = "/settings/language";
+
 /** The area a route belongs to, for page guards and the sidebar. */
 export function areaForPath(pathname: string): Area | null {
   const first = pathname.split("/")[1] ?? "";
@@ -188,6 +191,19 @@ export function areaForPath(pathname: string): Area | null {
     default:
       return null;
   }
+}
+
+/**
+ * May this role open this address at all? Asked before anything is drawn, so a
+ * link someone may not follow is a plain redirect. Each page still makes its
+ * own check, which is the one that counts.
+ */
+export function opensPath(role: Role, pathname: string): boolean {
+  const area = areaForPath(pathname);
+  if (!area || pathname === LANGUAGE_PAGE) return true;
+  if (area === "settings") return can(role, area, "edit");
+  if (/\/(new|edit)$/.test(pathname)) return can(role, area, area === "invoices" ? "draft" : "edit");
+  return can(role, area, area === "invoices" ? "own" : "view");
 }
 
 /**

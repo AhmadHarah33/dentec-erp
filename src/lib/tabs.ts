@@ -1,4 +1,5 @@
 import type { MessageKey } from "./i18n";
+import { LANGUAGE_PAGE } from "./permissions";
 
 /**
  * Tab strips, declared once so two sibling pages can never disagree about
@@ -40,9 +41,6 @@ export const REPORT_TABS: TabDef[] = [
   { href: "/reports/sales", labelKey: "report.sales" },
   { href: "/reports/stock", labelKey: "report.stock" },
 ];
-
-/** The one part of the settings that is open to every role. */
-export const LANGUAGE_PAGE = "/settings/language";
 
 export const SETTINGS_TABS: TabDef[] = [
   { href: "/settings", labelKey: "settings.company" },
