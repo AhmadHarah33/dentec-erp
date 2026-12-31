@@ -35,7 +35,7 @@ export function CashPanel({ cash, currency, action }: { cash: CashMove; currency
         {figures.map((f, i) => (
           <div key={f.label} className={cn("min-w-0", i > 0 && "sm:border-s sm:border-line sm:ps-6", i === 2 && "max-sm:col-span-2")}>
             <dt className="text-2xs text-muted">{f.label}</dt>
-            <dd className={cn("text-xl lg:text-2xl font-medium leading-tight mt-1", f.tone)}>
+            <dd className={cn("text-xl font-medium leading-tight mt-1", f.tone)}>
               <Num>{money(f.value)}</Num>
             </dd>
           </div>
@@ -133,7 +133,7 @@ export function OwedPanel({
               <li key={r.id} className="flex items-center gap-3 hairline-b last:border-b-0">
                 <Link
                   href={`/invoices/${r.id}`}
-                  className="flex-1 min-w-0 flex items-center gap-4 min-h-16 py-2.5 hover:bg-sunken active:bg-sunken transition-colors"
+                  className="flex-1 min-w-0 flex items-center gap-4 min-h-14 py-2 hover:bg-sunken active:bg-sunken transition-colors"
                 >
                   <span className="flex-1 min-w-0">
                     <span className="block text-xs font-medium lg:truncate">
@@ -159,7 +159,7 @@ export function OwedPanel({
                   size="sm"
                   href={`/invoices/${r.id}?new=payment`}
                   aria-label={t("acc.pay", { name: r.customer })}
-                  className="shrink-0 max-md:h-11"
+                  className="shrink-0 max-md:h-9"
                 >
                   {t("home.collect")}
                 </LinkButton>
@@ -192,7 +192,7 @@ export function ForgottenPanel({ rows, currency }: { rows: ForgottenRow[]; curre
             <li key={r.id} className="hairline-b last:border-b-0">
               <Link
                 href={`/service/${r.id}`}
-                className="flex items-center gap-4 min-h-16 py-2.5 hover:bg-sunken active:bg-sunken transition-colors"
+                className="flex items-center gap-4 min-h-14 py-2 hover:bg-sunken active:bg-sunken transition-colors"
               >
                 <span className="flex-1 min-w-0">
                   <span className="block text-xs font-medium lg:truncate">
@@ -244,7 +244,7 @@ export function ExpensePanel({
         <EmptyState compact title={t("acc.expensesNone")} />
       ) : (
         <>
-          <p className="text-xl lg:text-2xl font-medium leading-tight pt-4 mb-4">
+          <p className="text-xl font-medium leading-tight pt-4 mb-4">
             <Num>{formatMoneyWhole(rows.reduce((s, r) => s + r.value, 0), currency, locale)}</Num>
           </p>
           <SplitList rows={split} currency={currency} />
@@ -265,7 +265,7 @@ export function RatesPanel({ base, currencies }: { base: CurrencyCode; currencie
           // Said the way people say it: one of the dearer currency is so many of the cheaper.
           const [one, many, rate] = c.rate < 1 ? [base, c.code, 1 / c.rate] : [c.code, base, c.rate];
           return (
-            <li key={c.code} className="flex items-center justify-between gap-4 min-h-12 hairline-b">
+            <li key={c.code} className="flex items-center justify-between gap-4 min-h-10 hairline-b">
               <Num className="text-xs text-muted">1 {one}</Num>
               <Num className="text-base font-semibold">
                 {formatNumber(rate, locale, 2)} {many}

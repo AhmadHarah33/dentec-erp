@@ -38,9 +38,9 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <section aria-label={title} className="min-w-0 border border-line rounded-lg shadow-card p-4 lg:p-5">
-      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 pb-4 hairline-b">
-        <div className="min-w-0">
+    <section aria-label={title} className="min-w-0 border border-line rounded-lg p-3.5 lg:p-4">
+      <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+        <div className="min-w-0 flex-1 basis-28">
           <h2 className="text-sm font-semibold">{title}</h2>
           {hint && <p className="text-2xs text-muted mt-0.5">{hint}</p>}
         </div>
@@ -55,8 +55,8 @@ export function Panel({
 export function AllGood({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="flex items-center gap-3 pt-4">
-      <span aria-hidden="true" className="grid place-items-center size-9 rounded-full bg-success-soft text-success">
-        <IconCheck size={18} />
+      <span aria-hidden="true" className="grid place-items-center size-7 rounded-full bg-success-soft text-success">
+        <IconCheck size={16} />
       </span>
       <p className="text-xs font-medium">
         {title}
@@ -67,7 +67,7 @@ export function AllGood({ title, hint }: { title: string; hint?: string }) {
 }
 
 export const PANEL_LINK =
-  "text-2xs text-muted hover:text-ink h-11 md:h-9 -my-1 inline-flex items-center transition-colors";
+  "text-2xs text-muted hover:text-ink hit h-8 -my-1 inline-flex items-center transition-colors";
 
 /* ------------------------------------------------------------------ */
 /* Money flow                                                          */
@@ -93,7 +93,7 @@ export function SplitList({ rows, currency }: { rows: SplitRow[]; currency: Curr
   const total = rows.reduce((s, r) => s + r.value, 0);
   return (
     <>
-      <div aria-hidden="true" className="flex gap-0.5 h-3 rounded-full overflow-hidden">
+      <div aria-hidden="true" className="flex gap-0.5 h-2 rounded-full overflow-hidden">
         {rows.map((r) => (
           <span key={r.key} className={cn("min-w-1", r.fill)} style={{ flexGrow: r.value, flexBasis: 0 }} />
         ))}
@@ -103,9 +103,9 @@ export function SplitList({ rows, currency }: { rows: SplitRow[]; currency: Curr
           <li key={r.key}>
             <Link
               href={r.href}
-              className="flex items-center gap-2.5 min-h-11 text-xs hover:bg-sunken active:bg-sunken transition-colors"
+              className="flex items-center gap-2.5 min-h-9 text-xs hover:bg-sunken active:bg-sunken transition-colors"
             >
-              <span aria-hidden="true" className={cn("size-2.5 rounded-full shrink-0", r.fill)} />
+              <span aria-hidden="true" className={cn("size-2 rounded-full shrink-0", r.fill)} />
               <span className="flex-1 min-w-0">{r.label}</span>
               <Num className="font-semibold">{formatMoneyWhole(r.value, currency, locale)}</Num>
               <Num className="w-10 text-2xs text-muted text-end">{shareOf(r.value, total, locale)}</Num>
@@ -131,7 +131,7 @@ export function Reminders({ rows }: { rows: { n: number; label: string; href: st
         <li key={r.href + r.label}>
           <Link
             href={r.href}
-            className="inline-flex items-center gap-2 whitespace-nowrap h-11 md:h-9 px-3 rounded-btn border border-line text-2xs hover:bg-sunken active:bg-sunken transition-colors"
+            className="inline-flex items-center gap-2 whitespace-nowrap hit h-8 px-2.5 rounded-btn border border-line text-2xs hover:bg-sunken active:bg-sunken transition-colors"
           >
             <span aria-hidden="true" className={cn("size-2 rounded-full", r.dot)} />
             {r.label}
@@ -166,9 +166,9 @@ function lookOf(key: UseKey): { label: MessageKey; href: string; fill: string; b
 }
 
 /** How thick all the money together is drawn. */
-const TRUNK = 190;
+const TRUNK = 150;
 /** A name and an amount need this much height beside even the thinnest band. */
-const SLOT = 46;
+const SLOT = 40;
 const GAP = 6;
 
 const slot = (v: number, scale: number) => Math.max(v * scale, SLOT);
@@ -246,7 +246,7 @@ export function FlowPanel({
             onPointerEnter={() => setHover(n.key)}
             onPointerLeave={() => setHover(null)}
             className={cn(
-              "flex flex-col justify-center min-h-11 px-2 rounded-sm leading-tight hover:bg-sunken transition-[background-color,opacity]",
+              "flex flex-col justify-center min-h-10 px-2 rounded-sm leading-tight hover:bg-sunken transition-[background-color,opacity]",
               end ? "items-start" : "items-end text-end",
               hover !== null && hover !== n.key && "opacity-50",
             )}
@@ -279,7 +279,7 @@ export function FlowPanel({
         <EmptyState compact title={t("mgr.flowEmpty")} />
       ) : (
         <>
-          <dl className="grid grid-cols-2 md:flex md:items-end gap-x-12 gap-y-4 pt-4">
+          <dl className="grid grid-cols-2 md:flex md:items-end gap-x-10 gap-y-3 pt-3">
             <div className="col-span-2">
               <dt className="text-2xs text-muted">{t(loss ? "mgr.loss" : "mgr.profit")}</dt>
               <dd className={cn("text-lg font-semibold leading-tight", loss ? "text-danger" : "text-success")}>
@@ -300,7 +300,7 @@ export function FlowPanel({
             </div>
           </dl>
 
-          <div className="hidden md:grid grid-cols-[11rem_minmax(0,1fr)_12rem] mt-6">
+          <div className="hidden md:grid grid-cols-[11rem_minmax(0,1fr)_12rem] mt-4">
             {names(left, from, false)}
             <div className="relative" style={{ height }}>
               {/* Drawn left to right, turned round for Arabic: money still runs the way you read. */}
@@ -324,7 +324,7 @@ export function FlowPanel({
             {names(right, to, true)}
           </div>
 
-          <div className="md:hidden grid gap-5 mt-5">
+          <div className="md:hidden grid gap-4 mt-4">
             <div>
               <h3 className="text-2xs text-muted mb-2">{t("mgr.in")}</h3>
               <SplitList rows={left} currency={currency} />
@@ -395,12 +395,12 @@ export function MetricTabs({ metrics, currency }: { metrics: Metric[]; currency:
               tabIndex={i === active ? 0 : -1}
               onClick={() => setActive(i)}
               className={cn(
-                "min-w-0 flex flex-col items-start text-start pt-4 pb-3 border-b-2 transition-colors duration-[var(--dur-swift)]",
+                "min-w-0 flex flex-col items-start text-start pt-3 pb-2.5 border-b-2 transition-colors duration-[var(--dur-swift)]",
                 i === active ? "border-accent" : "border-line hover:border-line-strong",
               )}
             >
               <span className={cn("text-2xs", i === active ? "text-ink font-medium" : "text-muted")}>{t(label)}</span>
-              <Num className="text-xl lg:text-2xl leading-tight font-medium tracking-tight mt-1">
+              <Num className="text-xl leading-tight font-medium tracking-tight mt-1">
                 {formatMoneyWhole(m.value, currency, locale)}
               </Num>
               <span className="text-2xs text-muted mt-1">
@@ -421,7 +421,7 @@ export function MetricTabs({ metrics, currency }: { metrics: Metric[]; currency:
           );
         })}
       </div>
-      <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${active}`} className="pt-6">
+      <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${active}`} className="pt-5">
         <MonthLine key={metric.key} metric={metric} label={t(look.label)} currency={currency} />
       </div>
     </Panel>
@@ -448,7 +448,7 @@ function MonthLine({ metric, label, currency }: { metric: Metric; label: string;
 
   return (
     <div dir="ltr" className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-2 select-none">
-      <div aria-hidden="true" className="relative h-52">
+      <div aria-hidden="true" className="relative h-36 lg:h-44">
         {[max, max / 2, 0].map((v) => (
           <span key={v} className="absolute end-0 -translate-y-1/2 text-2xs text-faint num" style={{ top: `${y(v)}%` }}>
             {formatNumberCompact(v, locale === "ar" ? "en" : locale)}
@@ -458,7 +458,7 @@ function MonthLine({ metric, label, currency }: { metric: Metric; label: string;
       <div
         role="img"
         aria-label={`${label}. ${points.map((p) => `${formatMonth(p.month, locale)}: ${money(p.value)}`).join(". ")}`}
-        className="relative h-52 me-2 touch-pan-y"
+        className="relative h-36 lg:h-44 me-2 touch-pan-y"
         onPointerMove={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
           setHover(Math.min(last, Math.max(0, Math.round(((e.clientX - box.left) / box.width) * last))));
@@ -558,18 +558,18 @@ export function StagePanel({
       ) : (
         <>
           <Num className="block text-lg font-semibold leading-tight pt-4 [html[dir=rtl]_&]:text-right">{open}</Num>
-          <div aria-hidden="true" className="flex gap-0.5 h-3 mt-3 rounded-full overflow-hidden">
+          <div aria-hidden="true" className="flex gap-0.5 h-2 mt-2.5 rounded-full overflow-hidden">
             {stages
               .filter((s) => s.count > 0)
               .map((s) => (
                 <span key={s.status} className={stageFill(s.status)} style={{ flexGrow: s.count, flexBasis: 0 }} />
               ))}
           </div>
-          <ul className="grid sm:grid-cols-2 xl:grid-cols-5 gap-x-6 mt-3">
+          <ul className="grid sm:grid-cols-2 xl:grid-cols-5 gap-x-6 mt-2">
             {stages.map((s) => (
               <li
                 key={s.status}
-                className={cn("flex xl:flex-col items-center xl:items-start gap-x-2.5 min-h-11 py-1.5", s.count === 0 && "text-faint")}
+                className={cn("flex xl:flex-col items-center xl:items-start gap-x-2.5 min-h-9 py-1", s.count === 0 && "text-faint")}
               >
                 <span className="flex items-center gap-2 flex-1 xl:flex-none min-w-0 text-xs xl:text-2xs">
                   <span aria-hidden="true" className={cn("size-2 rounded-full shrink-0", stageFill(s.status))} />
@@ -616,12 +616,12 @@ export function StuckPanel({ rows, total }: { rows: StuckRow[]; total: number })
       {rows.length === 0 ? (
         <AllGood title={t("mgr.stuckNone")} hint={t("mgr.stuckNoneHint")} />
       ) : (
-        <ul className="-mb-2">
+        <ul className="pt-1 -mb-2">
           {rows.map((r) => (
             <li key={r.id} className="hairline-b last:border-b-0">
               <Link
                 href={`/service/${r.id}`}
-                className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-4 gap-y-1 py-3 hover:bg-sunken active:bg-sunken transition-colors"
+                className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-4 gap-y-0.5 py-2.5 hover:bg-sunken active:bg-sunken transition-colors"
               >
                 <span className="min-w-0">
                   <span className="block text-xs font-medium truncate">
@@ -669,12 +669,12 @@ export function TeamPanel({ rows }: { rows: TeamRow[] }) {
       {rows.length === 0 ? (
         <EmptyState compact title={t("mgr.teamEmpty")} />
       ) : (
-        <ul className="grid gap-4 pt-4">
+        <ul className="grid gap-3 pt-3">
           {rows.map((r) => {
             const name = r.name ?? t("mgr.unassigned");
             return (
               <li key={r.id ?? "none"} className="flex items-center gap-3">
-                <Avatar name={name} person className="size-9 text-xs" />
+                <Avatar name={name} person className="size-7" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="text-xs font-medium truncate">
@@ -730,13 +730,13 @@ export function ActivityPanel({ days }: { days: { day: string; rows: ActivityRow
         <EmptyState compact title={t("audit.empty")} hint={t("audit.emptyHint")} />
       ) : (
         days.map((d) => (
-          <div key={d.day} className="pt-4">
+          <div key={d.day} className="pt-3">
             <h3 className="text-2xs text-muted">{d.day}</h3>
             <ul className="mt-1">
               {d.rows.map((r) => (
                 <li key={r.id}>
-                  <Link href={r.href} className="flex items-start gap-3 py-2 rounded-sm hover:bg-sunken active:bg-sunken transition-colors">
-                    <Avatar name={r.who} person className="size-7 mt-0.5" />
+                  <Link href={r.href} className="flex items-start gap-2.5 py-1.5 rounded-sm hover:bg-sunken active:bg-sunken transition-colors">
+                    <Avatar name={r.who} person className="mt-0.5" />
                     <span className="min-w-0 flex-1 text-xs">
                       <span className="flex items-baseline justify-between gap-3">
                         <bdi className="font-medium truncate">{r.who}</bdi>

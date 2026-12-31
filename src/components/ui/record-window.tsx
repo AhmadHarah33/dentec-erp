@@ -132,9 +132,9 @@ export function RecordWindow({
             type="button"
             onClick={onClose}
             aria-label={t("action.close")}
-            className="shrink-0 grid place-items-center size-11 md:size-9 -me-2 sm:me-0 rounded-sm text-muted hover:text-ink hover:bg-sunken transition-colors"
+            className="hit shrink-0 grid place-items-center size-9 -me-2 sm:me-0 rounded-sm text-muted hover:text-ink hover:bg-sunken transition-colors"
           >
-            <IconClose size={20} />
+            <IconClose size={18} />
           </button>
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-8 pt-2 pb-10 sm:pb-8">

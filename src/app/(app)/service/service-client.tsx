@@ -27,7 +27,7 @@ import { useToast } from "@/components/ui/toast";
 import { useCan, useMember } from "@/components/app/member-context";
 
 const TOOL =
-  "shrink-0 grid place-items-center size-11 md:size-9 rounded-sm text-muted hover:text-ink hover:bg-sunken transition-colors";
+  "hit shrink-0 grid place-items-center size-9 rounded-sm text-muted hover:text-ink hover:bg-sunken transition-colors";
 
 /** A card that exists only on this screen until it is created. */
 function blankJob(status: ServiceStatus, technicianId: string | null): ServiceJob {
@@ -251,7 +251,7 @@ export function ServiceClient({
 
   const viewSwitch = (["board", "list"] as const).map((v) => (
     <IconButton key={v} label={t(`service.${v}`)} active={layout === v} onClick={() => setLayout(v)}>
-      {v === "board" ? <IconBoard size={20} /> : <IconList size={20} />}
+      {v === "board" ? <IconBoard size={18} /> : <IconList size={18} />}
     </IconButton>
   ));
 
@@ -271,7 +271,9 @@ export function ServiceClient({
         }
       />
 
-      <div className="mb-3 pb-2 hairline-b flex items-center justify-between">
+      {/* Sideways, the two rows of controls share one line. */}
+      <div className="sideways:flex sideways:items-start sideways:gap-3 sideways:[&>*:last-child]:flex-1">
+      <div className="mb-3 pb-1.5 hairline-b sideways:pb-0 sideways:border-b-0! flex items-center justify-between sideways:gap-2">
         <Segmented
           value={whose}
           onChange={setWhose}
@@ -305,7 +307,7 @@ export function ServiceClient({
                 </option>
               ))}
             </Select>
-            <label className="flex items-center gap-2 h-11 md:h-10 text-xs cursor-pointer">
+            <label className="flex items-center gap-2 h-9 text-xs cursor-pointer">
               <input
                 type="checkbox"
                 checked={showDelivered}
@@ -319,12 +321,13 @@ export function ServiceClient({
         action={
           canEdit && (
             <Button variant="primary" onClick={() => startDraft()}>
-              <IconPlus size={18} />
+              <IconPlus size={16} />
               {t("home.job")}
             </Button>
           )
         }
       />
+      </div>
 
       {layout === "board" ? (
         <ServiceBoard
@@ -348,7 +351,6 @@ export function ServiceClient({
           onRowClick={(j) => show(j.id)}
           selectedKey={openId}
           searchable={false}
-          avatar={(j) => customerName(j.customerId)}
           groups={groups}
           groupOf={(j) => j.status}
           emptyTitle={t("empty.service")}

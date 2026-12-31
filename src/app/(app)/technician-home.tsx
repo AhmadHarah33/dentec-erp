@@ -34,10 +34,10 @@ export async function TechnicianHome({ db, userId }: { db: Database; userId: str
   const money = (n: number) => formatMoney(n, db.settings.baseCurrency, locale);
 
   return (
-    <div className="grid gap-5 lg:gap-6">
+    <div className="grid gap-3 lg:gap-4">
       <Reminders rows={[{ n: ready, label: t("home.jobsReady"), href: "/service", dot: "bg-success" }]} />
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-5 lg:gap-6 items-start">
-        <div className="min-w-0 grid gap-5 lg:gap-6">
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-3 lg:gap-4 items-start">
+        <div className="min-w-0 grid gap-3 lg:gap-4">
           <CurrentPanel
             waiting={next.some((x) => x.mine)}
             job={
@@ -65,7 +65,7 @@ export async function TechnicianHome({ db, userId }: { db: Database; userId: str
             }))}
           />
         </div>
-        <div className="min-w-0 grid gap-5 lg:gap-6">
+        <div className="min-w-0 grid gap-3 lg:gap-4">
         <PartsPanel
           parts={parts.map((p) => ({
             name: itemName(p.itemId),

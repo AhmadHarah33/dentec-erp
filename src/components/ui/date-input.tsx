@@ -64,7 +64,7 @@ export function DateInput({
   }
 
   return (
-    <div className={cn("relative h-11 md:h-10 min-w-36", className)}>
+    <div className={cn("relative h-9 min-w-32", className)}>
       <input
         ref={ref}
         id={id}
@@ -91,7 +91,7 @@ export function DateInput({
           "pointer-events-none h-full flex items-center gap-2 rounded-sm border text-xs",
           bare
             ? "border-transparent ps-2 peer-hover:bg-sunken"
-            : "border-line bg-surface ps-3 peer-hover:border-line-strong",
+            : "border-line-strong bg-surface ps-3 peer-hover:border-faint",
           showClear ? "pe-9" : "pe-3",
           "transition-colors",
           "peer-focus-visible:border-accent peer-focus-visible:outline-2 peer-focus-visible:outline-accent peer-focus-visible:outline-offset-1",

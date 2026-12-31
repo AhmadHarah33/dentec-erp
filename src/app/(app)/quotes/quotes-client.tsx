@@ -96,7 +96,7 @@ export function QuotesClient({ rows, currency, locale }: { rows: QuoteRow[]; cur
 
   const create = canCreate && (
     <LinkButton href="/quotes/new" variant="primary">
-      <IconPlus size={18} />
+      <IconPlus size={16} />
       {t("quote.new")}
     </LinkButton>
   );
@@ -120,7 +120,6 @@ export function QuotesClient({ rows, currency, locale }: { rows: QuoteRow[]; cur
         rowKey={(r) => r.quote.id}
         onRowClick={setOpen}
         selectedKey={open?.quote.id}
-        avatar={(r) => r.customerName}
         groups={groups}
         groupOf={(r) => r.state}
         folded={["declined"]}

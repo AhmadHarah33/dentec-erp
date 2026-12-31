@@ -1179,6 +1179,7 @@ const ar = {
   "report.stock": "المخزون",
   "report.stockHint": "قديش قيمة البضاعة الموجودة، وشو صرله زمان ما تحرك.",
   "report.year": "السنة",
+  "report.wholeYear": "كل السنة",
   "report.lastYear": "السنة الماضية",
   "report.pl.line": "البند",
   "report.pl.sales": "المبيعات بدون ضريبة",

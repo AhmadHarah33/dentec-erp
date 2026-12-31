@@ -5,6 +5,7 @@ import type { MoneyForms } from "@/lib/money-forms";
 import { Button, LinkButton } from "@/components/ui/primitives";
 import { IconMoneyIn, IconMoneyOut } from "@/components/ui/icons";
 import { useMoneyWindows } from "@/components/app/money-windows";
+import { cn } from "@/lib/cn";
 import { useCan } from "@/components/app/member-context";
 
 /** What can be done from a customer's or a supplier's page. The server checks each again. */
@@ -16,8 +17,11 @@ export function PartyActions({ which, id, forms }: { which: "customers" | "suppl
   const canPay = useCan("finance", "edit");
   const { openPayment, windows } = useMoneyWindows(forms);
 
+  // On a phone they sit in an even grid with the payment first; an odd one takes the whole line.
+  const count = [canEdit, canDraft && customer, canDraft, canPay].filter(Boolean).length;
+
   return (
-    <>
+    <div data-fill className="grid grid-cols-2 gap-2 w-full sm:flex sm:flex-wrap sm:w-auto lg:justify-end">
       {canEdit && <LinkButton href={`/${which}?open=${id}`}>{t("action.edit")}</LinkButton>}
       {canDraft && customer && <LinkButton href={`/quotes/new?customer=${id}`}>{t("quote.new")}</LinkButton>}
       {canDraft && (
@@ -28,6 +32,7 @@ export function PartyActions({ which, id, forms }: { which: "customers" | "suppl
       {canPay && (
         <Button
           variant="primary"
+          className={cn("max-sm:order-first", count % 2 === 1 && "max-sm:col-span-2")}
           onClick={() =>
             openPayment(null, {
               direction: customer ? "in" : "out",
@@ -36,11 +41,11 @@ export function PartyActions({ which, id, forms }: { which: "customers" | "suppl
             })
           }
         >
-          {customer ? <IconMoneyIn size={18} /> : <IconMoneyOut size={18} />}
+          {customer ? <IconMoneyIn size={16} /> : <IconMoneyOut size={16} />}
           {t(customer ? "debts.collect" : "purchase.pay")}
         </Button>
       )}
       {windows}
-    </>
+    </div>
   );
 }

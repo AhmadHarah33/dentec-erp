@@ -49,14 +49,13 @@ export function RatesForm({
   }
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-lg">
       <ul>
         {rows.map((r) => {
           const side = shownRate(r.code, base, 1);
           return (
-            <li key={r.code} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 hairline-b">
-              <span className="w-44 text-sm font-medium">{t(`cur.${r.code}`)}</span>
-              <span className="flex items-center gap-2 text-xs text-muted">
+            <li key={r.code} className="flex items-center gap-3 min-h-14 md:min-h-12 py-1.5 hairline-b text-xs">
+              <span className="shrink-0 min-w-16">
                 <Num>1</Num> {t(`cur.${side.one}`)} =
               </span>
               <NumberInput
@@ -66,17 +65,17 @@ export function RatesForm({
                 disabled={!canEdit}
                 aria-label={`${t("label.fxRate")} ${t(`cur.${r.code}`)}`}
                 onChange={(e) => setRows(rows.map((x) => (x.code === r.code ? { ...x, shown: e.target.value } : x)))}
-                className="w-36 text-sm font-semibold"
+                className="w-28 md:w-32 shrink-0 font-semibold"
               />
-              <span className="text-xs text-muted">{t(`cur.${side.other}`)}</span>
+              <span className="min-w-0">{t(`cur.${side.other}`)}</span>
               {canEdit && !used.includes(r.code) && (
                 <button
                   type="button"
                   onClick={() => setRows(rows.filter((x) => x.code !== r.code))}
                   aria-label={`${t("action.delete")} ${t(`cur.${r.code}`)}`}
-                  className="ms-auto grid place-items-center size-11 md:size-9 rounded-sm text-muted hover:text-danger hover:bg-sunken"
+                  className="hit ms-auto grid place-items-center size-9 shrink-0 rounded-sm text-muted hover:text-danger hover:bg-sunken"
                 >
-                  <IconClose size={18} />
+                  <IconClose size={16} />
                 </button>
               )}
             </li>
@@ -86,7 +85,7 @@ export function RatesForm({
       {rows.length === 0 && <p className="text-xs text-muted py-4">{t("rates.none")}</p>}
 
       {canEdit && (
-        <div className="flex flex-wrap items-center gap-2 mt-5">
+        <div className="flex flex-wrap items-center gap-2 mt-4">
           <Button variant="primary" onClick={save} disabled={pending || !changed}>
             {t("rates.save")}
           </Button>
@@ -95,9 +94,9 @@ export function RatesForm({
               label={t("rates.add")}
               options={left.map((c) => ({ value: c, label: t(`cur.${c}`) }))}
               onChange={(c) => setRows([...rows, { code: c as CurrencyCode, shown: "" }])}
-              className="inline-flex items-center gap-2 h-11 md:h-10 px-4 rounded-btn border border-line-strong/70 bg-surface shadow-card text-xs font-semibold hover:bg-sunken"
+              className="inline-flex items-center gap-2 hit h-9 px-3.5 rounded-btn border border-line-strong/70 bg-surface text-xs font-semibold hover:bg-sunken"
             >
-              <IconPlus size={18} />
+              <IconPlus size={16} />
               {t("rates.add")}
             </Picker>
           )}

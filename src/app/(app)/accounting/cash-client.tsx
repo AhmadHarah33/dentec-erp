@@ -2,11 +2,11 @@
 
 import { useMemo, useState } from "react";
 import type { CurrencyCode, Expense, Payment } from "@/lib/data/types";
-import type { CashBalance, CashLine, CashLineKind } from "@/lib/cash";
+import type { CashBalance, CashLine } from "@/lib/cash";
 import type { MoneyForms } from "@/lib/money-forms";
 import { countCash, deleteCashEntry, exchangeCash, moveCash } from "@/app/actions/cash";
 import { useLocale } from "@/lib/i18n/context";
-import { formatDate, today } from "@/lib/dates";
+import { formatDate, formatDateShort, today } from "@/lib/dates";
 import { formatMoney, round2 } from "@/lib/money";
 import { cn } from "@/lib/cn";
 import { useCan } from "@/components/app/member-context";
@@ -17,19 +17,10 @@ import { Drawer, DrawerSection } from "@/components/ui/drawer";
 import { IconCash, IconCount, IconExchange, IconMoneyIn } from "@/components/ui/icons";
 import { inMonth, MonthSelect } from "@/components/ui/month-select";
 import { DetailRow } from "@/components/ui/page";
-import { Badge, Button, Field, Input, Num, type Tone } from "@/components/ui/primitives";
+import { Button, Field, Input, Num } from "@/components/ui/primitives";
 import { RecordWindow } from "@/components/ui/record-window";
 import { DataTable, type Column } from "@/components/ui/table";
 import { AccountingHeader } from "./header";
-
-const KIND_TONE: Record<CashLineKind, Tone> = {
-  payment: "success",
-  expense: "danger",
-  count: "warn",
-  in: "accent",
-  out: "accent",
-  exchange: "neutral",
-};
 
 type Job = "count" | "move" | "exchange";
 
@@ -83,7 +74,7 @@ export function CashClient({
       header: t("label.type"),
       width: "130px",
       phone: "meta",
-      render: (l) => <Badge tone={KIND_TONE[l.kind]}>{t(`cash.k.${l.kind}`)}</Badge>,
+      render: (l) => <span className="text-2xs text-muted">{t(`cash.k.${l.kind}`)}</span>,
       excel: (l) => t(`cash.k.${l.kind}`),
     },
     {
@@ -92,6 +83,7 @@ export function CashClient({
       width: "120px",
       phone: "meta",
       render: (l) => <Num className="text-2xs text-muted">{formatDate(l.date, locale)}</Num>,
+      phoneRender: (l) => <Num>{formatDateShort(l.date, locale)}</Num>,
       excel: (l) => l.date,
     },
     {
@@ -126,12 +118,23 @@ export function CashClient({
     },
   ];
 
+  const note = (b: CashBalance) =>
+    b.amount < 0 ? (
+      <span className="text-danger">{t("cash.below")}</span>
+    ) : b.countedOn ? (
+      <>
+        {t("cash.countedOn")} <Num>{formatDateShort(b.countedOn, locale)}</Num>
+      </>
+    ) : (
+      t("cash.neverCounted")
+    );
+
   return (
     <>
       <AccountingHeader title="cash.title" subtitle="cash.subtitle" />
 
-      {/* One box per currency. Pressing one shows its own movements below. */}
-      <div className="flex flex-wrap gap-3 mb-4">
+      {/* One box per currency. Pressing one shows its own movements below. A phone reads them as rows. */}
+      <div className="flex flex-col gap-1 -mx-2 mb-4 md:mx-0 md:flex-row md:flex-wrap md:gap-3">
         {boxes.map((b) => {
           const on = b.currency === currency;
           return (
@@ -141,46 +144,45 @@ export function CashClient({
               aria-pressed={on}
               onClick={() => setCurrency(b.currency)}
               className={cn(
-                "flex-1 min-w-44 md:max-w-72 text-start rounded-md border p-4 transition-colors",
-                on ? "border-accent bg-accent-soft/50" : "border-line hover:bg-sunken",
+                "text-start rounded-sm transition-colors max-md:flex max-md:items-center max-md:gap-3 max-md:min-h-14 max-md:px-2",
+                "md:flex-1 md:min-w-44 md:max-w-64 md:rounded-md md:border md:px-4 md:py-3",
+                on ? "bg-sunken md:bg-accent-soft/50 md:border-accent" : "md:border-line hover:bg-sunken",
               )}
             >
-              <span className="flex items-center gap-2 text-2xs text-muted">
-                <IconCash size={18} />
-                {t(`cur.${b.currency}`)}
+              <span className="block min-w-0 flex-1">
+                <span className="flex items-center gap-2 text-xs max-md:font-medium md:text-2xs md:text-muted">
+                  <IconCash size={16} className="shrink-0 text-muted" />
+                  {t(`cur.${b.currency}`)}
+                </span>
+                <span className="block text-2xs text-muted max-md:ps-6 md:hidden">{note(b)}</span>
               </span>
-              <span className={cn("block text-2xl font-medium leading-tight mt-1.5", b.amount < 0 && "text-danger")}>
+              <span
+                className={cn(
+                  "block text-base font-semibold md:text-xl md:font-medium leading-tight md:mt-1",
+                  b.amount < 0 && "text-danger",
+                )}
+              >
                 <Num>{money(b.amount, b.currency)}</Num>
               </span>
-              <span className="block text-2xs text-muted mt-1">
-                {b.amount < 0 ? (
-                  <span className="text-danger">{t("cash.below")}</span>
-                ) : b.countedOn ? (
-                  <>
-                    {t("cash.countedOn")} <Num>{formatDate(b.countedOn, locale)}</Num>
-                  </>
-                ) : (
-                  t("cash.neverCounted")
-                )}
-              </span>
+              <span className="block text-2xs text-muted mt-0.5 max-md:hidden">{note(b)}</span>
             </button>
           );
         })}
       </div>
 
       {canEdit && (
-        <div className="flex flex-wrap gap-2 mb-6">
-          <Button variant="primary" onClick={() => setJob("count")}>
-            <IconCount size={18} />
+        <div className="grid grid-cols-2 gap-2 mb-5 sm:flex sm:flex-wrap">
+          <Button variant="primary" className={cn(balances.length > 1 && "max-sm:col-span-2")} onClick={() => setJob("count")}>
+            <IconCount size={16} />
             {t("cash.count")}
           </Button>
           <Button onClick={() => setJob("move")}>
-            <IconMoneyIn size={18} />
+            <IconMoneyIn size={16} />
             {t("cash.move")}
           </Button>
           {balances.length > 1 && (
             <Button onClick={() => setJob("exchange")}>
-              <IconExchange size={18} />
+              <IconExchange size={16} />
               {t("cash.exchange")}
             </Button>
           )}

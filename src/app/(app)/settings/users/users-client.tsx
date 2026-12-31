@@ -148,7 +148,7 @@ export function UsersClient({
           <span className={r.user.active ? "font-medium truncate" : "text-muted line-through truncate"}>
             {r.user.name}
           </span>
-          {r.user.id === selfId && <Badge tone="accent">{t("users.you")}</Badge>}
+          {r.user.id === selfId && <span className="text-2xs font-normal text-muted">({t("users.you")})</span>}
         </span>
       ),
     },
@@ -158,7 +158,7 @@ export function UsersClient({
       width: "140px",
       phone: "tag",
       sort: (r) => r.user.role,
-      render: (r) => <Badge tone="muted">{t(`role.${r.user.role}` as MessageKey)}</Badge>,
+      render: (r) => <span className="text-2xs text-muted">{t(`role.${r.user.role}` as MessageKey)}</span>,
     },
     {
       key: "access",
@@ -168,7 +168,7 @@ export function UsersClient({
       sort: (r) => r.access,
       render: (r) => (
         <span className="text-2xs text-muted">
-          <Dot tone={ACCESS_TONE[r.access]}>{t(ACCESS_KEY[r.access])}</Dot>
+          {r.access === "active" ? t(ACCESS_KEY.active) : <Dot tone={ACCESS_TONE[r.access]}>{t(ACCESS_KEY[r.access])}</Dot>}
         </span>
       ),
     },
@@ -192,10 +192,9 @@ export function UsersClient({
         columns={columns}
         rowKey={(r) => r.user.id}
         onRowClick={openEdit}
-        avatar={(r) => r.user.name}
         action={
           <Button variant="primary" onClick={openNew}>
-            <IconPlus size={18} />
+            <IconPlus size={16} />
             {t("page.users.new")}
           </Button>
         }

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { snapshot } from "@/lib/data/repository";
 import { getI18n } from "@/lib/i18n/server";
@@ -21,6 +20,7 @@ import { can, opensDocument } from "@/lib/permissions";
 import { RecordHistory } from "@/components/app/record-history";
 import { PartyActions } from "@/components/app/party-actions";
 import { LedgerCard } from "@/components/app/ledger-card";
+import { RecordRows } from "@/components/app/record-rows";
 import { Figures, type Figure } from "@/components/app/figures";
 import { buildStatement } from "@/lib/statement";
 import { customerForms } from "@/lib/money-forms";
@@ -117,11 +117,16 @@ export default async function CustomerPage({
       {figures.length > 0 && <Figures items={figures} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="grid gap-4 h-fit lg:order-last">
-        {seeMoney && <StatementCard customerId={customer.id} />}
+        {/* On a phone the statement maker goes last: the account itself comes first. */}
+        <div className="contents lg:grid gap-4 h-fit lg:order-last">
+        {seeMoney && (
+          <div className="max-lg:order-last min-w-0">
+            <StatementCard customerId={customer.id} />
+          </div>
+        )}
         <Card>
           <CardHeader title={t("label.company")} />
-          <div className="px-3 py-1 divide-y divide-line">
+          <div className="px-4 pb-1 divide-y divide-line">
             {customer.contactPerson && (
             <DetailRow label={t("label.contactPerson")}>
               {customer.contactPerson}
@@ -155,7 +160,7 @@ export default async function CustomerPage({
             </DetailRow>
           </div>
           {customer.notes && (
-            <div className="px-3 py-2 hairline-t">
+            <div className="px-4 py-2 hairline-t">
               <p className="text-2xs text-muted leading-relaxed">{customer.notes}</p>
             </div>
           )}
@@ -179,40 +184,16 @@ export default async function CustomerPage({
             {shown.length === 0 ? (
               <EmptyState compact title={t("empty.invoices")} />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="hairline-b text-2xs text-muted">
-                      <th className="h-10 px-3 text-start font-medium">{t("label.number")}</th>
-                      <th className="h-10 px-3 text-start font-medium">{t("label.date")}</th>
-                      <th className="h-10 px-3 text-start font-medium">{t("label.status")}</th>
-                      <th className="h-10 px-3 text-end rtl:text-start font-medium">{t("label.total")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shown.slice(0, 20).map((inv) => (
-                      <tr key={inv.id} className="hairline-b last:border-b-0">
-                        <td className="h-10 px-3">
-                          <Link href={`/invoices/${inv.id}`} className="num hover:text-accent">
-                            {inv.number}
-                          </Link>
-                        </td>
-                        <td className="h-10 px-3 text-muted">
-                          <Num className="text-2xs">{formatDate(inv.date, locale)}</Num>
-                        </td>
-                        <td className="h-10 px-3">
-                          <Badge tone={INVOICE_TONE[inv.status]}>
-                            {t(invoiceKey(inv.status))}
-                          </Badge>
-                        </td>
-                        <td className="h-10 px-3 text-end rtl:text-start">
-                          <Num>{money(invoiceTotalBase(inv))}</Num>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <RecordRows
+                rows={shown.slice(0, 20).map((inv) => ({
+                  id: inv.id,
+                  href: `/invoices/${inv.id}`,
+                  number: inv.number,
+                  date: formatDate(inv.date, locale),
+                  badge: <Badge tone={INVOICE_TONE[inv.status]}>{t(invoiceKey(inv.status))}</Badge>,
+                  value: money(invoiceTotalBase(inv)),
+                }))}
+              />
             )}
           </Card>
           )}
@@ -222,26 +203,16 @@ export default async function CustomerPage({
             {jobs.length === 0 ? (
               <EmptyState compact title={t("empty.service")} />
             ) : (
-              <table className="w-full text-xs">
-                <tbody>
-                  {jobs.slice(0, 10).map((job) => (
-                    <tr key={job.id} className="hairline-b last:border-b-0">
-                      <td className="h-10 px-3 w-28">
-                        <Link href={`/service/${job.id}`} className="num hover:text-accent">
-                          {job.number}
-                        </Link>
-                      </td>
-                      <td className="h-10 px-3 truncate max-w-0">{job.machineLabel || "—"}</td>
-                      <td className="h-10 px-3 text-muted w-24">
-                        <Num className="text-2xs">{formatDate(job.date, locale)}</Num>
-                      </td>
-                      <td className="h-10 px-3 text-end rtl:text-start w-32">
-                        <Badge tone={SERVICE_TONE[job.status]}>{t(serviceKey(job.status))}</Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <RecordRows
+                rows={jobs.slice(0, 10).map((job) => ({
+                  id: job.id,
+                  href: `/service/${job.id}`,
+                  number: job.number,
+                  date: formatDate(job.date, locale),
+                  note: job.machineLabel || undefined,
+                  badge: <Badge tone={SERVICE_TONE[job.status]}>{t(serviceKey(job.status))}</Badge>,
+                }))}
+              />
             )}
           </Card>
 

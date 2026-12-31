@@ -29,18 +29,18 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="mb-5">
+    <header className="mb-4 lg:mb-5 sideways:mb-1.5">
       {back && (
         <Link
           href={back.href}
-          className="no-print flex w-fit items-center gap-1 h-11 -mt-2 lg:-mt-1 text-2xs text-muted hover:text-ink transition-colors"
+          className="no-print flex w-fit items-center gap-1 h-9 -mt-2 lg:-mt-1 text-2xs text-muted hover:text-ink transition-colors"
         >
           <IconChevronStart size={16} className="rtl:rotate-180" />
           {back.label}
         </Link>
       )}
-      <div className={cn(back && "lg:flex lg:items-start lg:justify-between lg:gap-8")}>
-        <div className={cn("min-w-0", !back && "lg:pe-48")}>
+      <div className={cn(back && "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 lg:flex-nowrap lg:items-start lg:gap-x-8")}>
+        <div className={cn("min-w-0", !back && "lg:pe-48 sideways:flex sideways:items-baseline sideways:gap-3")}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="text-lg font-bold text-balance">
               <bdi>{title}</bdi>
@@ -52,8 +52,8 @@ export function PageHeader({
         {actions && (
           <div
             className={cn(
-              "flex flex-wrap items-center gap-2 mt-4 no-print",
-              back && "lg:mt-0 lg:shrink-0 lg:justify-end",
+              "flex flex-wrap items-center gap-2 no-print max-sm:has-[[data-fill]]:w-full",
+              back ? "lg:mt-1.5 lg:shrink-0 lg:justify-end" : "mt-4",
             )}
           >
             {actions}

@@ -30,7 +30,7 @@ export async function SalesHome({ db }: { db: Database }) {
   const items = new Map(db.items.map((i) => [i.id, i]));
 
   return (
-    <div className="grid gap-5 lg:gap-6">
+    <div className="grid gap-3 lg:gap-4">
       <Reminders
         rows={[
           { n: overdueInvoices(db).length, label: t("mgr.r.overdue"), href: "/invoices?status=overdue", dot: "bg-danger" },
@@ -44,19 +44,18 @@ export async function SalesHome({ db }: { db: Database }) {
       />
 
       <div className="grid grid-cols-4 gap-1 lg:flex lg:gap-2">
-        <QuickAction href="/quotes/new" label={t("quote.short")} tone="warn" icon={<IconQuote size={22} />} />
-        <QuickAction href="/invoices/new" label={t("home.invoice")} tone="info" icon={<IconDocument size={22} />} />
+        <QuickAction href="/quotes/new" label={t("quote.short")} icon={<IconQuote size={20} />} />
+        <QuickAction href="/invoices/new" label={t("home.invoice")} icon={<IconDocument size={20} />} />
         <QuickAction
           href="/customers?new=customer"
           label={t("page.customers.new")}
-          tone="success"
-          icon={<IconUsers size={22} />}
+          icon={<IconUsers size={20} />}
         />
-        <QuickAction href="/products" label={t("nav.products")} tone="danger" icon={<IconTooth size={22} />} />
+        <QuickAction href="/products" label={t("nav.products")} icon={<IconTooth size={20} />} />
       </div>
 
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-5 lg:gap-6 items-start">
-        <div className="min-w-0 grid gap-5 lg:gap-6">
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-3 lg:gap-4 items-start">
+        <div className="min-w-0 grid gap-3 lg:gap-4">
           <StockPanel
             rows={sellable(db, now).map(({ itemId, qty, health, coming }) => {
               const i = items.get(itemId)!;

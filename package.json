@@ -17,6 +17,8 @@
     "test:import": "tsx scripts/check-import.ts"
   },
   "dependencies": {
+    "@hugeicons/core-free-icons": "^4.5.2",
+    "@hugeicons/react": "^1.1.11",
     "@radix-ui/react-popover": "^1.5.1",
     "cmdk": "^1.1.1",
     "next": "^15.5.25",

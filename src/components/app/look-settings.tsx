@@ -50,7 +50,7 @@ export function LookSettings({ settings }: { settings: Settings }) {
     <>
       <SettingsSection title={t("look.title")} hint={t("look.hint")}>
         <div>
-          <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={t("look.title")}>
+          <div className="flex flex-wrap items-center gap-2.5" role="radiogroup" aria-label={t("look.title")}>
             {ACCENTS.map((hex, i) => (
               <button
                 key={hex}
@@ -63,21 +63,21 @@ export function LookSettings({ settings }: { settings: Settings }) {
                 onClick={() => choose(hex)}
                 style={{ backgroundColor: hex }}
                 className={cn(
-                  "grid place-items-center size-11 rounded-btn text-white transition-shadow",
+                  "grid place-items-center hit size-9 rounded-btn text-white transition-shadow",
                   saved === hex && "ring-2 ring-offset-2 ring-ink",
                 )}
               >
-                {saved === hex && <IconCheck size={20} />}
+                {saved === hex && <IconCheck size={18} />}
               </button>
             ))}
             <label
               className={cn(
-                "inline-flex items-center gap-2.5 h-11 px-3 rounded-btn border border-line-strong/70 text-xs font-medium cursor-pointer hover:bg-sunken transition-colors",
+                "inline-flex items-center gap-2 hit h-9 px-3 rounded-btn border border-line-strong/70 text-xs font-medium cursor-pointer hover:bg-sunken transition-colors",
                 "focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent",
                 isCustom && "ring-2 ring-offset-2 ring-ink",
               )}
             >
-              <span className="size-5 rounded-xs" style={{ backgroundColor: readableAccent(custom) }} />
+              <span className="size-4 rounded-xs" style={{ backgroundColor: readableAccent(custom) }} />
               {t("look.custom")}
               <input
                 type="color"
@@ -98,7 +98,7 @@ export function LookSettings({ settings }: { settings: Settings }) {
 
       <SettingsSection title={t("template.edit")} hint={t("template.settingsHint")}>
         <Button onClick={() => setShaping(true)}>
-          <IconAdjust size={18} />
+          <IconAdjust size={16} />
           {t("action.edit")}
         </Button>
       </SettingsSection>

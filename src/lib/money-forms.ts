@@ -65,13 +65,14 @@ export function currenciesOf(db: Database): { code: CurrencyCode; rate: number }
 }
 
 /**
- * For taking a payment on one invoice: that invoice and the currencies, and
+ * For taking a payment on given invoices: those invoices and the currencies, and
  * nothing about anyone else, because people who may not see debts open it too.
  */
-export function paymentForms(db: Database, role: Role, invoiceId: ID): MoneyForms {
+export function paymentForms(db: Database, role: Role, invoiceIds: ID[]): MoneyForms {
   if (!can(role, "finance", "edit")) return noForms(db);
   const all = moneyForms(db);
-  return { ...all, customers: [], suppliers: [], people: [], invoices: all.invoices.filter((i) => i.id === invoiceId) };
+  const wanted = new Set(invoiceIds);
+  return { ...all, customers: [], suppliers: [], people: [], invoices: all.invoices.filter((i) => wanted.has(i.id)) };
 }
 
 /** For taking money from one customer, by the same rule. */

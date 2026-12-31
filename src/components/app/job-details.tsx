@@ -269,7 +269,7 @@ export function JobDetails({
         <Property icon={IconHash} label={name("serial")}>
           {/* A registered machine's serial comes from its record. */}
           {canEdit && !unit ? (
-            <div className="px-2">
+            <div className="flex items-center min-h-10 md:min-h-8 px-2 [&>*]:flex-1">
               <InlineText
                 key={`serial-${job.id}`}
                 value={job.serialNo}
@@ -294,7 +294,7 @@ export function JobDetails({
               value={job.date}
               onChange={(date) => date && onPatch({ date })}
               aria-label={name("date")}
-              className="w-36 md:h-9"
+              className="w-36 h-10! md:h-8!"
             />
           ) : (
             <span className={VALUE}>
@@ -364,7 +364,7 @@ export function JobDetails({
             const locked = part.consumed || !canEdit;
             const name = itemLabel(part.itemId);
             return (
-              <li key={part.id} className="flex items-center gap-2 min-h-12 py-1 hairline-b">
+              <li key={part.id} className="flex items-center gap-2 min-h-11 py-1 hairline-b">
                 <span className="min-w-0 flex-1">
                   <bdi className="block truncate text-xs">{name}</bdi>
                   <span className="flex items-center gap-2 text-2xs text-muted">
@@ -425,7 +425,7 @@ export function JobDetails({
             label={t("job.addPart")}
             onChange={addPart}
             search
-            className="flex items-center gap-1.5 min-h-11 md:min-h-9 px-2 -mx-2 mt-1 rounded-sm text-xs text-muted hover:text-ink hover:bg-sunken data-[state=open]:bg-sunken transition-colors"
+            className="flex items-center gap-1.5 min-h-10 md:min-h-8 px-2 -mx-2 mt-1 rounded-sm text-xs text-muted hover:text-ink hover:bg-sunken data-[state=open]:bg-sunken transition-colors"
             options={items
               .filter((i) => i.itemType === "spare_part")
               .map((i) => ({
@@ -511,7 +511,7 @@ export function JobDetails({
         disabled={!canEdit}
         autoFocus={draft}
         live={draft}
-        className="text-2xl font-bold leading-snug mb-3"
+        className="text-2xl font-semibold leading-snug mb-2"
       />
 
       {shortages.length > 0 && (
@@ -561,7 +561,7 @@ export function JobDetails({
 
         {unit?.soldAt && (
           <Property icon={IconCart} label={t("serial.soldOn")}>
-            <span className={VALUE}>
+            <span className={cn(VALUE, "flex-wrap gap-y-0")}>
               <Num>{formatDate(unit.soldAt, locale)}</Num>
               {unitInvoice && (
                 <Link href={`/invoices/${unitInvoice.id}`} className="text-accent hover:underline">
@@ -682,7 +682,7 @@ function CustomField({
         onChange={(v) => onChange(v || null)}
         placeholder={t("job.empty")}
         aria-label={label}
-        className="w-36 md:h-9"
+        className="w-36 h-10! md:h-8!"
       />
     );
   } else if (field.type === "number") {
@@ -698,7 +698,7 @@ function CustomField({
     );
   } else {
     control = (
-      <div className="px-2">
+      <div className="flex items-center min-h-10 md:min-h-8 px-2 [&>*]:flex-1">
         <InlineText
           value={text}
           onSave={(v) => onChange(v.trim() || null)}

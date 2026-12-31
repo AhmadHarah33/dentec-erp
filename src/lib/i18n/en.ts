@@ -1113,6 +1113,7 @@ const en: Record<MessageKey, string> = {
   "report.stock": "Stock",
   "report.stockHint": "What the stock is worth, and what has not moved for long.",
   "report.year": "Year",
+  "report.wholeYear": "Whole year",
   "report.lastYear": "Last year",
   "report.pl.line": "Line",
   "report.pl.sales": "Sales before tax",

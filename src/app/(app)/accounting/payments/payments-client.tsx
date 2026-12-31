@@ -4,17 +4,18 @@ import { useMemo, useState } from "react";
 import type { Payment } from "@/lib/data/types";
 import type { MoneyForms } from "@/lib/money-forms";
 import { useLocale } from "@/lib/i18n/context";
-import { formatDate } from "@/lib/dates";
+import { formatDate, formatDateShort } from "@/lib/dates";
 import { PAYMENT_METHODS } from "@/lib/labels";
 import { formatMoney, formatMoneyWhole, round2 } from "@/lib/money";
 import { paymentBase } from "@/lib/queries";
 import { useOpenFromUrl } from "@/lib/use-open-from-url";
+import { cn } from "@/lib/cn";
 import { useCan } from "@/components/app/member-context";
 import { Figures } from "@/components/app/figures";
 import { useMoneyWindows } from "@/components/app/money-windows";
 import { IconPlus } from "@/components/ui/icons";
 import { inMonth, lastMonth, MonthSelect } from "@/components/ui/month-select";
-import { Badge, Button, Num, Select } from "@/components/ui/primitives";
+import { Button, Num, Select } from "@/components/ui/primitives";
 import { DataTable, type Column } from "@/components/ui/table";
 import { AccountingHeader } from "../header";
 
@@ -60,27 +61,30 @@ export function PaymentsClient({ rows, forms }: { rows: Row[]; forms: MoneyForms
     {
       key: "direction",
       header: t("label.type"),
-      width: "100px",
+      width: "80px",
       phone: "meta",
       sort: (r) => r.payment.direction,
       render: (r) => (
-        <Badge tone={r.payment.direction === "in" ? "success" : "danger"}>{t(`payment.${r.payment.direction}`)}</Badge>
+        <span className={cn("text-2xs", r.payment.direction === "in" ? "text-success" : "text-muted")}>
+          {t(`payment.${r.payment.direction}`)}
+        </span>
       ),
       excel: (r) => t(`payment.${r.payment.direction}`),
     },
     {
       key: "date",
       header: t("label.date"),
-      width: "120px",
+      width: "105px",
       phone: "meta",
       sort: (r) => r.payment.date,
       render: (r) => <Num className="text-2xs text-muted">{formatDate(r.payment.date, locale)}</Num>,
+      phoneRender: (r) => <Num>{formatDateShort(r.payment.date, locale)}</Num>,
       excel: (r) => r.payment.date,
     },
     {
       key: "invoice",
       header: t("payment.invoice"),
-      width: "150px",
+      width: "130px",
       sort: (r) => r.invoice,
       render: (r) => (r.invoice ? <Num className="text-2xs">{r.invoice}</Num> : <span className="text-faint">—</span>),
       excel: (r) => r.invoice,
@@ -88,18 +92,27 @@ export function PaymentsClient({ rows, forms }: { rows: Row[]; forms: MoneyForms
     {
       key: "method",
       header: t("label.method"),
-      width: "110px",
+      width: "160px",
       tertiary: true,
       sort: (r) => r.payment.method,
-      render: (r) => <span className="text-2xs text-muted">{t(`method.${r.payment.method}`)}</span>,
+      render: (r) => (
+        <span className="text-2xs text-muted">
+          {t(`method.${r.payment.method}`)}
+          {r.payment.reference && (
+            <>
+              {" · "}
+              <Num>{r.payment.reference}</Num>
+            </>
+          )}
+        </span>
+      ),
       excel: (r) => t(`method.${r.payment.method}`),
     },
     {
       key: "reference",
       header: t("payment.reference"),
-      width: "150px",
-      tertiary: true,
-      render: (r) => <Num className="text-2xs text-muted">{r.payment.reference || "—"}</Num>,
+      excelOnly: true,
+      render: () => null,
       excel: (r) => r.payment.reference,
     },
     {
@@ -112,7 +125,7 @@ export function PaymentsClient({ rows, forms }: { rows: Row[]; forms: MoneyForms
     {
       key: "amount",
       header: t("label.amount"),
-      width: "150px",
+      width: "130px",
       align: "end",
       phone: "value",
       sort: (r) => paymentBase(r.payment),
@@ -122,17 +135,22 @@ export function PaymentsClient({ rows, forms }: { rows: Row[]; forms: MoneyForms
     {
       key: "base",
       header: t("money.worth", { c: t(`cur.${forms.base}`) }),
-      width: "150px",
+      width: "125px",
       align: "end",
+      tertiary: true,
       sort: (r) => paymentBase(r.payment),
-      render: (r) => <Num className="text-muted">{formatMoney(paymentBase(r.payment), forms.base, locale)}</Num>,
+      // Said only where it differs from the amount beside it.
+      render: (r) =>
+        r.payment.currency !== forms.base && (
+          <Num className="text-muted">{formatMoney(paymentBase(r.payment), forms.base, locale)}</Num>
+        ),
       excel: (r) => paymentBase(r.payment),
     },
   ];
 
   const add = canEdit && (
     <Button variant="primary" onClick={() => openPayment(null)}>
-      <IconPlus size={18} />
+      <IconPlus size={16} />
       {t("payment.new")}
     </Button>
   );
@@ -140,6 +158,10 @@ export function PaymentsClient({ rows, forms }: { rows: Row[]; forms: MoneyForms
   return (
     <>
       <AccountingHeader title="page.accounting.payments" subtitle="payment.subtitle" />
+      {/* The month rules the totals as well as the list, so it stands above both. */}
+      <div className="w-fit mb-3 no-print">
+        <MonthSelect dates={dates} value={month} onChange={setMonth} />
+      </div>
       <Figures
         items={[
           { label: t("payment.gotIn"), value: whole(got), tone: got > 0 ? "good" : undefined },
@@ -152,11 +174,9 @@ export function PaymentsClient({ rows, forms }: { rows: Row[]; forms: MoneyForms
         columns={columns}
         rowKey={(r) => r.payment.id}
         onRowClick={canEdit ? (r) => openPayment(r.payment) : undefined}
-        avatar={(r) => r.party}
         pageSize={30}
         action={add}
         exportName={t("page.accounting.payments")}
-        extra={<MonthSelect dates={dates} value={month} onChange={setMonth} />}
         filtersActive={Boolean(direction || method)}
         filters={
           <>

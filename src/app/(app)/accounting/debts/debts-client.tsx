@@ -90,7 +90,7 @@ export function DebtsClient({
       (b): Column<CustomerRow> => ({
         key: b,
         header: t(`aging.${b}`),
-        width: "120px",
+        width: "105px",
         align: "end",
         tertiary: b === "d60" || b === "d90",
         sort: (r) => r.buckets[b],
@@ -196,7 +196,7 @@ export function DebtsClient({
           { label: t("debts.weOwe"), value: whole(weOwe) },
         ]}
       />
-      <div className="mb-4">
+      <div className="mb-3">
         <Segmented
           ariaLabel={t("debts.title")}
           value={side}
@@ -211,7 +211,7 @@ export function DebtsClient({
       {side === "customers" ? (
         <>
           {customers.length > 0 && (
-            <div className="mb-6">
+            <div className="mb-5">
               <StackBar
                 segments={AGING_BUCKETS.map((b) => ({
                   label: t(`aging.${b}`),
@@ -219,10 +219,10 @@ export function DebtsClient({
                   color: BUCKET_FILL[b],
                 }))}
               />
-              <ul className="flex flex-wrap gap-x-6 gap-y-2 mt-3 text-2xs">
-                {AGING_BUCKETS.map((b) => (
+              <ul className="flex flex-wrap gap-x-5 gap-y-1.5 mt-2.5 text-2xs">
+                {AGING_BUCKETS.filter((b) => customers.some((r) => r.buckets[b] !== 0)).map((b) => (
                   <li key={b} className="flex items-center gap-2">
-                    <span aria-hidden="true" className="size-2.5 rounded-xs" style={{ background: BUCKET_FILL[b] }} />
+                    <span aria-hidden="true" className="size-2 rounded-xs" style={{ background: BUCKET_FILL[b] }} />
                     <span className="text-muted">{t(`aging.${b}`)}</span>
                     <Num className="font-semibold">{whole(customers.reduce((s, r) => s + r.buckets[b], 0))}</Num>
                   </li>
@@ -235,7 +235,6 @@ export function DebtsClient({
             rows={customers}
             columns={customerColumns}
             rowKey={(r) => r.partyId}
-            avatar={(r) => r.name}
             onRowClick={(r) => router.push(`/customers/${r.partyId}`)}
             exportName={t("debts.customers")}
             emptyTitle={t("debts.noneToUs")}
@@ -247,7 +246,6 @@ export function DebtsClient({
           rows={suppliers}
           columns={supplierColumns}
           rowKey={(r) => r.id}
-          avatar={(r) => r.name}
           onRowClick={(r) => router.push(`/suppliers/${r.id}`)}
           exportName={t("debts.suppliers")}
           emptyTitle={t("debts.noneWeOwe")}

@@ -131,7 +131,7 @@ export function SalesClient({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-5 no-print">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4 no-print">
         <Segmented
           ariaLabel={t("report.period")}
           value={current}
@@ -141,10 +141,10 @@ export function SalesClient({
           }}
           options={presets.map((p) => ({ value: p.key as string, label: t(p.key) }))}
         />
-        <div className="flex items-center gap-2 md:ms-auto">
-          <DateInput value={from} onChange={(v) => v && go(v, v > to ? v : to)} className="w-40" />
+        <div className="flex items-center gap-2 max-md:w-full md:ms-auto">
+          <DateInput value={from} onChange={(v) => v && go(v, v > to ? v : to)} className="max-md:flex-1 md:w-36" />
           <span className="text-faint">–</span>
-          <DateInput value={to} onChange={(v) => v && go(v < from ? v : from, v)} className="w-40" />
+          <DateInput value={to} onChange={(v) => v && go(v < from ? v : from, v)} className="max-md:flex-1 md:w-36" />
         </div>
       </div>
 
@@ -161,7 +161,7 @@ export function SalesClient({
       />
 
       {months.length > 1 && (
-        <div className="mb-8">
+        <div className="mb-6">
           <LineChart
             points={months.map((m) => ({
               label: formatMonth(m.month, locale),

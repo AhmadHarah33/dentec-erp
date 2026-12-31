@@ -10,7 +10,7 @@ import { InlineText } from "@/components/ui/inline-edit";
  * is edited where it stands. Shared by the repair card and the customer.
  */
 export const VALUE =
-  "flex items-center gap-2 min-w-0 max-w-full w-fit px-2 min-h-11 md:min-h-9 rounded-sm text-xs text-start";
+  "flex items-center gap-2 min-w-0 max-w-full w-fit px-2 min-h-10 md:min-h-8 rounded-sm text-xs text-start";
 export const EDITABLE = cn(VALUE, "hover:bg-sunken data-[state=open]:bg-sunken transition-colors cursor-pointer");
 
 export function Property({
@@ -24,8 +24,8 @@ export function Property({
 }) {
   return (
     <div className="grid grid-cols-[8.5rem_minmax(0,1fr)] items-start">
-      <dt className="flex items-center gap-2 min-h-11 md:min-h-9 text-xs text-muted">
-        <Icon size={17} className="shrink-0" />
+      <dt className="flex items-center gap-2 min-h-10 md:min-h-8 text-xs text-muted">
+        <Icon size={16} className="shrink-0" />
         <span className="truncate" title={label}>{label}</span>
       </dt>
       <dd className="min-w-0">{children}</dd>
@@ -35,7 +35,7 @@ export function Property({
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-5 pt-5 hairline-t">
+    <section className="mt-4 pt-4 hairline-t">
       <h3 className="text-sm font-semibold mb-1">{title}</h3>
       {children}
     </section>

@@ -28,7 +28,7 @@ export interface NavItem {
 }
 
 /**
- * Nine destinations in three groups, separated by a line and not named: what
+ * Nine destinations in three groups, set apart by a gap and not named: what
  * is happening now, what we trade, and the money. Everything else is a tab
  * on one of these pages (see `tabs.ts`).
  */

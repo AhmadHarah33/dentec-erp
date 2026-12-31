@@ -59,6 +59,29 @@ export function invoiceOutstanding(inv: SalesInvoice, payments: Payment[]): numb
 }
 
 /**
+ * An invoice's total, paid and owed in its own currency, to stand beside its
+ * lines. The books stay in the main currency: whether anything is owed is
+ * decided there, so a rounded conversion never leaves a few cents open.
+ */
+export function invoiceOwnFigures(inv: SalesInvoice, payments: Payment[]) {
+  const total = computeTotals(inv.lines, inv.discountKind, inv.discountValue).total;
+  const owedBase = invoiceOutstanding(inv, payments);
+  if (owedBase <= 0.005) return { total, paid: isLive(inv) ? total : 0, outstanding: 0 };
+  const inOwn = (base: number) => round2(base / (inv.fxRate || 1));
+  const paid = round2(
+    payments
+      .filter((p) => p.invoiceId === inv.id && p.direction === "in")
+      // The same currency at the same rate needs no conversion there and back.
+      .reduce(
+        (s, p) => s + (p.currency === inv.currency && p.fxRate === inv.fxRate ? p.amount : inOwn(paymentBase(p))),
+        0,
+      ),
+  );
+  const left = round2(total - paid);
+  return { total, paid, outstanding: left > 0 ? left : inOwn(owedBase) };
+}
+
+/**
  * What a customer owes: every live invoice, less every payment received from
  * them. Payments not tied to a specific invoice still count against the total,
  * which is how an advance or an on-account settlement behaves.

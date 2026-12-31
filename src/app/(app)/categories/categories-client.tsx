@@ -140,7 +140,7 @@ export function CategoriesClient({
         <ListToolbar
           action={
             <Button variant="primary" onClick={openNew}>
-              <IconPlus size={18} />
+              <IconPlus size={16} />
               {t("page.categories.new")}
             </Button>
           }
@@ -163,22 +163,22 @@ export function CategoriesClient({
           <table className="w-full text-xs">
             <thead>
               <tr className="hairline-b">
-                <th className="h-10 px-3 text-start text-2xs font-medium text-muted">
+                <th className="h-9 px-2.5 text-start text-2xs font-medium text-muted">
                   {t("label.name")}
                 </th>
-                <th className="h-10 px-3 text-start text-2xs font-medium text-muted hidden md:table-cell">
+                <th className="h-9 px-2.5 text-start text-2xs font-medium text-muted hidden md:table-cell">
                   {t("page.categories.scope")}
                 </th>
-                <th className="h-10 px-3 text-end text-2xs font-medium text-muted w-28">
+                <th className="h-9 px-2.5 text-end text-2xs font-medium text-muted whitespace-nowrap w-20 md:w-28">
                   {t("page.categories.itemCount")}
                 </th>
-                <th className="h-10 px-3 w-28" />
+                <th className="h-9 px-2.5 w-24" />
               </tr>
             </thead>
             <tbody>
               {tree.map(({ category, depth }) => (
                 <tr key={category.id} className="hairline-b last:border-b-0 group">
-                  <td className="h-[52px] px-2.5">
+                  <td className="h-11 px-2.5">
                     <span
                       className="flex items-center gap-2"
                       style={{ paddingInlineStart: depth * 16 }}
@@ -192,15 +192,15 @@ export function CategoriesClient({
                       )}
                     </span>
                   </td>
-                  <td className="h-[52px] px-2.5 hidden md:table-cell">
+                  <td className="h-11 px-2.5 hidden md:table-cell">
                     <Badge tone="muted">
                       {t(`scope.${category.appliesTo}` as MessageKey)}
                     </Badge>
                   </td>
-                  <td className="h-[52px] px-2.5 text-end text-muted">
+                  <td className="h-11 px-2.5 text-end text-muted">
                     <Num>{formatNumber(counts[category.id] ?? 0, locale, 0)}</Num>
                   </td>
-                  <td className="h-[52px] px-2.5">
+                  <td className="h-11 px-2.5">
                     {canEdit && (
 <div className="flex items-center justify-end gap-1 ">
                       <Button

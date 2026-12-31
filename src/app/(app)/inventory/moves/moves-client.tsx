@@ -6,7 +6,7 @@ import type { CurrencyCode, Item, StockMove, Warehouse } from "@/lib/data/types"
 import { useT } from "@/lib/i18n/context";
 import { localName, MOVE_TONE, MOVE_TYPES, moveKey } from "@/lib/labels";
 import { formatMoney, formatNumber } from "@/lib/money";
-import { formatDate } from "@/lib/dates";
+import { formatDate, formatDateShort } from "@/lib/dates";
 import { PageHeader } from "@/components/ui/page";
 import { Badge, Num, Select } from "@/components/ui/primitives";
 import { DataTable, type Column } from "@/components/ui/table";
@@ -85,6 +85,7 @@ export function MovesClient({
       phone: "meta",
       sort: (r) => r.date + r.createdAt,
       excel: (r) => r.date,
+      phoneRender: (r) => <Num>{formatDateShort(r.date, locale)}</Num>,
       render: (r) => <Num className="text-muted text-2xs">{formatDate(r.date, locale)}</Num>,
     },
     {
@@ -106,6 +107,7 @@ export function MovesClient({
       phone: "tag",
       sort: (r) => r.type,
       excel: (r) => t(moveKey(r.type)),
+      phoneRender: (r) => <span className="text-2xs text-muted">{t(moveKey(r.type))}</span>,
       render: (r) => <Badge tone={MOVE_TONE[r.type]}>{t(moveKey(r.type))}</Badge>,
     },
     {

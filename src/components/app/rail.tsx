@@ -2,7 +2,7 @@ import { cn } from "@/lib/cn";
 
 /** One row of the sidebar: an icon that never moves, then its name. */
 export const ROW =
-  "flex items-center gap-2.5 px-3 rounded-btn text-xs font-medium text-start transition-colors duration-[var(--dur-swift)]";
+  "flex items-center gap-2.5 px-[13px] rounded-sm text-xs font-medium text-start transition-colors duration-[var(--dur-swift)]";
 
 /**
  * A name beside an icon. Folding, it is gone before the closing edge reaches

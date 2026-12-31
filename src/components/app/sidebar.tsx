@@ -39,7 +39,7 @@ export function NavList({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label={t("nav.menu")} className="relative">
       {navFor(role).map((group, i) => (
-        <ul key={group[0].href} className={cn("space-y-0.5", i > 0 && "hairline-t mt-2.5 pt-2.5")}>
+        <ul key={group[0].href} className={cn("space-y-px", i > 0 && "mt-4")}>
           {group.map((item) => {
             const active = isActive(pathname, item);
             return (
@@ -52,12 +52,12 @@ export function NavList({ onNavigate }: { onNavigate?: () => void }) {
                   data-tip={t(item.labelKey)}
                   className={cn(
                     ROW,
-                    "relative h-12 lg:h-10",
-                    active ? "text-ink font-semibold" : "text-muted hover:text-ink hover:bg-cream/60",
+                    "relative h-11 lg:h-8",
+                    active ? "text-ink" : "text-muted hover:text-ink hover:bg-cream/60",
                   )}
                 >
-                  {active && <span ref={mark} aria-hidden className="absolute inset-0 rounded-btn bg-cream" />}
-                  <item.icon size={20} className="relative shrink-0" />
+                  {active && <span ref={mark} aria-hidden className="absolute inset-0 rounded-sm bg-cream" />}
+                  <item.icon size={18} className="relative shrink-0" />
                   <RailLabel className="relative">{t(item.labelKey)}</RailLabel>
                 </Link>
               </li>
@@ -144,12 +144,12 @@ export function Sidebar({ startFolded }: { startFolded: boolean }) {
       onFocus={(e) => e.target.matches(":focus-visible") && showTip(e.target, true)}
       onBlur={hideTip}
       className={cn(
-        "group/rail hidden lg:flex flex-col shrink-0 bg-rail shadow-rail h-dvh sticky top-0 z-10 no-print",
+        "group/rail hidden lg:flex flex-col shrink-0 bg-rail border-e border-line h-dvh sticky top-0 z-10 no-print",
         "transition-[width] duration-[280ms] ease-[var(--ease-settle)]",
         folded ? "w-16" : "w-60",
       )}
     >
-      <div className="p-2.5 pt-3 space-y-1">
+      <div className="p-2.5 pt-3 pb-4 space-y-px">
         <button
           type="button"
           onClick={toggle}
@@ -157,17 +157,17 @@ export function Sidebar({ startFolded }: { startFolded: boolean }) {
           aria-label={toggleLabel}
           data-tip={folded ? toggleLabel : undefined}
           title={folded ? undefined : toggleLabel}
-          className="grid place-items-center w-11 h-10 rounded-btn text-muted hover:text-ink hover:bg-cream/60 transition-colors"
+          className="grid place-items-center w-11 h-8 rounded-sm text-muted hover:text-ink hover:bg-cream/60 transition-colors"
         >
-          <IconSidebar size={20} className="rtl:-scale-x-100" />
+          <IconSidebar size={18} className="rtl:-scale-x-100" />
         </button>
         <button
           type="button"
           onClick={openSearch}
           data-tip={t("action.search")}
-          className={cn(ROW, "w-full h-10 text-muted hover:text-ink hover:bg-cream/60")}
+          className={cn(ROW, "w-full h-8 text-muted hover:text-ink hover:bg-cream/60")}
         >
-          <IconSearch size={20} className="shrink-0" />
+          <IconSearch size={18} className="shrink-0" />
           <RailLabel className="flex-1 flex items-center justify-between">
             {t("action.search")}
             <kbd dir="ltr" className="font-sans font-normal text-2xs text-faint">
@@ -184,7 +184,7 @@ export function Sidebar({ startFolded }: { startFolded: boolean }) {
       >
         <NavList />
       </div>
-      <div className="p-2.5 hairline-t">
+      <div className="p-2.5">
         <UserMenu variant="sidebar" />
       </div>
       {/* Outside the scrolling list, which would cut it off. */}

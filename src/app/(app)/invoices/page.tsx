@@ -1,6 +1,7 @@
 import { snapshot } from "@/lib/data/repository";
 import { getI18n } from "@/lib/i18n/server";
-import { invoiceOutstanding, invoiceTotalBase } from "@/lib/queries";
+import { invoiceOutstanding, invoiceOwnFigures, invoiceTotalBase } from "@/lib/queries";
+import { paymentForms } from "@/lib/money-forms";
 import { opensDocument } from "@/lib/permissions";
 import { localName } from "@/lib/labels";
 import { InvoicesClient, type InvoiceRow } from "./invoices-client";
@@ -27,6 +28,7 @@ export default async function InvoicesPage({
       sellerName: db.users.find((u) => u.id === invoice.sellerId)?.name ?? "",
       total: invoiceTotalBase(invoice),
       outstanding: invoiceOutstanding(invoice, db.payments),
+      own: invoiceOwnFigures(invoice, db.payments),
       lineNames: invoice.lines.map(
         (l) => l.description || localName(l.itemId ? itemById.get(l.itemId) : undefined, locale),
       ),
@@ -42,6 +44,7 @@ export default async function InvoicesPage({
   return (
     <InvoicesClient
       rows={rows}
+      forms={paymentForms(db, member.role, rows.map((r) => r.invoice.id))}
       startStatus={status === "overdue" || status === "draft" ? status : ""}
       currency={db.settings.baseCurrency}
       locale={locale}

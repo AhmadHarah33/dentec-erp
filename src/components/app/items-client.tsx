@@ -19,7 +19,6 @@ import { PageHeader } from "@/components/ui/page";
 import {
   Badge,
   Button,
-  Dot,
   Field,
   Input,
   Num,
@@ -31,6 +30,7 @@ import { RecordWindow } from "@/components/ui/record-window";
 import { Modal, Confirm } from "@/components/ui/modal";
 import { Drawer, DrawerSection } from "@/components/ui/drawer";
 import { DetailRow } from "@/components/ui/page";
+import { StockCount } from "@/components/app/stock-count";
 import { DataTable, type Column, type RowGroup } from "@/components/ui/table";
 import { PageTabs } from "@/components/ui/tabs";
 import { STOCK_TABS } from "@/lib/tabs";
@@ -213,9 +213,20 @@ export function ItemsClient({
         const health = stockHealth(qty, i.minStock);
         return (
           <span className="text-2xs">
-            <Dot tone={health === "out" ? "danger" : health === "low" ? "warn" : "success"}>
+            <StockCount health={health}>
               <Num>{formatNumber(qty, locale)}</Num>
-            </Dot>
+            </StockCount>
+          </span>
+        );
+      },
+      // Under a price, a bare number needs its name.
+      phoneRender: (i) => {
+        const qty = onHand[i.id] ?? 0;
+        return (
+          <span className="text-2xs text-muted">
+            <StockCount health={stockHealth(qty, i.minStock)}>
+              {t("label.onHand")} <Num>{formatNumber(qty, locale)}</Num>
+            </StockCount>
           </span>
         );
       },
@@ -352,7 +363,7 @@ export function ItemsClient({
         filtersActive={showInactive}
         filters={
           <>
-            <label className="flex items-center gap-2 h-11 md:h-10 text-xs cursor-pointer">
+            <label className="flex items-center gap-2 hit h-9 text-xs cursor-pointer">
               <input
                 type="checkbox"
                 checked={showInactive}
@@ -372,7 +383,7 @@ export function ItemsClient({
         action={
           canEdit && (
             <Button variant="primary" onClick={openNew}>
-              <IconPlus size={18} />
+              <IconPlus size={16} />
               {newLabel}
             </Button>
           )

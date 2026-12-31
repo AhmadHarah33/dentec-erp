@@ -23,6 +23,9 @@ export interface SettingField {
   required?: boolean;
 }
 
+/** A value with no Arabic in it reads from its own start, so a long address is not cut at the front. */
+const isLatin = (v: string) => /[a-z]/i.test(v) && !/[\u0600-\u06ff]/.test(v);
+
 /**
  * Part of the settings as a form. It sends only what was changed, so two
  * people on two parts never write over each other.
@@ -52,7 +55,7 @@ export function SettingsForm({ settings, fields }: { settings: Settings; fields:
       }}
       className="max-w-2xl"
     >
-      <div className="grid sm:grid-cols-2 gap-x-5 gap-y-4">
+      <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3.5">
         {fields.map((f) => {
           const common = {
             value: form[f.key],
@@ -75,13 +78,13 @@ export function SettingsForm({ settings, fields }: { settings: Settings; fields:
               ) : f.kind === "number" ? (
                 <NumberInput min={0} step="any" {...common} />
               ) : (
-                <Input dir={f.ltr || f.kind === "prefix" ? "ltr" : undefined} {...common} />
+                <Input dir={f.ltr || f.kind === "prefix" || isLatin(form[f.key]) ? "ltr" : undefined} {...common} />
               )}
             </Field>
           );
         })}
       </div>
-      <div className="mt-5 flex flex-wrap items-center gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button type="submit" variant="primary" disabled={pending || changed.length === 0}>
           {t("action.save")}
         </Button>

@@ -3,11 +3,10 @@
 import Link from "next/link";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n/context";
+import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/dates";
-import { Badge, Num } from "@/components/ui/primitives";
+import { Num } from "@/components/ui/primitives";
 import type { AuditLine } from "@/lib/audit-words";
-
-const ACTION_TONE = { insert: "success", update: "accent", delete: "danger" } as const;
 
 /** One line of the log: who did what to which record, when, and for a change the old value and the new. */
 export function AuditEntry({
@@ -19,30 +18,39 @@ export function AuditEntry({
   showRecord?: boolean;
 }) {
   const { t, locale } = useLocale();
+  const action = t(`audit.${entry.action}` as MessageKey);
   const name = (
     <>
-      {entry.kind} {entry.title && <bdi className="font-semibold">{entry.title}</bdi>}
+      {entry.kind} {entry.title && <bdi className="font-medium">{entry.title}</bdi>}
     </>
   );
   return (
-    <li className="py-3 hairline-b last:border-b-0 text-xs">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Badge tone={ACTION_TONE[entry.action]}>{t(`audit.${entry.action}` as MessageKey)}</Badge>
-        {showRecord &&
-          (entry.href ? (
-            <Link href={entry.href} className="hover:text-accent max-md:min-h-11 inline-flex items-center gap-1">
-              {name}
-            </Link>
-          ) : (
-            <span>{name}</span>
-          ))}
-        <span className="text-muted">
-          <bdi>{entry.who}</bdi>
-        </span>
-        <Num className="text-2xs text-muted ms-auto">{formatDateTime(entry.at, locale)}</Num>
+    <li className="relative py-2 hairline-b last:border-b-0 text-xs md:py-2.5">
+      <div className="md:flex md:items-center md:gap-4">
+        <div className="flex items-baseline gap-3 min-w-0 flex-1">
+          <span className="min-w-0 flex-1 truncate">
+            {!showRecord ? (
+              action
+            ) : entry.href ? (
+              // The link covers the line above the changes, so a finger has the whole row.
+              <Link href={entry.href} className="hover:text-accent after:absolute after:inset-x-0 after:top-0 after:h-12">
+                {name}
+              </Link>
+            ) : (
+              name
+            )}
+          </span>
+          {showRecord && (
+            <span className={cn("shrink-0 text-2xs", entry.action === "delete" ? "text-danger" : "text-muted")}>{action}</span>
+          )}
+        </div>
+        <div className="flex items-baseline justify-between gap-3 text-2xs text-muted md:w-64 md:shrink-0">
+          <bdi className="truncate">{entry.who}</bdi>
+          <Num className="shrink-0">{formatDateTime(entry.at, locale)}</Num>
+        </div>
       </div>
       {entry.changes.length > 0 && (
-        <ul className="mt-2 grid gap-1 text-2xs text-muted">
+        <ul className="mt-1 grid gap-0.5 text-2xs text-muted">
           {entry.changes.map((c) => (
             <li key={c.field}>
               <span className="text-ink">{c.field}</span>

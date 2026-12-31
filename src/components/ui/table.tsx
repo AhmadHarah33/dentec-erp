@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/lib/i18n/context";
 import { saveExcel } from "@/lib/excel";
@@ -91,7 +91,7 @@ interface Props<T> {
   emptyHint?: string;
   emptyAction?: ReactNode;
   pageSize?: number;
-  /** The name behind the letter tile that leads each row. */
+  /** The name behind the letter tile that leads each row of the table. A phone gives that room to the name. */
   avatar?: (row: T) => string;
   /**
    * Groups the rows under status headings, in the order `groups` lists them.
@@ -134,6 +134,7 @@ export function DataTable<T>({
 }: Props<T>) {
   const { t, locale } = useLocale();
   const toast = useToast();
+  const body = useRef<HTMLTableSectionElement>(null);
   const columns = useMemo(() => all.filter((c) => !c.excelOnly), [all]);
   const [query, setQuery] = useState("");
   const [sortKey, setSortKey] = useState<string | null>(null);
@@ -214,7 +215,7 @@ export function DataTable<T>({
         type="button"
         aria-expanded={!b.isClosed}
         onClick={() => setClosed((c) => toggle(c, b.group!.key))}
-        className="flex items-center gap-2 h-11 pe-3 text-2xs text-muted hover:text-ink transition-colors"
+        className="hit flex items-center gap-2 h-9 pe-3 text-2xs text-muted hover:text-ink transition-colors"
       >
         <IconChevronDown
           size={16}
@@ -233,7 +234,7 @@ export function DataTable<T>({
       <button
         type="button"
         onClick={() => setExpanded((e) => [...e, b.group!.key])}
-        className="h-11 px-2 text-2xs font-semibold text-accent hover:underline"
+        className="hit h-9 text-2xs font-medium text-muted hover:text-ink hover:underline"
       >
         {t("list.showAll")} (<Num>{b.total}</Num>)
       </button>
@@ -272,6 +273,30 @@ export function DataTable<T>({
     if (selectedKey) next?.click();
   }
 
+  // With a record docked beside the list, the arrows step through it wherever
+  // the focus is: after a click in the panel, or on nothing at all.
+  useEffect(() => {
+    if (!selectedKey) return;
+    function onKey(e: globalThis.KeyboardEvent) {
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (document.documentElement.dataset.docked === undefined) return;
+      if (document.querySelector("[data-window]:not([inert]), [data-modal]")) return;
+      const at = e.target as HTMLElement;
+      if (at !== document.body && !at.closest("[role=dialog]") && !body.current?.contains(at)) return;
+      if (at.closest("input, select, textarea, [contenteditable=true]")) return;
+      const all = [...(body.current?.querySelectorAll<HTMLElement>("tr[data-row]") ?? [])];
+      const here = all.findIndex((r) => r.getAttribute("aria-selected") === "true");
+      if (here < 0) return;
+      e.preventDefault();
+      const next = all[here + (e.key === "ArrowDown" ? 1 : -1)];
+      next?.focus();
+      next?.click();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selectedKey]);
+
   // Figures line up on their decimals, so they keep to the right in both
   // directions; everything else follows the page.
   const alignOf = (c: Column<T>) =>
@@ -300,7 +325,7 @@ export function DataTable<T>({
               {exportName && sorted.length > 0 && (
                 <span className="max-md:hidden">
                   <IconButton label={t("action.excel")} onClick={excel}>
-                    <IconSheet size={20} />
+                    <IconSheet size={18} />
                   </IconButton>
                 </span>
               )}
@@ -319,30 +344,34 @@ export function DataTable<T>({
               {b.rows.map((row) => {
                 const body = (
                   <>
-                    {avatar && <Avatar name={avatar(row)} />}
                     <span className="min-w-0 flex-1 text-start">
                       <span className="block text-xs font-medium truncate">
-                        <span className="[unicode-bidi:plaintext]">{titleCol.render(row)}</span>
+                        <span className="[unicode-bidi:plaintext]">{(titleCol.phoneRender ?? titleCol.render)(row)}</span>
                       </span>
                       {metaCols.length > 0 && (
                         <span className="flex items-center gap-x-3 min-w-0 text-2xs text-muted overflow-hidden whitespace-nowrap">
-                          {metaCols.map((c) => (
-                            <span key={c.key} className="last:truncate">
-                              {c.render(row)}
-                            </span>
-                          ))}
+                          {metaCols.map((c) => {
+                            const text = (c.phoneRender ?? c.render)(row);
+                            return (
+                              text && (
+                                <span key={c.key} className="last:truncate">
+                                  {text}
+                                </span>
+                              )
+                            );
+                          })}
                         </span>
                       )}
                     </span>
                     {(valueCol || tagCol) && (
                       <span className="shrink-0 flex flex-col items-end gap-0.5 text-xs">
                         {valueCol && valueCol !== titleCol && (valueCol.phoneRender ?? valueCol.render)(row)}
-                        {tagCol && tagCol.render(row)}
+                        {tagCol && (tagCol.phoneRender ?? tagCol.render)(row)}
                       </span>
                     )}
                   </>
                 );
-                const cls = "w-full flex items-center gap-3 min-h-16 py-2.5 hairline-b";
+                const cls = "w-full flex items-center gap-3 min-h-14 py-[7px] hairline-b";
                 return (
                   <li key={rowKey(row)}>
                     {onRowClick ? (
@@ -378,7 +407,7 @@ export function DataTable<T>({
                     style={c.width ? { width: c.width } : undefined}
                     aria-sort={active ? (asc ? "ascending" : "descending") : undefined}
                     className={cn(
-                      "h-10 px-2.5 font-medium text-2xs text-muted whitespace-nowrap",
+                      "h-9 px-2.5 font-medium text-2xs text-muted whitespace-nowrap",
                       alignOf(c),
                       showOf(c),
                     )}
@@ -388,7 +417,7 @@ export function DataTable<T>({
                         type="button"
                         onClick={() => toggleSort(c.key)}
                         className={cn(
-                          "inline-flex items-center gap-1 h-10 hover:text-ink transition-colors",
+                          "inline-flex items-center gap-1 h-9 hover:text-ink transition-colors",
                           active && "text-ink font-semibold",
                           c.align === "end" && "flex-row-reverse",
                         )}
@@ -404,7 +433,7 @@ export function DataTable<T>({
               })}
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={body}>
             {blocks.map((b) => (
               <Fragment key={b.group?.key ?? "all"}>
                 {b.group && (
@@ -433,7 +462,7 @@ export function DataTable<T>({
                       <td
                         key={c.key}
                         className={cn(
-                          "h-[52px] px-2.5 align-middle",
+                          "h-11 px-2.5 align-middle",
                           // The column with no fixed width takes what is left,
                           // so a long name is cut rather than widening the
                           // whole table.
@@ -454,9 +483,10 @@ export function DataTable<T>({
                               </span>
                               {metaCols.length > 0 && (
                                 <span className="flex @3xl:hidden gap-x-3 text-2xs text-muted leading-4 overflow-hidden whitespace-nowrap">
-                                  {metaCols.map((m) => (
-                                    <span key={m.key}>{m.render(row)}</span>
-                                  ))}
+                                  {metaCols.map((m) => {
+                                    const text = (m.phoneRender ?? m.render)(row);
+                                    return text && <span key={m.key}>{text}</span>;
+                                  })}
                                 </span>
                               )}
                             </span>

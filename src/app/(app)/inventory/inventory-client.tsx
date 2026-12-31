@@ -15,13 +15,13 @@ import { Drawer, DrawerSection } from "@/components/ui/drawer";
 import { countedPhrase } from "@/lib/plural";
 import {
   Button,
-  Dot,
   Field,
   Input,
   Num,
   NumberInput,
   Select,
 } from "@/components/ui/primitives";
+import { StockCount } from "@/components/app/stock-count";
 import { DataTable, type Column } from "@/components/ui/table";
 import { PageTabs } from "@/components/ui/tabs";
 import { STOCK_TABS } from "@/lib/tabs";
@@ -198,11 +198,9 @@ export function InventoryClient({
       render: (r) => {
         const health = stockHealth(r.total, r.item.minStock);
         return (
-          <Dot tone={health === "out" ? "danger" : health === "low" ? "warn" : "success"}>
-            <Num className="font-semibold">
-              {formatNumber(r.total, locale)}
-            </Num>
-          </Dot>
+          <StockCount health={health}>
+            <Num className="font-semibold">{formatNumber(r.total, locale)}</Num>
+          </StockCount>
         );
       },
     },
@@ -286,7 +284,7 @@ export function InventoryClient({
                 </option>
               ))}
             </Select>
-            <label className="flex items-center gap-2 h-11 md:h-10 text-xs cursor-pointer">
+            <label className="flex items-center gap-2 hit h-9 text-xs cursor-pointer">
               <input
                 type="checkbox"
                 checked={onlyLow}

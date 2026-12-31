@@ -21,7 +21,6 @@ import { saveQuote } from "@/app/actions/quotes";
 import { saveOrder } from "@/app/actions/purchasing";
 import { PageHeader } from "@/components/ui/page";
 import {
-  Avatar,
   Button,
   Field,
   Input,
@@ -279,23 +278,22 @@ export function DocumentEditor({
           </p>
         )}
 
-        <div className="pb-6 hairline-b">
+        <div className="pb-4 hairline-b">
           <Picker
             label={partyLabel}
             value={doc.partyId}
             onChange={(partyId) => patch({ partyId })}
             search
             options={parties.map((p) => ({ value: p.id, label: p.name }))}
-            className="group flex items-center gap-3 w-full md:w-auto md:min-w-96 text-start rounded-md border border-line-strong/70 hover:bg-sunken px-3 py-2 transition-colors"
+            className="group flex items-center gap-3 w-full md:w-auto md:min-w-96 text-start rounded-sm border border-line-strong hover:bg-sunken px-3 py-1.5 transition-colors"
           >
-            {party && <Avatar name={party.name} />}
             <span className="flex-1 min-w-0">
               <span className="block text-2xs text-muted">{partyLabel}</span>
               <span className={cn("block text-base truncate", party ? "font-semibold" : "text-faint")}>
                 <bdi>{party?.name ?? t(isSales ? "doc.chooseCustomer" : "doc.chooseSupplier")}</bdi>
               </span>
             </span>
-            <IconChevronDown size={18} className="shrink-0 text-muted" />
+            <IconChevronDown size={16} className="shrink-0 text-muted" />
           </Picker>
           {parties.length === 0 && (
             <p className="text-2xs text-warn mt-2">
@@ -309,7 +307,7 @@ export function DocumentEditor({
             </p>
           )}
 
-          <div className="grid grid-cols-2 md:flex md:flex-wrap gap-4 mt-5 md:[&>*]:w-44">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.25rem),1fr))] md:flex md:flex-wrap gap-3 mt-3 md:[&>*]:w-44">
             <Field label={t("label.date")}>
               <DateInput value={doc.date} onChange={(v) => patch({ date: v })} />
             </Field>
@@ -358,14 +356,14 @@ export function DocumentEditor({
         </div>
 
         {doc.lines.length > 0 && (
-          <div className="overflow-x-auto mt-4">
+          <div className="overflow-x-auto mt-2">
             {/* On a phone each line is a small form of its own: six columns leave a box too narrow to read. */}
             <table className="w-full text-xs max-md:block">
               <thead className="max-md:hidden">
                 <tr className="hairline-b text-2xs text-muted">
-                  <th className="h-10 pe-2 text-start font-medium min-w-64">{t("label.item")}</th>
+                  <th className="h-10 pe-2 text-start font-medium min-w-44">{t("label.item")}</th>
                   <th className="h-10 px-2 text-start font-medium w-24">{t("label.qty")}</th>
-                  <th className="h-10 px-2 text-start font-medium w-32">{t("label.unitPrice")}</th>
+                  <th className="h-10 px-2 text-start font-medium w-32 min-w-28">{t("label.unitPrice")}</th>
                   <th className="h-10 px-2 text-start font-medium w-24">{t("label.discount")} %</th>
                   <th className="h-10 px-2 text-start font-medium w-24">{t("label.tax")} %</th>
                   <th className="h-10 px-2 text-end font-medium w-36">{t("label.lineTotal")}</th>
@@ -379,7 +377,7 @@ export function DocumentEditor({
                   const available = line.itemId ? (onHand[line.itemId] ?? 0) : null;
                   const short = isSales && available !== null && line.qty > available;
                   const number = (key: "qty" | "unitPrice" | "discountPercent" | "taxRate", label: string, max?: number) => (
-                    <td className="px-2 py-2 max-md:px-0">
+                    <td className="px-2 py-1.5 max-md:px-0">
                       <PhoneLabel>{label}</PhoneLabel>
                       <NumberInput
                         aria-label={label}
@@ -396,9 +394,9 @@ export function DocumentEditor({
                   return (
                     <tr
                       key={line.id}
-                      className="hairline-b align-top max-md:grid max-md:grid-cols-2 max-md:gap-x-3 max-md:py-3"
+                      className="hairline-b align-top max-md:grid max-md:grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] max-md:gap-x-3 max-md:py-2"
                     >
-                      <td className="pe-2 py-2 max-md:col-span-2">
+                      <td className="pe-2 py-1.5 max-md:col-span-full max-md:pe-0">
                         <Input
                           aria-label={t("label.description")}
                           value={line.description}
@@ -430,18 +428,18 @@ export function DocumentEditor({
                       {number("unitPrice", t("label.unitPrice"))}
                       {number("discountPercent", `${t("label.discount")} %`, 100)}
                       {number("taxRate", `${t("label.tax")} %`, 100)}
-                      <td className="px-2 py-2 text-end max-md:text-start max-md:px-0">
+                      <td className="px-2 py-1.5 text-end max-md:text-start max-md:px-0">
                         <PhoneLabel>{t("label.lineTotal")}</PhoneLabel>
-                        <Num className="font-semibold leading-10 inline-block">{money(lineTotal?.total ?? 0)}</Num>
+                        <Num className="font-semibold leading-9 inline-block">{money(lineTotal?.total ?? 0)}</Num>
                       </td>
-                      <td className="py-2 max-md:text-end max-md:self-end">
+                      <td className="py-1.5 max-md:text-end max-md:self-end">
                         <button
                           type="button"
-                          className="inline-grid place-items-center size-11 md:size-10 rounded-sm text-faint hover:text-danger hover:bg-sunken transition-colors"
+                          className="hit inline-grid place-items-center size-9 rounded-sm text-faint hover:text-danger hover:bg-sunken transition-colors"
                           onClick={() => removeLine(line.id)}
                           aria-label={t("action.removeLine")}
                         >
-                          <IconClose size={18} />
+                          <IconClose size={16} />
                         </button>
                       </td>
                     </tr>
@@ -452,15 +450,15 @@ export function DocumentEditor({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 mt-4">
+        <div className="flex flex-wrap items-center gap-2 mt-3">
           <Picker
             label={t("doc.addItem")}
             options={itemOptions}
             onChange={(id) => addLine(id)}
             search
-            className="inline-flex items-center gap-2 h-11 md:h-10 px-4 rounded-btn border border-line-strong/70 bg-surface shadow-card text-xs font-semibold hover:bg-sunken"
+            className="inline-flex items-center gap-2 hit h-9 px-3.5 rounded-btn border border-line-strong/70 bg-surface text-xs font-semibold hover:bg-sunken"
           >
-            <IconPlus size={18} />
+            <IconPlus size={16} />
             {t("doc.addItem")}
           </Picker>
           <Button variant="ghost" onClick={() => addLine()}>
@@ -468,21 +466,22 @@ export function DocumentEditor({
           </Button>
         </div>
 
-        <div className="grid md:grid-cols-[minmax(0,1fr)_22rem] gap-x-12 gap-y-6 mt-8 items-start">
-          <Field label={t("doc.notes")}>
-            <Textarea value={doc.notes} onChange={(e) => patch({ notes: e.target.value })} rows={4} />
+        {/* On a phone the total comes straight after the lines, and the notes last. */}
+        <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_20rem] gap-x-12 gap-y-5 mt-6 items-start">
+          <Field label={t("doc.notes")} className="max-md:order-last">
+            <Textarea value={doc.notes} onChange={(e) => patch({ notes: e.target.value })} rows={3} />
           </Field>
 
-          <dl className="flex flex-col gap-3 text-xs">
-            <div className="flex items-center justify-between">
+          <dl className="flex flex-col gap-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
               <dt className="text-muted">{t("label.subtotal")}</dt>
               <dd>
                 <Num>{money(totals.subtotal)}</Num>
               </dd>
             </div>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <dt className="text-muted">{t("label.discount")}</dt>
-              <dd className="flex gap-2">
+              <dd className="flex flex-wrap gap-2">
                 <NumberInput
                   aria-label={t("label.discount")}
                   value={doc.discountValue}
@@ -490,13 +489,13 @@ export function DocumentEditor({
                   step="any"
                   onFocus={(e) => e.target.select()}
                   onChange={(e) => patch({ discountValue: Number(e.target.value) })}
-                  className="w-24"
+                  className="w-20"
                 />
                 <Select
                   aria-label={t("label.discount")}
                   value={doc.discountKind}
                   onChange={(e) => patch({ discountKind: e.target.value as DiscountKind })}
-                  className="w-28"
+                  className="w-24"
                 >
                   <option value="percent">%</option>
                   <option value="amount">{t(`cur.${doc.currency}`)}</option>
@@ -504,7 +503,7 @@ export function DocumentEditor({
               </dd>
             </div>
             {others && (
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-x-3">
                 <dt className="text-muted">{t("label.net")}</dt>
                 <dd>
                   <Num>{money(totals.net)}</Num>
@@ -512,14 +511,14 @@ export function DocumentEditor({
               </div>
             )}
             {totals.tax > 0 && (
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-x-3">
                 <dt className="text-muted">{t("label.tax")}</dt>
                 <dd>
                   <Num>{money(totals.tax)}</Num>
                 </dd>
               </div>
             )}
-            <div className="flex items-baseline justify-between pt-4 hairline-t" aria-live="polite">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 pt-3 hairline-t" aria-live="polite">
               <dt className="text-sm font-semibold">{t("label.total")}</dt>
               <dd className="text-end">
                 <Num className="text-2xl font-semibold leading-tight">{money(totals.total)}</Num>

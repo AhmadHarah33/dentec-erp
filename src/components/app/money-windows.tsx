@@ -286,7 +286,7 @@ function PaymentForm({
                     label: p.name,
                     hint: Math.abs(p.balance) > 0.005 ? <Num>{base(p.balance)}</Num> : undefined,
                   }))}
-                  className="flex w-full items-center justify-between gap-2 h-11 md:h-10 rounded-sm border border-line-strong bg-surface px-3 text-sm md:text-xs hover:border-faint"
+                  className="flex w-full items-center justify-between gap-2 hit h-9 rounded-sm border border-line-strong bg-surface px-3 text-sm md:text-xs hover:border-faint"
                 >
                   <span className={cn("truncate", !party && "text-faint")}>
                     <bdi>{party?.name ?? t("label.choose")}</bdi>
@@ -312,7 +312,7 @@ function PaymentForm({
             <>
               <RateField code={form.currency} base={data.base} rate={form.fxRate} onChange={(fxRate) => set({ fxRate })} />
               <Field label={t("money.worth", { c: t(`cur.${data.base}`) })}>
-                <p className="flex items-center h-11 md:h-10 text-sm font-semibold">
+                <p className="flex items-center h-9 text-sm font-semibold">
                   <Num>{base(toBase(form.amount, form.fxRate))}</Num>
                 </p>
               </Field>
@@ -450,7 +450,7 @@ function ExpenseForm({ data, expense, onClose }: { data: MoneyForms; expense: Ex
             <>
               <RateField code={form.currency} base={data.base} rate={form.fxRate} onChange={(fxRate) => set({ fxRate })} />
               <Field label={t("money.worth", { c: t(`cur.${data.base}`) })}>
-                <p className="flex items-center h-11 md:h-10 text-sm font-semibold">
+                <p className="flex items-center h-9 text-sm font-semibold">
                   <Num>{formatMoney(toBase(form.amount, form.fxRate), data.base, locale)}</Num>
                 </p>
               </Field>

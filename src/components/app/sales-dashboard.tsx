@@ -77,7 +77,7 @@ export function StockPanel({ rows, currency }: { rows: StockRow[]; currency: Cur
               <li key={r.id} className="hairline-b last:border-b-0">
                 <Link
                   href={r.href}
-                  className="flex items-center gap-4 min-h-16 py-2.5 hover:bg-sunken active:bg-sunken transition-colors"
+                  className="flex items-center gap-4 min-h-14 py-2 hover:bg-sunken active:bg-sunken transition-colors"
                 >
                   <span className="flex-1 min-w-0">
                     <span className="block text-xs font-medium">
@@ -143,7 +143,7 @@ export function QuotesPanel({ rows, count, currency }: { rows: QuoteLine[]; coun
             <li key={r.id} className="hairline-b last:border-b-0">
               <Link
                 href={`/quotes/${r.id}`}
-                className="flex items-center gap-4 min-h-16 py-2.5 hover:bg-sunken active:bg-sunken transition-colors"
+                className="flex items-center gap-4 min-h-14 py-2 hover:bg-sunken active:bg-sunken transition-colors"
               >
                 <span className="flex-1 min-w-0">
                   <span className="block text-xs font-medium">
@@ -199,7 +199,7 @@ export function DraftsPanel({ rows, count, currency }: { rows: DraftRow[]; count
             <li key={r.id} className="hairline-b last:border-b-0">
               <Link
                 href={`/invoices/${r.id}`}
-                className="flex items-center gap-4 min-h-16 py-2.5 hover:bg-sunken active:bg-sunken transition-colors"
+                className="flex items-center gap-4 min-h-14 py-2 hover:bg-sunken active:bg-sunken transition-colors"
               >
                 <span className="flex-1 min-w-0">
                   <span className="block text-xs font-medium">
@@ -265,7 +265,7 @@ export function QuietPanel({
             <li key={r.id} className="flex items-center gap-3 hairline-b last:border-b-0">
               <Link
                 href={`/customers/${r.id}`}
-                className="flex-1 min-w-0 min-h-16 py-2.5 flex flex-col justify-center hover:bg-sunken active:bg-sunken transition-colors"
+                className="flex-1 min-w-0 min-h-14 py-2 flex flex-col justify-center hover:bg-sunken active:bg-sunken transition-colors"
               >
                 <span className="text-xs font-medium">
                   <bdi>{r.name}</bdi>
@@ -290,7 +290,7 @@ export function QuietPanel({
                   size="sm"
                   href={`tel:${r.phone.replace(/[^+\d]/g, "")}`}
                   aria-label={t("tech.callName", { name: r.name })}
-                  className="shrink-0 max-md:h-11"
+                  className="shrink-0 max-md:h-9"
                 >
                   <IconPhone size={16} />
                   {t("tech.call")}

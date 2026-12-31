@@ -25,6 +25,7 @@ export function Drawer({
   title,
   meta,
   badge,
+  tools,
   footer,
   children,
 }: {
@@ -34,7 +35,9 @@ export function Drawer({
   meta?: string;
   /** Status chip beside the title. */
   badge?: ReactNode;
-  /** Actions pinned to the foot — normally the link to the full page. */
+  /** Icon buttons beside the close button. */
+  tools?: ReactNode;
+  /** Actions pinned to the foot: the main one, or the link to the full page. */
   footer?: ReactNode;
   children: ReactNode;
 }) {
@@ -60,6 +63,8 @@ export function Drawer({
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
+      // A window opened from the drawer takes the key first.
+      if (document.querySelector("[data-window]:not([inert]), [data-modal]")) return;
       if (e.key === "Escape") onClose();
     }
     document.addEventListener("keydown", onKey);
@@ -108,6 +113,7 @@ export function Drawer({
             </div>
             {meta && <p className="text-2xs text-muted mt-0.5 truncate">{meta}</p>}
           </div>
+          {tools}
           <button
             type="button"
             onClick={onClose}

@@ -35,9 +35,17 @@ npx tsc --noEmit       # must be silent before you call anything done
 - **Never use a bare `<input type="date">`** — use `DateInput`; the native
   one paints in the OS locale (`mm/dd/yyyy` on English Windows).
 - **Do not hardcode type sizes.** The scale lives in the `@theme` block of
-  `globals.css`; `text-xs` is 15px body, `text-2xs` is 13px meta.
+  `globals.css`; `text-xs` is 14px body, `text-2xs` is 12px meta.
 - **Never pass a function from a server page to a client component.** Pass
   `currency` and `locale` strings and format inside the client.
+
+## Design & Polish Rules
+
+- Workflow: Framesmith wireframe -> `canvas_evaluate` -> React/Next.js + Tailwind -> Playwright screenshot check.
+- Icons: Always fetch via Hugeicons MCP. Never hand-draw inline SVGs.
+- Components: Keep the app's own forms, dialogs, dropdowns, and tables (`src/components/ui`, see `CONVENTIONS.md`). Use shadcn/ui primitives only for new pieces the kit does not have, styled with the app's tokens.
+- States: Always implement loading skeletons, empty states, and error states for data views.
+- RTL/LTR: Ensure logical Tailwind properties (`ps-`, `pe-`, `ms-`, `me-`, `text-start`) so Arabic and English/Turkish render symmetrically.
 
 ## Architecture facts that are easy to get wrong
 

@@ -21,12 +21,12 @@ export function HomeSection({
 }) {
   return (
     <section className="min-w-0">
-      <div className="flex items-center justify-between gap-3 min-h-11">
+      <div className="flex items-center justify-between gap-3 min-h-9">
         <h2 className="text-xs font-semibold text-muted">{title}</h2>
         {href && (
           <Link
             href={href}
-            className="text-2xs text-muted hover:text-ink h-11 inline-flex items-center px-1"
+            className="text-2xs text-muted hover:text-ink h-9 inline-flex items-center px-1"
           >
             {linkLabel}
           </Link>
@@ -40,31 +40,24 @@ export function HomeSection({
 
 /**
  * Something recorded many times a day: a glyph over one word on a phone, a
- * button in a row on a desktop.
+ * button in a row on a desktop. The tile is the same quiet grey for all of them:
+ * colour on this page is kept for what needs attention.
  */
 export function QuickAction({
   href,
   label,
   icon,
-  tone,
 }: {
   href: string;
   label: string;
   icon: ReactNode;
-  /** Colours the glyph, so each button is found by eye. */
-  tone: WaitingTone;
 }) {
   return (
     <Link
       href={href}
-      className="flex flex-col items-center gap-2 py-3 rounded-btn text-2xs font-medium text-center lg:flex-row lg:gap-2.5 lg:h-11 lg:py-0 lg:px-4 lg:text-xs lg:border lg:border-line-strong/70 lg:shadow-card hover:bg-sunken active:bg-sunken transition-colors duration-[var(--dur-swift)]"
+      className="flex flex-col items-center gap-1.5 py-2 rounded-btn text-2xs font-medium text-center lg:flex-row lg:gap-2 lg:h-9 lg:py-0 lg:px-3 lg:text-xs lg:border lg:border-line hover:bg-sunken active:bg-sunken transition-colors duration-[var(--dur-swift)]"
     >
-      <span
-        className={cn(
-          "grid place-items-center size-12 rounded-btn lg:size-auto lg:bg-transparent",
-          WAITING_TILE[tone],
-        )}
-      >
+      <span className="grid place-items-center size-11 rounded-btn bg-sunken text-ink lg:size-auto lg:bg-transparent lg:text-muted">
         {icon}
       </span>
       {label}
@@ -73,13 +66,6 @@ export function QuickAction({
 }
 
 export type WaitingTone = "danger" | "warn" | "success" | "info";
-
-const WAITING_TILE: Record<WaitingTone, string> = {
-  danger: "bg-danger-soft text-danger",
-  warn: "bg-warn-soft text-warn",
-  success: "bg-success-soft text-success",
-  info: "bg-info-soft text-info",
-};
 
 /**
  * One thing that needs doing, told in full: what it is and how many, who or
@@ -111,25 +97,25 @@ export function WaitingRow({
   href: string;
 }) {
   return (
-    <li className="flex items-start sm:items-center gap-3 py-3.5 hairline-b last:border-b-0">
+    <li className="flex items-start sm:items-center gap-3 py-2.5 hairline-b last:border-b-0">
       <span
         aria-hidden="true"
-        className={cn("shrink-0 grid place-items-center size-11 rounded-btn", WAITING_TILE[tone])}
+        className="shrink-0 grid place-items-center size-9 rounded-btn bg-sunken text-muted"
       >
         {icon}
       </span>
       <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-6">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-sm font-semibold">
+          <p className="flex items-center gap-2 text-xs font-semibold">
             {label}
-            <Num className="grid place-items-center min-w-6 h-6 px-1.5 rounded-full bg-sunken text-2xs text-muted">{n}</Num>
+            <Num className="grid place-items-center min-w-5 h-5 px-1.5 rounded-full bg-sunken text-2xs text-muted">{n}</Num>
           </p>
           <p className="text-xs mt-0.5 sm:truncate">{names}</p>
           {detail && (
             <p className={cn("text-2xs mt-0.5", tone === "danger" ? "text-danger" : "text-muted")}>{detail}</p>
           )}
         </div>
-        <div className="flex items-center justify-between gap-4 max-sm:mt-2.5">
+        <div className="flex items-center justify-between gap-4 max-sm:mt-2">
           {value && <Num className="text-base font-semibold">{value}</Num>}
           <LinkButton href={href} size="sm" className="ms-auto min-w-24" aria-label={`${action}: ${label}`}>
             {action}
@@ -155,7 +141,7 @@ export function FigureRow({
   tone?: "danger" | "warn";
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 min-h-12 py-2 hairline-b">
+    <div className="flex items-center justify-between gap-4 min-h-10 py-1.5 hairline-b">
       <span className="min-w-0 text-xs">
         <span className="block truncate">{label}</span>
         {meta && (
@@ -214,7 +200,7 @@ export function PeriodToggle<T extends string>({
             aria-selected={active}
             scroll={false}
             className={cn(
-              "h-11 md:h-9 px-3 grid place-items-center rounded-sm text-2xs font-medium transition-colors duration-[var(--dur-swift)]",
+              "hit h-8 px-2.5 grid place-items-center rounded-sm text-2xs font-medium transition-colors duration-[var(--dur-swift)]",
               active ? "bg-sunken text-ink font-semibold" : "text-muted hover:text-ink",
             )}
           >
@@ -240,7 +226,7 @@ export function RankedList({
   const max = Math.max(...points.map((p) => p.value), 1);
 
   return (
-    <ol className="flex flex-col gap-4">
+    <ol className="flex flex-col gap-3">
       {points.map((p, i) => (
         <li key={p.label + i}>
           <div className="flex items-baseline justify-between gap-3 mb-1.5">

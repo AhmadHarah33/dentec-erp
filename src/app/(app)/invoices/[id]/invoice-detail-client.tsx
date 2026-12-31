@@ -279,7 +279,7 @@ export function InvoiceDetailClient({
 
             <Card>
               <CardHeader title={t("label.details")} />
-              <div className="px-3 py-1 divide-y divide-line">
+              <div className="px-4 pb-1 divide-y divide-line">
                 <DetailRow label={t("label.customer")}>
                   {customer ? (
                     <Link href={`/customers/${customer.id}`} className="hover:text-accent">

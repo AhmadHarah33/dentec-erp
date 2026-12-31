@@ -27,7 +27,7 @@ export interface PartyRow {
 }
 
 const TOOL =
-  "shrink-0 grid place-items-center size-11 md:size-9 rounded-sm text-muted hover:text-ink hover:bg-sunken transition-colors";
+  "hit shrink-0 grid place-items-center size-9 rounded-sm text-muted hover:text-ink hover:bg-sunken transition-colors";
 
 /** Letters and digits only, so spacing and dots do not hide a repeat. */
 const plain = (name: string) => name.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
@@ -197,6 +197,11 @@ export function PartiesClient({
       align: "end",
       width: "130px",
       sort: (r) => r.balance,
+      // Nothing owed is nothing to read on a phone.
+      phoneRender: (r) =>
+        Math.abs(r.balance) > 0.005 ? (
+          <Num className={isOver(r) ? "text-danger font-medium" : "font-medium"}>{money(r.balance)}</Num>
+        ) : null,
       render: (r) => {
         const over = isOver(r);
         return (
@@ -246,12 +251,11 @@ export function PartiesClient({
         rowKey={(r) => r.party.id}
         onRowClick={(r) => setOpenId(r.party.id)}
         selectedKey={openId ?? undefined}
-        avatar={(r) => r.party.name}
         filtersActive={showInactive || onlyOver}
         action={
           canEdit && (
             <Button variant="primary" onClick={openNew}>
-              <IconPlus size={18} />
+              <IconPlus size={16} />
               {newLabel}
             </Button>
           )
@@ -265,7 +269,7 @@ export function PartiesClient({
           )
         }
         filters={
-          <label className="flex items-center gap-2 h-11 md:h-10 text-xs cursor-pointer">
+          <label className="flex items-center gap-2 hit h-9 text-xs cursor-pointer">
             <input
               type="checkbox"
               checked={showInactive}

@@ -75,15 +75,15 @@ export async function ManagerHome({ db, period }: { db: Database; period?: strin
   ];
 
   return (
-    <div className="grid gap-5 lg:gap-6">
+    <div className="grid gap-3 lg:gap-4">
       <Reminders rows={reminders} />
 
       {/* A desktop has these under "New" in the sidebar. */}
       <div className="grid grid-cols-4 gap-1 lg:hidden">
-        <QuickAction href="/invoices/new" label={t("home.invoice")} tone="info" icon={<IconDocument size={22} />} />
-        <QuickAction href="/accounting/expenses?new=expense" label={t("home.expense")} tone="danger" icon={<IconReceipt size={22} />} />
-        <QuickAction href="/service?new=job" label={t("home.job")} tone="warn" icon={<IconWrench size={22} />} />
-        <QuickAction href="/inventory" label={t("nav.stock")} tone="success" icon={<IconLayers size={22} />} />
+        <QuickAction href="/invoices/new" label={t("home.invoice")} icon={<IconDocument size={20} />} />
+        <QuickAction href="/accounting/expenses?new=expense" label={t("home.expense")} icon={<IconReceipt size={20} />} />
+        <QuickAction href="/service?new=job" label={t("home.job")} icon={<IconWrench size={20} />} />
+        <QuickAction href="/inventory" label={t("nav.stock")} icon={<IconLayers size={20} />} />
       </div>
 
       <FlowPanel
@@ -105,8 +105,8 @@ export async function ManagerHome({ db, period }: { db: Database; period?: strin
 
       <MetricTabs metrics={moneyMetrics(db, 12, now)} currency={currency} />
 
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_340px] gap-5 lg:gap-6 items-start">
-        <div className="min-w-0 grid gap-5 lg:gap-6">
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_340px] gap-3 lg:gap-4 items-start">
+        <div className="min-w-0 grid gap-3 lg:gap-4">
           <StagePanel open={repairs.open} stages={repairs.stages} currency={currency} />
           <StuckPanel
             total={repairs.stuck.length}
@@ -121,7 +121,7 @@ export async function ManagerHome({ db, period }: { db: Database; period?: strin
             }))}
           />
         </div>
-        <div className="min-w-0 grid gap-5 lg:gap-6">
+        <div className="min-w-0 grid gap-3 lg:gap-4">
           <TeamPanel
             rows={repairs.team.map((r) => ({ ...r, id: r.userId, name: userName(r.userId) }))}
           />

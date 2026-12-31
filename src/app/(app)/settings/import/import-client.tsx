@@ -118,23 +118,23 @@ export function ImportClient() {
   return (
     <>
       <SettingsSection title={t("nav.import")} hint={t("import.subtitle")}>
-        <ol className="grid gap-8 max-w-3xl">
+        <ol className="grid gap-6 max-w-2xl">
           <li>
-            <h3 className="text-sm font-semibold mb-3">{t("import.step1")}</h3>
+            <h3 className="text-xs font-semibold mb-2">{t("import.step1")}</h3>
             <Choice
               label={t("import.kind")}
               value={kind}
               onChange={reset}
               options={IMPORT_KINDS.map((k) => ({ value: k, label: t(`import.kind.${k}` as MessageKey) }))}
             />
-            <p className="text-xs text-muted mt-3">{t(`import.hint.${kind}` as MessageKey)}</p>
+            <p className="text-2xs text-muted mt-3">{t(`import.hint.${kind}` as MessageKey)}</p>
             <Button onClick={downloadTemplate} className="mt-3">
-              <IconDownload size={18} />
+              <IconDownload size={16} />
               {t("import.template")}
             </Button>
           </li>
           <li>
-            <h3 className="text-sm font-semibold mb-3">{t("import.step2")}</h3>
+            <h3 className="text-xs font-semibold mb-2">{t("import.step2")}</h3>
             {/* The browser's own button says "Choose file" in the computer's language, not the app's. */}
             <label
               onDragOver={(e) => e.preventDefault()}
@@ -142,7 +142,7 @@ export function ImportClient() {
                 e.preventDefault();
                 void onFile(e.dataTransfer.files[0]);
               }}
-              className="flex flex-col items-center justify-center gap-2 min-h-32 px-4 py-6 rounded-md border border-dashed border-line-strong text-center text-xs cursor-pointer hover:bg-sunken/60 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent"
+              className="flex flex-col items-center justify-center gap-2 min-h-28 px-4 py-5 rounded-md border border-dashed border-line-strong text-center text-xs cursor-pointer hover:bg-sunken/60 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent"
             >
               <IconSheet size={24} className="text-muted" />
               <span className="font-semibold">

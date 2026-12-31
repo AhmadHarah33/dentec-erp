@@ -52,7 +52,7 @@ export function UserMenu({ variant }: { variant: "sidebar" | "phone" }) {
         data-tip={sidebar ? member.name : undefined}
         className={cn(
           "flex items-center gap-2.5 rounded-sm transition-colors",
-          sidebar ? "w-full h-12 px-1.5 hover:bg-press/60" : "size-11 justify-center",
+          sidebar ? "w-full h-11 px-1.5 hover:bg-press/60" : "size-11 justify-center",
           open && sidebar && "bg-press/60",
         )}
       >

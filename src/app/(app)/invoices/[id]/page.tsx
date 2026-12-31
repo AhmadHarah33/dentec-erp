@@ -49,7 +49,7 @@ export default async function InvoicePage({
       quote={db.quotes.find((q) => q.invoiceId === invoice.id)}
       sellerName={db.users.find((u) => u.id === invoice.sellerId)?.name ?? ""}
       settings={db.settings}
-      forms={paymentForms(db, member.role, invoice.id)}
+      forms={paymentForms(db, member.role, [invoice.id])}
       locale={locale}
     />
   );

@@ -35,7 +35,7 @@ export function LeadAction({
   );
 }
 
-/** An icon-only control: 44px to press on a phone, 40px with a mouse. */
+/** An icon-only control: drawn at 36px, 44px to a finger. */
 export function IconButton({
   label,
   active,
@@ -58,13 +58,13 @@ export function IconButton({
       title={label}
       aria-pressed={active}
       className={cn(
-        "relative grid place-items-center size-11 md:size-10 rounded-btn shrink-0 transition-colors",
+        "hit grid place-items-center size-9 rounded-btn shrink-0 transition-colors",
         active ? "bg-sunken text-ink" : "text-muted hover:text-ink hover:bg-sunken",
       )}
     >
       {children}
       {marked && (
-        <span aria-hidden="true" className="absolute top-2 end-2 size-2 rounded-full bg-accent" />
+        <span aria-hidden="true" className="absolute top-1.5 end-1.5 size-2 rounded-full bg-accent" />
       )}
     </button>
   );
@@ -99,9 +99,9 @@ export function ListToolbar({
     <div className="mb-3 no-print">
       <div className="flex flex-wrap items-center gap-1.5">
         {onQuery && (
-          <div className="relative flex-1 min-w-32 md:max-w-80">
+          <div className="relative flex-1 min-w-24 md:max-w-80">
             <IconSearch
-              size={18}
+              size={16}
               className="absolute start-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
             />
             <input
@@ -110,7 +110,7 @@ export function ListToolbar({
               onChange={(e) => onQuery(e.target.value)}
               placeholder={t("action.search")}
               aria-label={t("action.search")}
-              className="h-11 md:h-10 rounded-btn bg-sunken ps-10 pe-3 text-sm md:text-xs placeholder:text-muted"
+              className="h-9 rounded-btn bg-sunken ps-9 pe-3 text-sm md:text-xs placeholder:text-muted"
             />
           </div>
         )}
@@ -121,7 +121,7 @@ export function ListToolbar({
             marked={filtersActive}
             onClick={() => setOpen((v) => !v)}
           >
-            <IconFilter size={20} />
+            <IconFilter size={18} />
           </IconButton>
         )}
         {extra}

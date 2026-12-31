@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
@@ -12,10 +12,11 @@ import { NavList } from "./sidebar";
 import { useMember } from "./member-context";
 
 const SLOT =
-  "relative flex-1 h-full grid place-items-center transition-colors duration-[var(--dur-swift)]";
+  "flex-1 min-w-0 h-full flex flex-col items-center justify-center gap-0.5 sideways:flex-row sideways:gap-2 transition-colors duration-[var(--dur-swift)]";
 
-function ActiveDot() {
-  return <span aria-hidden="true" className="absolute bottom-2 size-1 rounded-full bg-ink" />;
+/** The page's name under its icon. */
+function Label({ active, children }: { active: boolean; children: ReactNode }) {
+  return <span className={cn("max-w-full truncate text-2xs", active && "font-semibold")}>{children}</span>;
 }
 
 /**
@@ -36,7 +37,7 @@ export function BottomNav() {
         aria-label={t("nav.main")}
         className="lg:hidden fixed inset-x-0 bottom-0 z-30 no-print bg-surface/95 backdrop-blur-sm hairline-t pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="flex h-[62px] px-2">
+        <div className="flex h-[62px] sideways:h-11 px-2">
           {items.map((item) => {
             const active = isActive(pathname, item);
             return (
@@ -44,25 +45,23 @@ export function BottomNav() {
                 key={item.href}
                 href={item.href}
                 prefetch
-                aria-label={t(item.labelKey)}
                 aria-current={active ? "page" : undefined}
                 className={cn(SLOT, active ? "text-ink" : "text-muted")}
               >
-                <item.icon size={25} strokeWidth={active ? 2.1 : 1.75} />
-                {active && <ActiveDot />}
+                <item.icon size={22} strokeWidth={active ? 2 : 1.5} />
+                <Label active={active}>{t(item.labelKey)}</Label>
               </Link>
             );
           })}
           <button
             type="button"
             onClick={() => setMenu(true)}
-            aria-label={t("nav.menu")}
             aria-haspopup="dialog"
             aria-expanded={menu}
             className={cn(SLOT, elsewhere ? "text-ink" : "text-muted")}
           >
-            <IconMenu size={25} strokeWidth={elsewhere ? 2.1 : 1.75} />
-            {elsewhere && <ActiveDot />}
+            <IconMenu size={22} strokeWidth={elsewhere ? 2 : 1.5} />
+            <Label active={elsewhere}>{t("nav.menu")}</Label>
           </button>
         </div>
       </nav>

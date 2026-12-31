@@ -39,7 +39,7 @@ export function ActivityClient({
       hint={t("audit.subtitle")}
       action={
         <Select
-          className="w-auto min-w-44"
+          className="w-auto min-w-36"
           aria-label={t("audit.filter")}
           value={collection}
           onChange={(e) => router.push(href({ collection: e.target.value }))}

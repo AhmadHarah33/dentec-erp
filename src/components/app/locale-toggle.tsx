@@ -29,7 +29,7 @@ export function LocaleToggle() {
           disabled={pending}
           aria-pressed={l === locale}
           className={cn(
-            "flex-1 h-11 md:h-10 px-3 rounded-sm text-xs transition-colors",
+            "flex-1 hit h-9 px-3 rounded-sm text-xs transition-colors",
             l === locale ? "bg-sunken text-ink font-semibold" : "text-muted hover:text-ink hover:bg-sunken",
           )}
         >

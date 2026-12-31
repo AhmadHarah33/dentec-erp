@@ -104,14 +104,14 @@ export function BellMenu({ variant }: { variant: "sidebar" | "phone" }) {
         data-tip={variant === "sidebar" ? t("bell.title") : undefined}
         className={
           variant === "sidebar"
-            ? "flex items-center gap-3 w-full h-10 px-3 rounded-btn text-xs font-medium text-muted hover:text-ink hover:bg-cream/60 transition-colors"
+            ? "flex items-center gap-2.5 w-full h-8 px-[13px] rounded-sm text-xs font-medium text-muted hover:text-ink hover:bg-cream/60 transition-colors"
             : "grid place-items-center size-11 rounded-btn text-muted hover:text-ink hover:bg-sunken transition-colors"
         }
       >
         <span className="relative shrink-0">
-          <IconBell size={variant === "sidebar" ? 20 : 22} />
+          <IconBell size={variant === "sidebar" ? 18 : 20} />
           {fresh > 0 && (
-            <span aria-hidden className="absolute -top-0.5 -end-0.5 size-2 rounded-full bg-danger ring-2 ring-surface" />
+            <span aria-hidden className="absolute top-0 end-0 size-2 rounded-full bg-danger ring-2 ring-surface" />
           )}
         </span>
         {variant === "sidebar" && (

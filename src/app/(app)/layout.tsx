@@ -48,7 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               for the whole app on a phone, shifting every screen sideways.
               `clip` rather than `hidden` so this never becomes a scroll
               container — sticky children and fixed dialogs keep working. */}
-          <main className="relative flex-1 px-4 lg:px-12 pt-5 lg:pt-7 pb-28 lg:pb-14 w-full overflow-x-clip">
+          <main className="relative flex-1 px-4 lg:px-12 pt-5 lg:pt-7 pb-28 lg:pb-14 sideways:pt-2 sideways:pb-16 sideways:ps-[max(1rem,env(safe-area-inset-left),env(safe-area-inset-right))] sideways:pe-[max(1rem,env(safe-area-inset-left),env(safe-area-inset-right))] w-full overflow-x-clip">
             {/* The wordmark sits at the end of the title line on a desktop: the
                 top left corner in Arabic. The phone has it in the top bar. */}
             <div className="hidden lg:block absolute top-6 end-12 no-print">

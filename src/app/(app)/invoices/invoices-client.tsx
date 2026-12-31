@@ -1,24 +1,27 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
 import type { CurrencyCode, SalesInvoice } from "@/lib/data/types";
 import { useT } from "@/lib/i18n/context";
 import { INVOICE_STATUSES, INVOICE_TONE, invoiceKey } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
 import { countedPhrase } from "@/lib/plural";
 import type { Locale } from "@/lib/i18n";
-import { formatDate, daysOverdue } from "@/lib/dates";
+import { formatDate, formatDateShort, daysOverdue } from "@/lib/dates";
 import { PageHeader } from "@/components/ui/page";
 import { LeadAction } from "@/components/ui/list-toolbar";
-import { Badge, LinkButton, Num, Select } from "@/components/ui/primitives";
+import { Badge, Button, LinkButton, Num, Select } from "@/components/ui/primitives";
 import { DataTable, type Column, type RowGroup } from "@/components/ui/table";
 import { Drawer, DrawerSection } from "@/components/ui/drawer";
 import { DetailRow } from "@/components/ui/page";
-import { IconPlus } from "@/components/ui/icons";
+import { IconMaximize, IconPlus } from "@/components/ui/icons";
 import { DateInput } from "@/components/ui/date-input";
 import { PageTabs } from "@/components/ui/tabs";
 import { SALES_TABS } from "@/lib/tabs";
 import { useCan } from "@/components/app/member-context";
+import { useMoneyWindows } from "@/components/app/money-windows";
+import type { MoneyForms } from "@/lib/money-forms";
 
 export interface InvoiceRow {
   invoice: SalesInvoice;
@@ -27,6 +30,8 @@ export interface InvoiceRow {
   sellerName: string;
   total: number;
   outstanding: number;
+  /** The same figures in the invoice's own currency. */
+  own: { total: number; paid: number; outstanding: number };
   /** What each line sells, in line order. */
   lineNames: string[];
 }
@@ -48,11 +53,13 @@ function groupOf(r: InvoiceRow): string {
 
 export function InvoicesClient({
   rows,
+  forms,
   startStatus,
   currency,
   locale,
 }: {
   rows: InvoiceRow[];
+  forms: MoneyForms;
   /** The filter the list opens on, when a link asks for one. */
   startStatus: string;
   currency: CurrencyCode;
@@ -60,12 +67,32 @@ export function InvoicesClient({
 }) {
   const t = useT();
   const canCreate = useCan("invoices", "draft");
-  const [open, setOpen] = useState<InvoiceRow | null>(null);
+  const canPay = useCan("finance", "edit");
+  // By id, so the panel shows the new balance once a payment is saved.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = rows.find((r) => r.invoice.id === openId) ?? null;
+  const close = useCallback(() => setOpenId(null), []);
+  const { openPayment, windows } = useMoneyWindows(forms);
   const [status, setStatus] = useState(startStatus);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 
   const money = (n: number) => formatMoney(n, currency, locale);
+
+  const takePayment = ({ invoice, own }: InvoiceRow) =>
+    openPayment(
+      null,
+      {
+        direction: "in",
+        partyType: "customer",
+        partyId: invoice.customerId,
+        invoiceId: invoice.id,
+        currency: invoice.currency,
+        fxRate: invoice.fxRate,
+        amount: own.outstanding,
+      },
+      true,
+    );
 
   const filtered = useMemo(
     () =>
@@ -96,6 +123,7 @@ export function InvoicesClient({
       header: t("label.customer"),
       sort: (r) => r.customerName,
       search: (r) => `${r.customerName} ${r.invoice.number}`,
+      phoneRender: (r) => r.customerName,
       // The headings already say the status; a part payment is the one they don't.
       render: (r) =>
         r.invoice.status === "partial" ? (
@@ -124,6 +152,7 @@ export function InvoicesClient({
       render: (r) => (
         <Num className="text-muted text-2xs">{formatDate(r.invoice.date, locale)}</Num>
       ),
+      phoneRender: (r) => <Num>{formatDateShort(r.invoice.date, locale)}</Num>,
     },
     {
       key: "due",
@@ -157,9 +186,14 @@ export function InvoicesClient({
       phone: "value",
       // One figure fits on a phone: what is still owed, or the total once paid.
       phoneRender: (r) => (
-        <Num className={isLate(r) ? "font-semibold text-danger" : "font-semibold"}>
-          {money(r.outstanding > 0.005 ? r.outstanding : r.total)}
-        </Num>
+        <>
+          <Num className={isLate(r) ? "font-semibold text-danger" : "font-semibold"}>
+            {money(r.outstanding > 0.005 ? r.outstanding : r.total)}
+          </Num>
+          {r.invoice.status === "partial" && (
+            <Badge tone={INVOICE_TONE.partial}>{t(invoiceKey("partial"))}</Badge>
+          )}
+        </>
       ),
       sort: (r) => r.total,
       render: (r) => <Num className="font-semibold">{money(r.total)}</Num>,
@@ -204,9 +238,8 @@ export function InvoicesClient({
         rows={filtered}
         columns={columns}
         rowKey={(r) => r.invoice.id}
-        onRowClick={(r) => setOpen(r)}
+        onRowClick={(r) => setOpenId(r.invoice.id)}
         selectedKey={open?.invoice.id}
-        avatar={(r) => r.customerName}
         groups={groups}
         groupOf={groupOf}
         folded={["void"]}
@@ -214,7 +247,7 @@ export function InvoicesClient({
         action={
           canCreate && (
             <LinkButton href="/invoices/new" variant="primary">
-              <IconPlus size={18} />
+              <IconPlus size={16} />
               {t("page.invoices.new")}
             </LinkButton>
           )
@@ -263,7 +296,7 @@ export function InvoicesClient({
 
       <Drawer
         open={open !== null}
-        onClose={() => setOpen(null)}
+        onClose={close}
         title={open?.invoice.number ?? ""}
         meta={open?.customerName}
         badge={
@@ -273,11 +306,25 @@ export function InvoicesClient({
             </Badge>
           )
         }
-        footer={
+        tools={
           open && (
-            <LinkButton href={"/invoices/" + open.invoice.id} variant="primary" className="w-full">
-              {t("action.openFull")}
-            </LinkButton>
+            <Link
+              href={"/invoices/" + open.invoice.id}
+              aria-label={t("action.openFull")}
+              title={t("action.openFull")}
+              className="shrink-0 grid place-items-center size-11 -me-2 rounded-sm text-muted hover:text-ink hover:bg-sunken transition-colors"
+            >
+              <IconMaximize size={20} />
+            </Link>
+          )
+        }
+        footer={
+          open &&
+          canPay &&
+          open.outstanding > 0.005 && (
+            <Button variant="primary" className="w-full" onClick={() => takePayment(open)}>
+              {t("action.recordPayment")}
+            </Button>
           )
         }
       >
@@ -306,23 +353,37 @@ export function InvoicesClient({
 
             <DrawerSection title={t("label.total")}>
               <DetailRow label={t("label.total")}>
-                <Num className="font-semibold">{money(open.total)}</Num>
+                <OwnMoney
+                  own={open.own.total}
+                  base={open.total}
+                  code={open.invoice.currency}
+                  baseCode={currency}
+                  locale={locale}
+                  className="font-semibold"
+                />
               </DetailRow>
               {/* A draft or a voided invoice has no outstanding balance by
                   definition, so reporting it as fully paid would be a lie. */}
               {open.invoice.status !== "draft" && open.invoice.status !== "void" && (
                 <>
                   <DetailRow label={t("label.paid")}>
-                    <Num>{money(open.total - open.outstanding)}</Num>
+                    <OwnMoney
+                      own={open.own.paid}
+                      base={open.total - open.outstanding}
+                      code={open.invoice.currency}
+                      baseCode={currency}
+                      locale={locale}
+                    />
                   </DetailRow>
                   <DetailRow label={t("label.balance")}>
-                    <Num
-                      className={
-                        open.outstanding > 0.005 ? "text-danger font-semibold" : undefined
-                      }
-                    >
-                      {money(open.outstanding)}
-                    </Num>
+                    <OwnMoney
+                      own={open.own.outstanding}
+                      base={open.outstanding}
+                      code={open.invoice.currency}
+                      baseCode={currency}
+                      locale={locale}
+                      className={open.outstanding > 0.005 ? "text-danger font-semibold" : undefined}
+                    />
                   </DetailRow>
                 </>
               )}
@@ -347,6 +408,35 @@ export function InvoicesClient({
           </>
         )}
       </Drawer>
+      {windows}
+    </>
+  );
+}
+
+/** A figure in the invoice's currency, with its worth in the books under it. */
+function OwnMoney({
+  own,
+  base,
+  code,
+  baseCode,
+  locale,
+  className,
+}: {
+  own: number;
+  base: number;
+  code: CurrencyCode;
+  baseCode: CurrencyCode;
+  locale: Locale;
+  className?: string;
+}) {
+  return (
+    <>
+      <Num className={className}>{formatMoney(own, code, locale)}</Num>
+      {code !== baseCode && (
+        <span className="block text-2xs text-muted">
+          <Num>{formatMoney(base, baseCode, locale)}</Num>
+        </span>
+      )}
     </>
   );
 }

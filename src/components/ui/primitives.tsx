@@ -7,6 +7,7 @@ import type {
 } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { IconChevronDown } from "./icons";
 
 /* ------------------------------------------------------------------ */
 /* Button                                                              */
@@ -23,14 +24,14 @@ const BUTTON_BASE =
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary:
     "bg-accent text-white border-accent hover:bg-accent-strong hover:border-accent-strong",
-  default: "bg-surface text-ink border-line-strong/70 shadow-card hover:bg-sunken",
+  default: "bg-surface text-ink border-line-strong/70 hover:bg-sunken",
   ghost: "bg-transparent text-muted border-transparent hover:bg-sunken hover:text-ink",
   danger: "bg-surface text-danger border-line hover:bg-danger-soft hover:border-danger",
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: "h-10 md:h-9 px-3 text-2xs",
-  md: "h-11 md:h-10 px-4 text-xs",
+  sm: "hit h-8 px-2.5 text-2xs",
+  md: "hit h-9 px-3.5 text-xs",
 };
 
 export function Button({
@@ -79,7 +80,7 @@ export function LinkButton({
 // globals.css, which a `w-36` utility at the call site can still override. A
 // `w-full` baked in here would win against those utilities instead.
 const CONTROL =
-  "h-11 md:h-10 rounded-sm border border-line-strong bg-surface px-3 text-sm md:text-xs text-ink " +
+  "h-9 rounded-sm border border-line-strong bg-surface px-3 text-sm md:text-xs text-ink " +
   "placeholder:text-faint transition-colors hover:border-faint " +
   "focus:border-accent disabled:bg-sunken disabled:text-muted";
 
@@ -105,9 +106,12 @@ export function Select({
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cn(CONTROL, "cursor-pointer pe-8", className)} {...props}>
-      {children}
-    </select>
+    <span className={cn("select-box relative block", className)}>
+      <select className={cn(CONTROL, "appearance-none cursor-pointer pe-7 truncate")} {...props}>
+        {children}
+      </select>
+      <IconChevronDown className="absolute end-2 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+    </span>
   );
 }
 
@@ -136,7 +140,7 @@ export function Field({
   return (
     <label className={cn("flex flex-col gap-1.5", className)}>
       {label && (
-        <span className="text-2xs font-semibold text-muted">
+        <span className="text-2xs font-medium text-muted">
           {label}
           {required && <span className="text-danger ms-0.5">*</span>}
         </span>
@@ -225,7 +229,7 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("border border-line bg-surface rounded-lg shadow-card min-w-0", className)}>
+    <div className={cn("border border-line bg-surface rounded-lg min-w-0", className)}>
       {children}
     </div>
   );
@@ -241,7 +245,7 @@ export function CardHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 px-4 h-12 hairline-b">
+    <div className="flex items-center justify-between gap-3 px-4 h-11">
       <div className="flex items-baseline gap-2 min-w-0">
         <h2 className="text-sm font-semibold truncate">{title}</h2>
         {meta && <span className="text-2xs text-faint truncate">{meta}</span>}
@@ -271,7 +275,7 @@ export function Segmented<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="inline-flex items-center gap-1"
+      className="inline-flex items-center gap-0.5 sm:gap-1"
     >
       {options.map((o) => {
         const active = o.value === value;
@@ -283,7 +287,7 @@ export function Segmented<T extends string>({
             aria-selected={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              "h-11 md:h-10 px-3 rounded-sm text-xs font-medium whitespace-nowrap transition-colors",
+              "hit h-9 px-2 sm:px-3 rounded-sm text-xs font-medium whitespace-nowrap transition-colors",
               active
                 ? "bg-sunken text-ink font-semibold"
                 : "text-muted hover:text-ink",

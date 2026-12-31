@@ -172,7 +172,7 @@ export function InlineNumber({
         e.currentTarget.blur();
       }}
       className={cn(
-        "num h-11 md:h-9 rounded-sm bg-transparent px-2 placeholder:text-faint text-sm md:text-xs outline-none transition-colors",
+        "num h-10 md:h-8 rounded-sm bg-transparent px-2 placeholder:text-faint text-sm md:text-xs outline-none transition-colors",
         "hover:bg-sunken focus:bg-sunken [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none",
         className,
       )}

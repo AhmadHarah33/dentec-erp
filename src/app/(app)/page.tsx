@@ -253,7 +253,7 @@ export default async function DashboardPage({
   const waiting: ComponentProps<typeof WaitingRow>[] = [
     lateRest.length > 0 &&
       showMoney && {
-        icon: <IconCoins size={22} />,
+        icon: <IconCoins size={20} />,
         tone: "danger" as const,
         n: lateRest.length,
         label: t("home.moreOverdue"),
@@ -264,7 +264,7 @@ export default async function DashboardPage({
         href: "/invoices?status=overdue",
       },
     readyJobs.length > 0 && {
-      icon: <IconTruck size={22} />,
+      icon: <IconTruck size={20} />,
       tone: "success" as const,
       n: readyJobs.length,
       label: t("home.jobsReady"),
@@ -274,7 +274,7 @@ export default async function DashboardPage({
       href: "/service",
     },
     awaitingParts.length > 0 && {
-      icon: <IconWrench size={22} />,
+      icon: <IconWrench size={20} />,
       tone: "warn" as const,
       n: awaitingParts.length,
       label: t("home.jobsAwaitingParts"),
@@ -284,7 +284,7 @@ export default async function DashboardPage({
       href: "/service",
     },
     low.length > 0 && {
-      icon: <IconLayers size={22} />,
+      icon: <IconLayers size={20} />,
       tone: outOfStock > 0 ? ("danger" as const) : ("warn" as const),
       n: low.length,
       label: t("home.toReorder"),
@@ -295,7 +295,7 @@ export default async function DashboardPage({
     },
     drafts.length > 0 &&
       showMoney && {
-        icon: <IconDocument size={22} />,
+        icon: <IconDocument size={20} />,
         tone: "info" as const,
         n: drafts.length,
         label: t("home.draftInvoices"),
@@ -307,7 +307,7 @@ export default async function DashboardPage({
       },
     pendingPOs.length > 0 &&
       allowed("purchasing", "view") && {
-        icon: <IconCart size={22} />,
+        icon: <IconCart size={20} />,
         tone: "info" as const,
         n: pendingPOs.length,
         label: t("dash.pendingPurchases"),
@@ -323,44 +323,40 @@ export default async function DashboardPage({
     allowed("invoices", "limited") && {
       href: "/invoices/new",
       label: t("home.invoice"),
-      icon: <IconDocument size={22} />,
-      tone: "info" as const,
+      icon: <IconDocument size={20} />,
     },
     allowed("finance", "edit") && {
       href: "/accounting/expenses?new=expense",
       label: t("home.expense"),
-      icon: <IconReceipt size={22} />,
-      tone: "danger" as const,
+      icon: <IconReceipt size={20} />,
     },
     canWork && {
       href: "/service?new=job",
       label: t("home.job"),
-      icon: <IconWrench size={22} />,
-      tone: "warn" as const,
+      icon: <IconWrench size={20} />,
     },
     allowed("purchasing", "edit") &&
       !canWork && {
         href: "/purchases/new",
         label: t("dash.newPurchase"),
-        icon: <IconCart size={22} />,
-      tone: "info" as const,
+        icon: <IconCart size={20} />,
       },
-    { href: "/inventory", label: t("nav.stock"), icon: <IconLayers size={22} />, tone: "success" as const },
-    { href: "/customers", label: t("nav.customers"), icon: <IconUsers size={22} />, tone: "info" as const },
+    { href: "/inventory", label: t("nav.stock"), icon: <IconLayers size={20} /> },
+    { href: "/customers", label: t("nav.customers"), icon: <IconUsers size={20} /> },
   ]
     .filter((x) => x !== false)
     .slice(0, 4);
 
   const card =
-    "border border-line rounded-lg shadow-card p-4 lg:p-5 lg:flex lg:items-center lg:justify-between lg:gap-8";
+    "border border-line rounded-lg p-3.5 lg:p-4 lg:flex lg:items-center lg:justify-between lg:gap-8";
   const cardActions = "flex gap-2 mt-3.5 [&>*]:flex-1 lg:mt-0 lg:shrink-0 lg:[&>*]:flex-none";
 
   return (
     <>
       {greeting}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_330px] gap-x-14 gap-y-8 items-start">
-        <div className="min-w-0 flex flex-col gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_330px] gap-x-10 gap-y-6 items-start">
+        <div className="min-w-0 flex flex-col gap-6">
           <div className="grid grid-cols-4 gap-1 lg:flex lg:flex-wrap lg:gap-2">
             {actions.map((a) => (
               <QuickAction key={a.href} {...a} />
@@ -416,7 +412,7 @@ export default async function DashboardPage({
             </section>
           )}
 
-          <div className="flex flex-col gap-8">
+          <div className="flex flex-col gap-6">
             <HomeSection title={t("home.waiting")}>
               {waiting.length === 0 ? (
                 <EmptyState compact title={t("dash.allClear")} hint={t("dash.allClearHint")} />
@@ -462,10 +458,10 @@ export default async function DashboardPage({
           </div>
         </div>
 
-        <div className="min-w-0 flex flex-col gap-8">
+        <div className="min-w-0 flex flex-col gap-6">
           {showMoney && (
             <>
-              <section aria-label={t("home.thisMonth")} className="border border-line rounded-lg shadow-card p-5">
+              <section aria-label={t("home.thisMonth")} className="border border-line rounded-lg p-3.5 lg:p-4">
                 <div className="flex items-baseline justify-between gap-3">
                   <h2 className="text-sm font-semibold">{formatMonth(thisMonth, locale)}</h2>
                   {allowed("finance", "view") && (

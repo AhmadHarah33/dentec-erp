@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { snapshot } from "@/lib/data/repository";
 import { getI18n } from "@/lib/i18n/server";
@@ -16,6 +15,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { requireAccess } from "@/lib/auth/server";
 import { PartyActions } from "@/components/app/party-actions";
 import { LedgerCard } from "@/components/app/ledger-card";
+import { RecordRows } from "@/components/app/record-rows";
 import { Figures } from "@/components/app/figures";
 import { buildSupplierStatement } from "@/lib/statement";
 import { supplierForms } from "@/lib/money-forms";
@@ -77,7 +77,7 @@ export default async function SupplierPage({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <Card className="h-fit lg:order-last">
           <CardHeader title={t("label.company")} />
-          <div className="px-3 py-1 divide-y divide-line">
+          <div className="px-4 pb-1 divide-y divide-line">
             {supplier.contactPerson && (
             <DetailRow label={t("label.contactPerson")}>
               {supplier.contactPerson}
@@ -111,7 +111,7 @@ export default async function SupplierPage({
             </DetailRow>
           </div>
           {supplier.notes && (
-            <div className="px-3 py-2 hairline-t">
+            <div className="px-4 py-2 hairline-t">
               <p className="text-2xs text-muted leading-relaxed">{supplier.notes}</p>
             </div>
           )}
@@ -132,40 +132,16 @@ export default async function SupplierPage({
             {orders.length === 0 ? (
               <EmptyState compact title={t("empty.purchases")} />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="hairline-b text-2xs text-muted">
-                      <th className="h-10 px-3 text-start font-medium">{t("label.number")}</th>
-                      <th className="h-10 px-3 text-start font-medium">{t("label.date")}</th>
-                      <th className="h-10 px-3 text-start font-medium">{t("label.status")}</th>
-                      <th className="h-10 px-3 text-end rtl:text-start font-medium">{t("label.total")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {orders.slice(0, 20).map((order) => (
-                      <tr key={order.id} className="hairline-b last:border-b-0">
-                        <td className="h-10 px-3">
-                          <Link href={`/purchases/${order.id}`} className="num hover:text-accent">
-                            {order.number}
-                          </Link>
-                        </td>
-                        <td className="h-10 px-3 text-muted">
-                          <Num className="text-2xs">{formatDate(order.date, locale)}</Num>
-                        </td>
-                        <td className="h-10 px-3">
-                          <Badge tone={PURCHASE_TONE[order.status]}>
-                            {t(purchaseKey(order.status))}
-                          </Badge>
-                        </td>
-                        <td className="h-10 px-3 text-end rtl:text-start">
-                          <Num>{money(purchaseTotalBase(order))}</Num>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <RecordRows
+                rows={orders.slice(0, 20).map((order) => ({
+                  id: order.id,
+                  href: `/purchases/${order.id}`,
+                  number: order.number,
+                  date: formatDate(order.date, locale),
+                  badge: <Badge tone={PURCHASE_TONE[order.status]}>{t(purchaseKey(order.status))}</Badge>,
+                  value: money(purchaseTotalBase(order)),
+                }))}
+              />
             )}
           </Card>
         </div>

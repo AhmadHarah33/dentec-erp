@@ -24,8 +24,8 @@ export function PageTabs({ tabs }: { tabs: { href: string; label: string }[] }) 
   }, [pathname]);
 
   return (
-    <div className="-mx-4 lg:mx-0 px-4 lg:px-0 mb-4 pb-2 hairline-b overflow-x-auto no-print [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <div className="inline-flex items-center gap-1">
+    <div className="-mx-4 lg:mx-0 px-4 lg:px-0 mb-3 pb-1.5 hairline-b overflow-x-auto no-print [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="inline-flex items-center gap-0.5 sm:gap-1">
         {tabs.map((tab) => {
           const active = pathname === tab.href;
           return (
@@ -35,7 +35,7 @@ export function PageTabs({ tabs }: { tabs: { href: string; label: string }[] }) 
               href={tab.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "h-11 md:h-10 px-3 rounded-sm text-xs whitespace-nowrap transition-colors grid place-items-center",
+                "hit h-9 px-2 sm:px-3 rounded-sm text-xs whitespace-nowrap transition-colors grid place-items-center",
                 active
                   ? "bg-sunken text-ink font-semibold"
                   : "text-muted hover:text-ink",

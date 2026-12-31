@@ -1,17 +1,19 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CurrencyCode } from "@/lib/data/types";
 import type { ProfitRow } from "@/lib/reports";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n/context";
-import { formatMonth, today } from "@/lib/dates";
+import { formatMonth, formatMonthName, today } from "@/lib/dates";
 import { saveExcel } from "@/lib/excel";
 import { formatMoneyWhole, formatNumber } from "@/lib/money";
 import { cn } from "@/lib/cn";
 import { Figures } from "@/components/app/figures";
 import { IconPrint, IconSheet } from "@/components/ui/icons";
-import { Button, Num, Select } from "@/components/ui/primitives";
+import { Num, Select } from "@/components/ui/primitives";
+import { IconButton } from "@/components/ui/list-toolbar";
 import { useToast } from "@/components/ui/toast";
 
 const NAMES: Partial<Record<ProfitRow["key"], MessageKey>> = {
@@ -38,6 +40,8 @@ export function ProfitClient({
   const { t, locale } = useLocale();
   const router = useRouter();
   const toast = useToast();
+  // Below a full desktop there is no room for twelve columns: it reads the whole year or one month.
+  const [month, setMonth] = useState("");
   const whole = (n: number) => formatMoneyWhole(n, currency, locale);
   const cell = (n: number) => (Math.abs(n) < 0.5 ? "—" : formatNumber(Math.round(n), locale, 0));
   const name = (key: ProfitRow["key"]) => t(NAMES[key] ?? (`expense.${key}` as MessageKey));
@@ -46,6 +50,9 @@ export function ProfitClient({
   const now = today();
   const count = String(year) === now.slice(0, 4) ? Number(now.slice(5, 7)) : 12;
   const months = Array.from({ length: count }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}-01`);
+
+  // The month picked in a full year may not have come yet in this one.
+  const shownMonth = Number(month) < count ? month : "";
 
   const excel = () =>
     saveExcel(
@@ -74,7 +81,7 @@ export function ProfitClient({
           value={String(year)}
           onChange={(e) => router.replace(`/reports?year=${e.target.value}`, { scroll: false })}
           aria-label={t("report.year")}
-          className="w-32"
+          className="w-24 md:w-32"
         >
           {years.map((y) => (
             <option key={y} value={y}>
@@ -82,27 +89,61 @@ export function ProfitClient({
             </option>
           ))}
         </Select>
-        <Button onClick={excel}>
-          <IconSheet size={18} />
-          {t("action.excel")}
-        </Button>
-        <Button onClick={() => window.print()}>
-          <IconPrint size={18} />
-          {t("action.print")}
-        </Button>
+        <Select
+          value={shownMonth}
+          onChange={(e) => setMonth(e.target.value)}
+          aria-label={t("label.month")}
+          className="w-32 xl:hidden"
+        >
+          <option value="">{t("report.wholeYear")}</option>
+          {months.map((m, i) => (
+            <option key={m} value={i}>
+              {formatMonthName(m, locale)}
+            </option>
+          ))}
+        </Select>
+        <div className="flex items-center ms-auto xl:ms-0">
+          <IconButton label={t("action.excel")} onClick={excel}>
+            <IconSheet size={18} />
+          </IconButton>
+          <IconButton label={t("action.print")} onClick={() => window.print()}>
+            <IconPrint size={18} />
+          </IconButton>
+        </div>
       </div>
 
-      <div className="overflow-x-auto print:overflow-visible" tabIndex={0} role="region" aria-label={t("report.profit")}>
-        <table className="w-full text-xs">
+      <dl className="xl:hidden print:hidden text-xs max-w-xl">
+        {rows.map((r) => {
+          const value = shownMonth === "" ? r.total : r.months[Number(shownMonth)];
+          const net = r.key === "net";
+          return (
+            <div
+              key={r.key}
+              className={cn(
+                "flex items-center justify-between gap-3 min-h-10 hairline-b",
+                RESULT.has(r.key) && "font-semibold",
+                net && "bg-sunken -mx-2 px-2 rounded-sm",
+              )}
+            >
+              <dt>{name(r.key)}</dt>
+              <dd className={cn((net || r.key === "gross") && value < -0.5 && "text-danger")}>
+                <Num>{cell(value)}</Num>
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+      <div className="max-xl:hidden print:block overflow-x-auto print:overflow-visible" tabIndex={0} role="region" aria-label={t("report.profit")}>
+        <table className="w-full text-2xs min-[1400px]:text-xs">
           <thead>
             <tr className="hairline-b text-2xs text-muted">
-              <th className="sticky start-0 bg-surface h-10 pe-4 text-start font-medium min-w-40">{t("report.pl.line")}</th>
+              <th className="sticky start-0 bg-surface h-9 pe-4 text-start font-medium min-w-36">{t("report.pl.line")}</th>
               {months.map((m) => (
-                <th key={m} className="h-10 px-2 text-end font-medium whitespace-nowrap">
-                  {formatMonth(m, locale)}
+                <th key={m} className="h-9 px-1.5 text-end font-medium whitespace-nowrap">
+                  {formatMonthName(m, locale)}
                 </th>
               ))}
-              <th className="h-10 ps-4 text-end font-semibold text-ink">{t("label.total")}</th>
+              <th className="sticky end-0 bg-surface h-9 ps-3 pe-2 text-end font-semibold text-ink">{t("label.total")}</th>
             </tr>
           </thead>
           <tbody>
@@ -114,7 +155,7 @@ export function ProfitClient({
                   <th
                     scope="row"
                     className={cn(
-                      "sticky start-0 h-11 pe-4 text-start whitespace-nowrap",
+                      "sticky start-0 h-10 pe-4 text-start whitespace-nowrap",
                       net ? "bg-sunken ps-2" : "bg-surface",
                       result ? "font-semibold" : "font-normal",
                     )}
@@ -122,11 +163,11 @@ export function ProfitClient({
                     {name(r.key)}
                   </th>
                   {r.months.slice(0, count).map((v, i) => (
-                    <td key={i} className={cn("h-11 px-2 text-end", (net || r.key === "gross") && v < -0.5 && "text-danger")}>
+                    <td key={i} className={cn("h-10 px-1.5 text-end", (net || r.key === "gross") && v < -0.5 && "text-danger")}>
                       <Num>{cell(v)}</Num>
                     </td>
                   ))}
-                  <td className={cn("h-11 ps-4 pe-2 text-end font-semibold", net && (r.total < 0 ? "text-danger" : "text-success"))}>
+                  <td className={cn("sticky end-0 h-10 ps-3 pe-2 text-end font-semibold", net ? "bg-sunken" : "bg-surface", net && (r.total < 0 ? "text-danger" : "text-success"))}>
                     <Num>{cell(r.total)}</Num>
                   </td>
                 </tr>

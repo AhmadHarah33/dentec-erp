@@ -99,6 +99,14 @@ export function formatDate(date: ISODate | null | undefined, locale = "ar"): str
   );
 }
 
+/** Day and month alone while the year is this one: the short date of a phone row. */
+export function formatDateShort(date: ISODate | null | undefined, locale = "ar"): string {
+  if (!date || date.slice(0, 4) !== today().slice(0, 4)) return formatDate(date, locale);
+  return stripBidi(
+    new Intl.DateTimeFormat(intlTag(locale), { month: "2-digit", day: "2-digit" }).format(new Date(date + "T00:00:00")),
+  );
+}
+
 /** "السبت، 3 أكتوبر 2026" — for a page subtitle, never a table cell. */
 export function formatDateLong(date: ISODate, locale = "ar"): string {
   return stripBidi(
@@ -109,6 +117,11 @@ export function formatDateLong(date: ISODate, locale = "ar"): string {
       day: "numeric",
     }).format(new Date(date + "T00:00:00")),
   );
+}
+
+/** "أكتوبر" — where the year is already said beside it. */
+export function formatMonthName(date: ISODate, locale = "ar"): string {
+  return stripBidi(new Intl.DateTimeFormat(intlTag(locale), { month: "short" }).format(new Date(date + "T00:00:00")));
 }
 
 export function formatMonth(date: ISODate, locale = "ar"): string {

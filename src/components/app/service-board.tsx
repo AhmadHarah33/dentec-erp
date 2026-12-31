@@ -386,12 +386,12 @@ export function ServiceBoard({
                 else columnRefs.current.delete(status);
               }}
               className={cn(
-                "shrink-0 snap-center w-[300px] max-w-[82vw] xl:w-auto xl:flex-1 xl:min-w-[12.75rem]",
+                "shrink-0 snap-center w-[280px] max-w-[80vw] xl:w-auto xl:flex-1 xl:min-w-[12.75rem]",
                 "rounded-md",
                 columnTint(status),
               )}
             >
-              <div className="flex items-center gap-2 h-12 ps-2.5 pe-1.5">
+              <div className="flex items-center gap-2 h-10 ps-2.5 pe-1.5">
                 <h3>
                   <StatusPill status={status} />
                 </h3>
@@ -401,16 +401,16 @@ export function ServiceBoard({
                     type="button"
                     onClick={() => onNew(status)}
                     aria-label={`${t("page.service.new")}: ${t(serviceKey(status))}`}
-                    className="ms-auto grid place-items-center size-11 md:size-8 rounded-sm text-muted hover:text-ink hover:bg-ink/5 transition-colors"
+                    className="ms-auto hidden md:grid sideways:hidden place-items-center size-8 rounded-sm text-muted hover:text-ink hover:bg-ink/5 transition-colors"
                   >
-                    <IconPlus size={17} />
+                    <IconPlus size={16} />
                   </button>
                 )}
               </div>
 
               {/* Tall even when empty: a stage with no cards still has to be a
                   target big enough to aim a dragged one at. */}
-              <div className="px-2 pb-2 flex flex-col gap-2 min-h-32 xl:min-h-[max(260px,calc(100dvh-23rem))]">
+              <div className="px-1.5 pb-1.5 flex flex-col gap-1.5 min-h-32 xl:min-h-[max(260px,calc(100dvh-23rem))]">
                 {cards.map((job) => (
                     <JobCard
                       key={job.id}
@@ -440,7 +440,7 @@ export function ServiceBoard({
                   <button
                     type="button"
                     onClick={() => onNew(status)}
-                    className="flex items-center gap-1.5 h-11 md:h-9 px-2 rounded-sm text-xs text-muted hover:text-ink hover:bg-ink/5 transition-colors"
+                    className="flex items-center gap-1.5 h-10 md:h-8 px-2 rounded-sm text-xs text-muted hover:text-ink hover:bg-ink/5 transition-colors"
                   >
                     <IconPlus size={16} />
                     {t("job.new")}
@@ -510,7 +510,7 @@ function JobCard({
       ref={cardRef}
       onPointerDown={onPointerDown}
       className={cn(
-        "group relative shrink-0 scroll-mx-2 rounded-md bg-surface p-3 flex flex-col gap-2 select-none",
+        "group relative shrink-0 scroll-mx-2 rounded-md bg-surface p-2.5 flex flex-col gap-1.5 select-none",
         "border shadow-card transition-[background-color,border-color,opacity] duration-[var(--dur-swift)]",
         open ? "border-accent ring-1 ring-accent" : "border-line",
         !open && "hover:bg-[color-mix(in_srgb,var(--color-surface)_96%,var(--color-ink))]",
@@ -564,7 +564,7 @@ function JobCard({
       )}
 
       <div className="flex items-center gap-2 text-2xs text-muted">
-        {shows("technician") && technician && <Avatar person name={technician.name} />}
+        {shows("technician") && technician && <Avatar person name={technician.name} className="size-5" />}
         <span className="flex-1 min-w-0 truncate">
           <bdi>{shows("technician") && technician?.name}</bdi>
         </span>

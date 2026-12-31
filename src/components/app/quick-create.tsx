@@ -55,9 +55,9 @@ export function QuickCreate() {
         aria-expanded={open}
         aria-haspopup="menu"
         data-tip={t("shell.create")}
-        className={cn(ROW, "w-full h-10 text-ink hover:bg-cream/60", open && "bg-cream/60")}
+        className={cn(ROW, "w-full h-8 text-ink hover:bg-cream/60", open && "bg-cream/60")}
       >
-        <IconPlus size={20} className="shrink-0" />
+        <IconPlus size={18} className="shrink-0" />
         <RailLabel>{t("shell.create")}</RailLabel>
       </button>
 

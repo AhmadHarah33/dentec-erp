@@ -68,6 +68,7 @@ reveals the filters, extra, one primary action), `LeadAction`, `IconButton`.
 
 `@/components/ui/dashboard` — the home page's parts: `HomeSection`,
 `QuickAction`, `WaitingRow`, `FigureRow`, `PeriodToggle`, `RankedList`.
+Its icon tiles are one quiet grey: colour there is kept for what needs attention.
 The owner's home is different: `manager-home.tsx` with the panels of
 `@/components/app/manager-dashboard` (ported from Dashboardblocks, MIT). Its
 figures come from `src/lib/manager.ts`. The accountant's is `accountant-home.tsx`,
@@ -93,7 +94,7 @@ covers addresses outside every route.
 `{key, header, align?, sort?, search?, render, width?, tertiary?, phone?, phoneRender?}`.
 `selectedKey` marks the row whose record is open. **Pass it with every
 `onRowClick` that opens a drawer:** from 1280px the drawer docks beside the list
-and arrow keys step through the rows. Columns hide by the width of the table
+and arrow keys step through the rows, wherever the focus is. Columns hide by the width of the table
 itself, not the window. Figures (`align: "end"`) keep to the right in both
 directions so decimals line up.
 **On a phone it is a list, not a table.** The column without a `width` is the
@@ -112,7 +113,8 @@ There is deliberately no `href`: rows open a drawer, never a page.
 `@/components/ui/drawer` — `Drawer` + `DrawerSection`. **Drawer to look, page
 to edit.** A list row opens a read-only drawer over the list (`onRowClick` on
 `DataTable`, not `href`), so filters and scroll position survive a look-up;
-editing is the one thing that navigates. Side panel from `sm` up, bottom sheet
+editing is the one thing that navigates. An unpaid invoice's drawer has "record
+payment" at its foot and the full page as an icon (`tools`). Side panel from `sm` up, bottom sheet
 below it. Do not put form fields in a drawer.
 
 `@/components/ui/record-window` — `RecordWindow`: a floating window for a record
@@ -136,8 +138,8 @@ draws its own value axis, so give it room; its dots and tooltip are HTML over a
 stretched SVG, because a circle inside `preserveAspectRatio="none"` is an
 ellipse.
 
-`@/components/ui/icons` — the Tabler outline set (MIT), copied in as paths: 24px
-grid, stroke 1.75. Need another? Copy its path from Tabler; do not draw one.
+`@/components/ui/icons` — Hugeicons, the free stroke rounded set, stroke 1.5, each
+named by its meaning. Need another? Look its name up in the package; do not draw one.
 Icons are components, so render them (`icon={<IconTag />}`) before passing them
 to a client component.
 
@@ -287,16 +289,36 @@ never `=== "tr"` for "not Arabic". Digits in strings are Latin (`12
   Change them there, never at a call site.
   | Utility | Size | Use |
   |---|---|---|
-  | `text-2xs` | 13px | labels, badges, meta, table headers |
-  | `text-xs` | 15px | body text and every table cell |
+  | `text-2xs` | 12px | labels, badges, meta, table headers |
+  | `text-xs` | 14px | body text and every table cell |
   | `text-sm` | 16px | card titles, sheet titles |
-  | `text-base` | 17px | document totals, home figures |
-  | `text-xl` | 20px | the lead card on the home page |
-  | `text-lg` | 30px | the page title, once per page |
-- **Touch targets are 44px on a phone, 40px from `md` up** (`h-11 md:h-10`).
-  Form text is 16px on a phone, or iOS zooms the page when a field is focused.
-- **Elevation is two steps and faint.** `shadow-card` for cards that lift off
-  the page (the home lead card, board cards); `shadow-pop` for tooltips and popovers;
+  | `text-base` | 15px | document totals, home figures |
+  | `text-xl` | 18px | the lead card on the home page |
+  | `text-lg` | 24px | the page title, once per page |
+- **Controls are drawn at 36px and pressed at 44px** (`hit h-9`): `hit` widens the
+  press area for a finger. Older `h-11 md:h-10` controls are being moved over.
+  A value in a record window is 40px on a phone and 32px from `md` up.
+- **A phone turned sideways** has its own variant, `sideways:`. The top bar hides, the
+  bottom bar is thin, and controls share a line, so records still show.
+- Form text is 16px on a phone, or iOS zooms the page when a field is focused.
+- **A form reads top down and never leaves the screen.** `Select` draws its own
+  chevron; `className` sizes its wrapper. On a phone the total follows the lines
+  and the notes come last. Grids of fields use `auto-fit` columns, so enlarged
+  text drops to fewer columns.
+- **A control stands above everything it changes.** The month on Payments and
+  Expenses rules the totals and the list, so it sits above both; a filter that
+  only narrows the list stays in the list's toolbar.
+- **A kind is a word, a status is a badge.** "Expense", "bank transfer" or a role
+  is muted text; colour is kept for what needs a look.
+- **No list of names to swipe on a phone when there are more than five.** The
+  settings open from one button that lists them all.
+- **A page of one record is flat.** `Card` has a hairline and no shadow, and its
+  header has no line under it. Documents in such a card are `RecordRows`, never a
+  table; an account is `LedgerCard`. No table on a phone may need sideways
+  scrolling to reach its amounts. A stock count gets a dot only when it is low or
+  gone (`StockCount`). List rows carry no letter tile.
+- **Elevation is two steps and faint.** `shadow-card` for cards you pick up
+  (board cards; the home page's cards have a line and no shadow); `shadow-pop` for tooltips and popovers;
   `shadow-modal` for dialogs and the mobile drawer. Nothing else has a shadow,
   and hairline borders still carry most of the separation.
 - Radius: `rounded-lg` (8px) cards and tiles, `rounded-btn` (10px) buttons, search

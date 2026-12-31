@@ -1183,6 +1183,7 @@ const tr: Record<MessageKey, string> = {
   "report.stock": "Stok",
   "report.stockHint": "Eldeki malın değeri ve uzun süredir hareketsiz olanlar.",
   "report.year": "Yıl",
+  "report.wholeYear": "Tüm yıl",
   "report.lastYear": "Geçen yıl",
   "report.pl.line": "Kalem",
   "report.pl.sales": "Satışlar (vergisiz)",

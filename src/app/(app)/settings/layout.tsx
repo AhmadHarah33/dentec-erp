@@ -10,7 +10,7 @@ export default async function SettingsLayout({ children }: { children: ReactNode
       <PageHeader title={t("nav.settings")} />
       <div className="lg:flex lg:items-start lg:gap-10">
         <SettingsNav />
-        <div className="flex-1 min-w-0 max-lg:mt-5">{children}</div>
+        <div className="flex-1 min-w-0 max-lg:mt-4">{children}</div>
       </div>
     </>
   );

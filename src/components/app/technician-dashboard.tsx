@@ -70,7 +70,7 @@ export function CurrentPanel({ job, waiting }: { job: CurrentJob | null; waiting
       </div>
 
       {!job ? (
-        <section className="border border-line rounded-lg shadow-card p-4 lg:p-5">
+        <section className="border border-line rounded-lg p-3.5 lg:p-4">
           <EmptyState
             compact
             title={t(waiting ? "tech.allBlocked" : "tech.nothing")}
@@ -80,13 +80,13 @@ export function CurrentPanel({ job, waiting }: { job: CurrentJob | null; waiting
       ) : (
         <section
           aria-label={t(job.status === "in_progress" ? "tech.inHand" : "tech.startWith")}
-          className="border border-line rounded-lg shadow-card p-4 lg:p-6"
+          className="border border-line rounded-lg p-3.5 lg:p-5"
         >
           <div className="flex items-center justify-between gap-3">
             <p className="text-2xs text-muted">{t(job.status === "in_progress" ? "tech.inHand" : "tech.startWith")}</p>
             <StatusPill status={job.status} />
           </div>
-          <h2 className="mt-2 text-xl lg:text-2xl font-semibold leading-snug">
+          <h2 className="mt-2 text-xl font-semibold leading-snug">
             <bdi>{job.name}</bdi>
           </h2>
           {job.fault && (
@@ -120,7 +120,7 @@ export function CurrentPanel({ job, waiting }: { job: CurrentJob | null; waiting
           {job.parts.length > 0 && (
             <ul className="mt-4 hairline-t">
               {job.parts.map((p, i) => (
-                <li key={i} className="flex items-center gap-3 min-h-12 py-2 hairline-b text-xs">
+                <li key={i} className="flex items-center gap-3 min-h-10 py-2 hairline-b text-xs">
                   <span className="flex-1 min-w-0">
                     <bdi>{p.name}</bdi> <Num className="text-muted">×{p.qty}</Num>
                   </span>
@@ -137,7 +137,7 @@ export function CurrentPanel({ job, waiting }: { job: CurrentJob | null; waiting
                 variant="primary"
                 disabled={pending}
                 onClick={() => move(job.id, job.next!, { id: job.id, name: job.name, from: job.status, to: job.next! })}
-                className="col-span-2 max-sm:h-13 max-sm:text-sm"
+                className="col-span-2 max-sm:h-11"
               >
                 {t("tech.moveTo", { stage: t(serviceKey(job.next)) })}
               </Button>
@@ -146,13 +146,13 @@ export function CurrentPanel({ job, waiting }: { job: CurrentJob | null; waiting
               <LinkButton
                 href={`tel:${job.phone.replace(/[^+\d]/g, "")}`}
                 aria-label={t("tech.callName", { name: job.customer })}
-                className="max-sm:h-12"
+                className="max-sm:h-11"
               >
                 <IconPhone size={18} />
                 {t("tech.call")}
               </LinkButton>
             )}
-            <LinkButton href={`/service/${job.id}`} className={cn("max-sm:h-12", !job.phone && "max-sm:col-span-2")}>
+            <LinkButton href={`/service/${job.id}`} className={cn("max-sm:h-11", !job.phone && "max-sm:col-span-2")}>
               {t("tech.openCard")}
             </LinkButton>
           </div>
@@ -184,7 +184,7 @@ export function NextPanel({ jobs }: { jobs: NextJob[] }) {
             <li key={j.id} className="hairline-b last:border-b-0">
               <Link
                 href={`/service/${j.id}`}
-                className="flex items-center gap-3 min-h-16 py-3 hover:bg-sunken active:bg-sunken transition-colors"
+                className="flex items-center gap-3 min-h-14 py-2 hover:bg-sunken active:bg-sunken transition-colors"
               >
                 <span className="flex-1 min-w-0">
                   <span className="block text-sm lg:text-xs font-medium">
@@ -236,7 +236,7 @@ export function PartsPanel({ parts }: { parts: PartRow[] }) {
       ) : (
         <ul className="-mb-2">
           {parts.map((p, i) => (
-            <li key={i} className="flex items-center gap-3 min-h-16 py-2.5 hairline-b last:border-b-0">
+            <li key={i} className="flex items-center gap-3 min-h-14 py-2 hairline-b last:border-b-0">
               <span className="flex-1 min-w-0">
                 <span className="block text-xs font-medium">
                   <bdi>{p.name}</bdi> <Num className="font-normal text-muted">×{p.qty}</Num>
@@ -289,7 +289,7 @@ export function SpendingPanel({
   const { t } = useLocale();
   return (
     <Panel title={t("tech.spent")} hint={t("tech.spentHint")}>
-      <dl className="flex gap-8">
+      <dl className="mt-3 flex gap-8">
         {[
           { label: t("tech.spentToday"), value: today },
           { label: t("tech.spentMonth"), value: month },
@@ -305,7 +305,7 @@ export function SpendingPanel({
       {rows.length > 0 && (
         <ul className="mt-3 -mb-2 hairline-t">
           {rows.map((r) => (
-            <li key={r.id} className="flex items-center gap-3 min-h-12 py-2 hairline-b last:border-b-0 text-xs">
+            <li key={r.id} className="flex items-center gap-3 min-h-10 py-2 hairline-b last:border-b-0 text-xs">
               <span className="flex-1 min-w-0">
                 <span className="block truncate">
                   <bdi>{r.name}</bdi>

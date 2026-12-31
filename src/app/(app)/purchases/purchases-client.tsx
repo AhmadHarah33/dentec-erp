@@ -9,7 +9,7 @@ import { countedPhrase } from "@/lib/plural";
 import type { Locale } from "@/lib/i18n";
 import { IconPlus } from "@/components/ui/icons";
 import { purchaseTotalBase } from "@/lib/queries";
-import { formatDate } from "@/lib/dates";
+import { formatDate, formatDateShort } from "@/lib/dates";
 import { PageHeader } from "@/components/ui/page";
 import { PageTabs } from "@/components/ui/tabs";
 import { PURCHASING_TABS } from "@/lib/tabs";
@@ -89,6 +89,7 @@ export function PurchasesClient({
       width: "110px",
       phone: "meta",
       sort: (r) => r.date,
+      phoneRender: (r) => <Num>{formatDateShort(r.date, locale)}</Num>,
       render: (r) => <Num className="text-muted text-2xs">{formatDate(r.date, locale)}</Num>,
     },
     {
@@ -105,7 +106,7 @@ export function PurchasesClient({
     },
     {
       key: "lines",
-      header: t("label.quantity"),
+      header: t("label.lines"),
       width: "80px",
       align: "end",
       tertiary: true,
@@ -149,7 +150,6 @@ export function PurchasesClient({
         rowKey={(r) => r.id}
         onRowClick={(r) => setViewing(r)}
         selectedKey={viewing?.id}
-        avatar={(r) => supplierById.get(r.supplierId)?.name ?? "—"}
         groups={groups}
         groupOf={(r) => r.status}
         folded={["cancelled"]}
@@ -157,7 +157,7 @@ export function PurchasesClient({
         action={
           canEdit && (
             <LinkButton href="/purchases/new" variant="primary">
-              <IconPlus size={18} />
+              <IconPlus size={16} />
               {t("page.purchases.new")}
             </LinkButton>
           )

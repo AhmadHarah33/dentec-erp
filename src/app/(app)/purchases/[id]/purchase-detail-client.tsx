@@ -188,7 +188,7 @@ export function PurchaseDetailClient({
           {owed !== null && (
             <Card>
               <CardHeader title={t("purchase.account")} />
-              <div className="px-4 pb-4 pt-1">
+              <div className="px-4 pb-4">
                 <DetailRow label={t(owed < 0 ? "purchase.advance" : "purchase.weOweThem")}>
                   <Num className={owed > 0.005 ? "font-semibold text-danger" : "font-semibold"}>
                     {formatMoney(Math.abs(owed), settings.baseCurrency, locale)}
@@ -196,7 +196,7 @@ export function PurchaseDetailClient({
                 </DetailRow>
                 {canPay && order.status !== "cancelled" && (
                   <Button className="w-full mt-2" onClick={pay}>
-                    <IconMoneyOut size={18} />
+                    <IconMoneyOut size={16} />
                     {t("purchase.pay")}
                   </Button>
                 )}
@@ -206,9 +206,9 @@ export function PurchaseDetailClient({
 
           <Card>
             <CardHeader title={t("label.details")} />
-            <div className="px-4 py-1 divide-y divide-line">
+            <div className="px-4 pb-1 divide-y divide-line">
               <DetailRow label={t("label.supplier")}>
-                <Link href={`/suppliers/${supplier.id}`} className="hover:text-accent max-md:min-h-11 inline-flex items-center">
+                <Link href={`/suppliers/${supplier.id}`} className="hover:text-accent">
                   <bdi>{supplier.name}</bdi>
                 </Link>
               </DetailRow>
@@ -222,7 +222,7 @@ export function PurchaseDetailClient({
               <DetailRow label={t("label.currency")}>{t(`cur.${order.currency}`)}</DetailRow>
               {job && (
                 <DetailRow label={t("service.linkedJob")}>
-                  <Link href={`/service/${job.id}`} className="text-accent hover:underline max-md:min-h-11 inline-flex items-center">
+                  <Link href={`/service/${job.id}`} className="text-accent hover:underline">
                     <Num>{job.number}</Num>
                   </Link>
                 </DetailRow>
@@ -233,7 +233,7 @@ export function PurchaseDetailClient({
           {receipts.length > 0 && (
             <Card>
               <CardHeader title={t("purchase.receipts")} />
-              <div className="px-4 py-1 divide-y divide-line">
+              <div className="px-4 pb-1 divide-y divide-line">
                 {receipts.map((r) => (
                   <DetailRow key={r.date} label={formatDate(r.date, locale)}>
                     <Num>{r.qty}</Num>

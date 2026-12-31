@@ -29,7 +29,7 @@ export async function AccountantHome({ db, period }: { db: Database; period?: st
   const customerName = (id: string) => db.customers.find((c) => c.id === id)?.name ?? "—";
 
   return (
-    <div className="grid gap-5 lg:gap-6">
+    <div className="grid gap-3 lg:gap-4">
       <Reminders
         rows={[
           {
@@ -49,14 +49,14 @@ export async function AccountantHome({ db, period }: { db: Database; period?: st
 
       {/* Recorded all day long, so on a desktop too. */}
       <div className="grid grid-cols-4 gap-1 lg:flex lg:gap-2">
-        <QuickAction href="/accounting/expenses?new=expense" label={t("home.expense")} tone="danger" icon={<IconReceipt size={22} />} />
-        <QuickAction href="/invoices/new" label={t("home.invoice")} tone="info" icon={<IconDocument size={22} />} />
-        <QuickAction href="/purchases/new" label={t("dash.newPurchase")} tone="warn" icon={<IconCart size={22} />} />
-        <QuickAction href="/customers" label={t("nav.customers")} tone="success" icon={<IconUsers size={22} />} />
+        <QuickAction href="/accounting/expenses?new=expense" label={t("home.expense")} icon={<IconReceipt size={20} />} />
+        <QuickAction href="/invoices/new" label={t("home.invoice")} icon={<IconDocument size={20} />} />
+        <QuickAction href="/purchases/new" label={t("dash.newPurchase")} icon={<IconCart size={20} />} />
+        <QuickAction href="/customers" label={t("nav.customers")} icon={<IconUsers size={20} />} />
       </div>
 
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-5 lg:gap-6 items-start">
-        <div className="min-w-0 grid gap-5 lg:gap-6">
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-3 lg:gap-4 items-start">
+        <div className="min-w-0 grid gap-3 lg:gap-4">
           <OwedPanel
             rows={owed.slice(0, OWED_SHOWN).map(({ invoice, amount, late }) => ({
               id: invoice.id,
@@ -98,7 +98,7 @@ export async function AccountantHome({ db, period }: { db: Database; period?: st
             }
           />
         </div>
-        <div className="min-w-0 grid gap-5 lg:gap-6">
+        <div className="min-w-0 grid gap-3 lg:gap-4">
           <ExpensePanel rows={expensesByType(db, month, now)} month={formatMonth(month, locale)} currency={currency} />
           <RatesPanel base={currency} currencies={db.settings.currencies} />
         </div>
