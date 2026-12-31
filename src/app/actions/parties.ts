@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { create, remove, snapshot, update } from "@/lib/data/repository";
+import { create, remove, snapshot, transaction, update } from "@/lib/data/repository";
 import type { Party } from "@/lib/data/types";
 import { guard } from "@/lib/auth/server";
-import { partyInput } from "@/lib/inputs";
+import { partyInput, partyPatch } from "@/lib/inputs";
 import { parse } from "@/lib/validate";
 import { attempt, fail, ok, type Result } from "./shared";
 
@@ -37,6 +37,32 @@ async function savePartyImpl(
   return ok(row.id);
 }
 
+/** Changes only the fields named in `patch`, against the row as it is now. */
+async function updatePartyImpl(which: Which, id: string, patch: Partial<PartyInput>): Promise<Result<string>> {
+  const gate = await guard(which === "customers" ? "customers" : "purchasing", "edit");
+  if (!gate.ok) return gate;
+  const named = parse(() => partyPatch(patch));
+  if (!named.ok) return named;
+
+  const outcome = await transaction((db, h): Result<string> => {
+    const row = db[which].find((p) => p.id === id);
+    if (!row) return fail("msg.error", "not-found");
+    const parsed = parse(() => partyInput({ ...row, ...named.data }));
+    if (!parsed.ok) return parsed;
+    const { name, code } = parsed.data;
+    if (!name.trim()) return fail("msg.requiredField");
+    const same = (a: string) => a.trim().toLowerCase() === code.trim().toLowerCase();
+    if (code.trim() && db[which].some((p) => p.id !== id && same(p.code))) return fail("msg.error", "duplicate-code");
+    Object.assign(row, parsed.data, { updatedAt: h.now() });
+    return ok(row.id);
+  });
+  if (outcome.ok) {
+    revalidatePath(`/${which}`);
+    revalidatePath("/");
+  }
+  return outcome;
+}
+
 /**
  * A party with history is deactivated rather than deleted — its invoices and
  * payments must keep resolving to a name.
@@ -53,6 +79,7 @@ async function deletePartyImpl(
     db.payments.some((p) => p.partyId === id) ||
     (which === "customers"
       ? db.salesInvoices.some((i) => i.customerId === id) ||
+        db.quotes.some((q) => q.customerId === id) ||
         db.serviceJobs.some((j) => j.customerId === id)
       : db.purchaseOrders.some((o) => o.supplierId === id));
 
@@ -74,6 +101,10 @@ async function deletePartyImpl(
 
 export async function saveParty(...args: Parameters<typeof savePartyImpl>): ReturnType<typeof savePartyImpl> {
   return attempt(() => savePartyImpl(...args));
+}
+
+export async function updateParty(...args: Parameters<typeof updatePartyImpl>): ReturnType<typeof updatePartyImpl> {
+  return attempt(() => updatePartyImpl(...args));
 }
 
 export async function deleteParty(...args: Parameters<typeof deletePartyImpl>): ReturnType<typeof deletePartyImpl> {

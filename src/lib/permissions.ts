@@ -4,8 +4,9 @@
  * navigation and buttons read it so nobody is offered what they would be
  * refused. Keep it a pure table — no I/O — so client components can import it.
  *
- * Levels are ordered: none < view < limited < edit.
+ * Levels are ordered: none < own < view < limited < edit.
  *
+ *   own      only the records this person made (invoices alone use it)
  *   view     read the area
  *   limited  a deliberate subset of edit, spelled out per area below
  *   edit     everything in the area
@@ -13,7 +14,7 @@
  * The table is the one agreed in RELEASE-PLAN.md.
  */
 
-import type { Role } from "./data/types";
+import type { ID, Role } from "./data/types";
 
 export type Area =
   | "catalog" // products, spare parts, categories
@@ -26,12 +27,16 @@ export type Area =
   | "reports"
   | "settings"; // company settings, warehouses, users, import, audit log
 
-export type Level = "none" | "view" | "limited" | "edit";
+export type Level = "none" | "own" | "view" | "limited" | "edit";
 
-const RANK: Record<Level, number> = { none: 0, view: 1, limited: 2, edit: 3 };
+const RANK: Record<Level, number> = { none: 0, own: 1, view: 2, limited: 3, edit: 4 };
 
 /**
+ * `own` on invoices: write quotes and draft invoices and see one's own; not
+ * issue them (technicians, who also sell).
  * `limited` means, per area:
+ *   catalog  — add items and edit them, prices included; not delete one, nor
+ *              touch the categories (accountant)
  *   invoices — create, edit and issue drafts; not void, record payments or
  *              delete anything issued (sales)
  *   reports  — no cost, margin or stock valuation (sales, service_lead)
@@ -49,7 +54,7 @@ export const MATRIX: Record<Role, Record<Area, Level>> = {
     settings: "edit",
   },
   accountant: {
-    catalog: "view",
+    catalog: "limited",
     inventory: "view",
     customers: "edit",
     purchasing: "edit",
@@ -77,7 +82,7 @@ export const MATRIX: Record<Role, Record<Area, Level>> = {
     inventory: "view",
     customers: "view",
     purchasing: "none",
-    invoices: "none",
+    invoices: "own",
     finance: "none",
     service: "edit",
     reports: "none",
@@ -91,7 +96,7 @@ export const MATRIX: Record<Role, Record<Area, Level>> = {
     inventory: "edit",
     customers: "view",
     purchasing: "view",
-    invoices: "none",
+    invoices: "own",
     finance: "none",
     service: "edit",
     reports: "limited",
@@ -111,7 +116,7 @@ export const MATRIX: Record<Role, Record<Area, Level>> = {
 };
 
 /**
- * Who may see what things cost Dentec: standard cost, margin, stock value,
+ * Who may see what things cost Dentec: item cost, margin, stock value,
  * landed cost. The same people who get the full reports (owner, accountant,
  * viewer); sales, technicians and the service lead get the cost-free view.
  */
@@ -131,10 +136,29 @@ export function levelOf(role: Role, area: Area): Level {
   return MATRIX[role]?.[area] ?? "none";
 }
 
+/**
+ * What a check may ask for. `draft` is not a level but a question: may they
+ * write a draft? `own` ranks below `view` because it sees less, yet it writes
+ * and `view` does not, so asking for `own` answers reading only.
+ */
+export type Need = Level | "draft";
+
 /** True when `role` has at least `needed` on `area`. */
-export function can(role: Role, area: Area, needed: Level): boolean {
+export function can(role: Role, area: Area, needed: Need): boolean {
+  if (needed === "draft") return ["own", "limited", "edit"].includes(levelOf(role, area));
   return RANK[levelOf(role, area)] >= RANK[needed];
 }
+
+/**
+ * May this person open this invoice or quote? Everyone who sees invoices may;
+ * a technician, only the ones they sold.
+ */
+export function opensDocument(who: { id: ID; role: Role }, doc: { sellerId?: ID | null }): boolean {
+  return can(who.role, "invoices", "view") || (can(who.role, "invoices", "own") && doc.sellerId === who.id);
+}
+
+/** The one part of the settings that is open to every role. */
+export const LANGUAGE_PAGE = "/settings/language";
 
 /** The area a route belongs to, for page guards and the sidebar. */
 export function areaForPath(pathname: string): Area | null {
@@ -154,6 +178,7 @@ export function areaForPath(pathname: string): Area | null {
     case "purchases":
       return "purchasing";
     case "invoices":
+    case "quotes":
       return "invoices";
     case "accounting":
       return "finance";
@@ -166,6 +191,19 @@ export function areaForPath(pathname: string): Area | null {
     default:
       return null;
   }
+}
+
+/**
+ * May this role open this address at all? Asked before anything is drawn, so a
+ * link someone may not follow is a plain redirect. Each page still makes its
+ * own check, which is the one that counts.
+ */
+export function opensPath(role: Role, pathname: string): boolean {
+  const area = areaForPath(pathname);
+  if (!area || pathname === LANGUAGE_PAGE) return true;
+  if (area === "settings") return can(role, area, "edit");
+  if (/\/(new|edit)$/.test(pathname)) return can(role, area, area === "invoices" ? "draft" : "edit");
+  return can(role, area, area === "invoices" ? "own" : "view");
 }
 
 /**

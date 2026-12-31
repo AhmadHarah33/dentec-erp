@@ -1,35 +1,41 @@
 import type { Metadata, Viewport } from "next";
-import { Cairo } from "next/font/google";
+import { IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
 import "./globals.css";
 import { dirFor } from "@/lib/i18n";
-import { getLocale } from "@/lib/i18n/server";
+import { getI18n, getLocale } from "@/lib/i18n/server";
 import { LocaleProvider } from "@/lib/i18n/context";
 import { ToastProvider } from "@/components/ui/toast";
 
 /**
- * Cairo: drawn for Arabic first, with a Latin companion and the Turkish
- * diacritics we will need later. Its tall x-height is why 14px body text
- * reads comfortably here where a smaller-eyed face would not.
+ * IBM Plex Sans Arabic for Arabic, Inter for Latin, Turkish and every digit.
  *
- * Loaded as a variable font so 400/500/600/700 cost one file, and `swap` so
- * text is never invisible while it downloads.
+ * `adjustFontFallback: false` on Inter is load-bearing: its generated fallback
+ * is Arial, which has Arabic letters and would win over Plex.
  */
-const cairo = Cairo({
-  subsets: ["arabic", "latin"],
+const inter = Inter({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-inter",
+  display: "swap",
+  adjustFontFallback: false,
+});
+const plexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-cairo",
+  variable: "--font-plex-arabic",
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "دينتك — نظام إدارة الموارد",
-  description: "نظام إدارة المخزون والمبيعات والصيانة لشركة دينتك",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: `${t("app.name")} — ${t("app.tagline")}`, description: t("auth.signInSubtitle") };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#f7f8fb",
+  // Lets the bottom bar extend under the phone's home indicator.
+  viewportFit: "cover",
+  themeColor: "#ffffff",
 };
 
 export default async function RootLayout({
@@ -40,7 +46,7 @@ export default async function RootLayout({
   const locale = await getLocale();
 
   return (
-    <html lang={locale} dir={dirFor(locale)} className={cairo.variable}>
+    <html lang={locale} dir={dirFor(locale)} className={`${inter.variable} ${plexArabic.variable}`}>
       <body className="font-sans antialiased">
         <LocaleProvider locale={locale}>
           <ToastProvider>{children}</ToastProvider>

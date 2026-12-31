@@ -6,12 +6,10 @@ import { useT } from "@/lib/i18n/context";
 import type { MessageKey } from "@/lib/i18n";
 import { ROLES } from "@/lib/permissions";
 import { saveUser, deleteUser, issueAccountLink } from "@/app/actions/admin";
-import { PageHeader } from "@/components/ui/page";
+import { SettingsSection } from "@/components/app/settings-nav";
 import { Badge, Button, Dot, Field, Input, Num, Select, type Tone } from "@/components/ui/primitives";
 import { DataTable, type Column } from "@/components/ui/table";
 import { Modal, Confirm } from "@/components/ui/modal";
-import { PageTabs } from "@/components/ui/tabs";
-import { SETTINGS_TABS } from "@/lib/tabs";
 import { IconPlus, IconTrash } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 
@@ -150,43 +148,37 @@ export function UsersClient({
           <span className={r.user.active ? "font-medium truncate" : "text-muted line-through truncate"}>
             {r.user.name}
           </span>
-          {r.user.id === selfId && <Badge tone="accent">{t("users.you")}</Badge>}
+          {r.user.id === selfId && <span className="text-2xs font-normal text-muted">({t("users.you")})</span>}
         </span>
       ),
     },
     {
       key: "role",
       header: t("label.role"),
-      width: "120px",
+      width: "140px",
+      phone: "tag",
       sort: (r) => r.user.role,
-      render: (r) => <Badge tone="muted">{t(`role.${r.user.role}` as MessageKey)}</Badge>,
+      render: (r) => <span className="text-2xs text-muted">{t(`role.${r.user.role}` as MessageKey)}</span>,
     },
     {
       key: "access",
       header: t("users.access"),
       width: "150px",
+      phone: "meta",
       sort: (r) => r.access,
       render: (r) => (
         <span className="text-2xs text-muted">
-          <Dot tone={ACCESS_TONE[r.access]}>{t(ACCESS_KEY[r.access])}</Dot>
+          {r.access === "active" ? t(ACCESS_KEY.active) : <Dot tone={ACCESS_TONE[r.access]}>{t(ACCESS_KEY[r.access])}</Dot>}
         </span>
       ),
     },
     {
       key: "email",
       header: t("label.email"),
+      width: "240px",
       tertiary: true,
       sort: (r) => r.user.email,
       render: (r) => <Num className="text-muted text-2xs">{r.user.email || "—"}</Num>,
-    },
-    {
-      key: "jobs",
-      header: t("nav.service"),
-      align: "end",
-      width: "80px",
-      secondary: true,
-      sort: (r) => r.jobsCount,
-      render: (r) => <Num className="text-muted">{r.jobsCount}</Num>,
     },
   ];
 
@@ -194,32 +186,26 @@ export function UsersClient({
 
   return (
     <>
-      <PageHeader
-        title={t("page.users.title")}
-        subtitle={t("page.users.subtitle")}
-        actions={
-          <Button variant="primary" onClick={openNew}>
-            <IconPlus />
-            {t("page.users.new")}
-          </Button>
-        }
-      />
-
-      <PageTabs tabs={SETTINGS_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
-
+      <SettingsSection title={t("page.users.title")} hint={t("users.hint")}>
       <DataTable<UserRow>
         rows={rows}
         columns={columns}
         rowKey={(r) => r.user.id}
         onRowClick={openEdit}
+        action={
+          <Button variant="primary" onClick={openNew}>
+            <IconPlus size={16} />
+            {t("page.users.new")}
+          </Button>
+        }
         emptyTitle={t("empty.none")}
       />
+      </SettingsSection>
 
       <Modal
         open={open}
         onClose={() => setOpen(false)}
         title={editing ? editing.user.name : t("page.users.new")}
-        description={t("users.roleHelp")}
         footer={
           <div className="flex flex-wrap items-center gap-2">
             {editing && !isSelf && (
@@ -254,7 +240,7 @@ export function UsersClient({
           <Field label={t("label.phone")}>
             <Input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </Field>
-          <Field label={t("label.role")} required>
+          <Field label={t("label.role")} required hint={t(`roleHint.${form.role}`)} className="sm:col-span-2">
             <Select
               value={form.role}
               disabled={isSelf}

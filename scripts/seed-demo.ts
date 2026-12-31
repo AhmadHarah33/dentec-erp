@@ -299,7 +299,11 @@ async function main() {
     const roll = old ? rand() * 0.58 : rand(); // old: always settled in full
     as(people.accountant);
     const pay = async (amount: number, when: string) =>
-      must("payment", await sales.recordInvoicePayment({ invoiceId: id, date: clamp(when), amount: round2(amount), method: pick(methods), reference: rand() < 0.5 ? `REF-${between(10000, 99999)}` : "", note: "" }));
+      must("payment", await finance.savePayment(null, {
+        date: clamp(when), direction: "in", partyType: "customer", partyId: cu.id, invoiceId: id, amount: round2(amount), currency,
+        fxRate: (await getDb()).salesInvoices.find((i) => i.id === id)!.fxRate,
+        method: pick(methods), reference: rand() < 0.5 ? `REF-${between(10000, 99999)}` : "", note: "",
+      } as never));
     if (date > addDays(T, -10)) return; // too recent to be paid yet
     if (roll < 0.58) await pay(total, addDays(date, between(3, 28)));
     else if (roll < 0.72) await pay(total * pick([0.3, 0.5, 0.6]), addDays(date, between(5, 25)));

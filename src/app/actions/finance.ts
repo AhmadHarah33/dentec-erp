@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { create, remove, snapshot, update } from "@/lib/data/repository";
+import { create, remove, snapshot, transaction, update } from "@/lib/data/repository";
 import type { Expense, Payment } from "@/lib/data/types";
 import { round2, toBase } from "@/lib/money";
 import { invoiceOutstanding } from "@/lib/queries";
@@ -15,7 +15,7 @@ type PaymentInput = Omit<Payment, "id" | "createdAt" | "updatedAt">;
 type ExpenseInput = Omit<Expense, "id" | "createdAt" | "updatedAt">;
 
 function refresh() {
-  for (const p of ["/", "/accounting", "/customers", "/suppliers", "/invoices", "/reports"]) {
+  for (const p of ["/", "/accounting", "/accounting/payments", "/accounting/expenses", "/accounting/debts", "/customers", "/suppliers", "/invoices", "/reports"]) {
     revalidatePath(p);
   }
 }
@@ -32,38 +32,54 @@ async function savePaymentImpl(
   if (!data.partyId) return fail("msg.requiredField");
   if (data.amount <= 0) return fail("msg.requiredField");
 
-  const db = await snapshot();
-  const parties = data.partyType === "customer" ? db.customers : db.suppliers;
-  if (!parties.some((p) => p.id === data.partyId)) return fail("msg.error", "unknown-reference");
-  if (data.invoiceId && !db.salesInvoices.some((i) => i.id === data.invoiceId)) {
-    return fail("msg.error", "unknown-reference");
-  }
-  if (id && !db.payments.some((p) => p.id === id)) return fail("msg.error", "not-found");
-  if (data.invoiceId) {
-    // A payment tied to an invoice cannot settle more than is still owed on it
-    // (not counting itself, when it is being edited).
-    const invoice = db.salesInvoices.find((i) => i.id === data.invoiceId);
-    if (!invoice || invoice.status === "draft" || invoice.status === "void") return fail("msg.error", "not-issued");
-    const others = db.payments.filter((p) => p.id !== id);
-    if (data.direction === "in" && toBase(round2(data.amount), data.fxRate) > invoiceOutstanding(invoice, others) + 0.01) {
-      return fail("invoice.overpay");
+  // Checked under the lock against what is paid so far: two people entering
+  // the same payment cannot both fit in what is owed.
+  const outcome = await transaction((db, h): Result<{ id: string; invoices: string[] }> => {
+    const parties = data.partyType === "customer" ? db.customers : db.suppliers;
+    if (!parties.some((p) => p.id === data.partyId)) return fail("msg.error", "unknown-reference");
+    const old = id ? db.payments.find((p) => p.id === id) : undefined;
+    if (id && !old) return fail("msg.error", "not-found");
+    const amount = round2(data.amount);
+    if (data.invoiceId) {
+      const invoice = db.salesInvoices.find((i) => i.id === data.invoiceId);
+      if (!invoice) return fail("msg.error", "unknown-reference");
+      if (invoice.status === "draft" || invoice.status === "void") return fail("msg.error", "not-issued");
+      if (data.partyType !== "customer" || invoice.customerId !== data.partyId) return fail("payment.wrongInvoice");
+      // Not counting itself, when it is being edited.
+      const others = db.payments.filter((p) => p.id !== id);
+      if (data.direction === "in" && toBase(amount, data.fxRate) > invoiceOutstanding(invoice, others) + 0.01) {
+        return fail("invoice.overpay");
+      }
     }
-  }
+    const ts = h.now();
+    const moved = [...new Set([old?.invoiceId, data.invoiceId].filter((x): x is string => Boolean(x)))];
+    if (old) {
+      Object.assign(old, data, { amount, updatedAt: ts });
+      return ok({ id: old.id, invoices: moved });
+    }
+    const row: Payment = { ...data, id: h.id(), amount, createdAt: ts, updatedAt: ts };
+    db.payments.push(row);
+    return ok({ id: row.id, invoices: moved });
+  });
+  if (!outcome.ok) return outcome;
 
-  const clean = { ...data, amount: round2(data.amount) };
-  const row = id ? await update("payments", id, clean) : await create("payments", clean);
-
-  // A payment against an invoice changes whether that invoice is settled.
-  if (row.invoiceId) await syncStatus(row.invoiceId);
+  // Moving a payment from one invoice to another changes both.
+  for (const invoiceId of outcome.data.invoices) await syncStatus(invoiceId);
   refresh();
-  return ok(row.id);
+  for (const invoiceId of outcome.data.invoices) revalidatePath(`/invoices/${invoiceId}`);
+  return ok(outcome.data.id);
 }
 
-async function deletePaymentImpl(id: string, invoiceId: string | null): Promise<Result> {
+async function deletePaymentImpl(id: string): Promise<Result> {
   const gate = await guard("finance", "edit");
   if (!gate.ok) return gate;
+  const row = (await snapshot()).payments.find((p) => p.id === id);
+  if (!row) return fail("msg.error", "not-found");
   await remove("payments", id);
-  if (invoiceId) await syncStatus(invoiceId);
+  if (row.invoiceId) {
+    await syncStatus(row.invoiceId);
+    revalidatePath(`/invoices/${row.invoiceId}`);
+  }
   refresh();
   return ok(undefined);
 }
@@ -79,7 +95,9 @@ async function saveExpenseImpl(
   const data = parsed.data;
   if (data.amount <= 0) return fail("msg.requiredField");
   if (!data.description.trim()) return fail("msg.requiredField");
-  if (id && !(await snapshot()).expenses.some((e) => e.id === id)) return fail("msg.error", "not-found");
+  const db = await snapshot();
+  if (id && !db.expenses.some((e) => e.id === id)) return fail("msg.error", "not-found");
+  if (data.spentById && !db.users.some((u) => u.id === data.spentById)) return fail("msg.error", "unknown-reference");
 
   const clean = { ...data, amount: round2(data.amount) };
   const row = id ? await update("expenses", id, clean) : await create("expenses", clean);

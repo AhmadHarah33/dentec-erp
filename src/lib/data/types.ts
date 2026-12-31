@@ -49,6 +49,33 @@ export interface Settings {
   taxOffice?: string;
   tradeRegistryNo?: string;
   mersisNo?: string;
+  /** Colour of buttons and links, "#rrggbb". Absent: the default navy. */
+  accent?: string;
+  /** The repair card as the owner arranged it. Absent: the built-in one. */
+  jobCard?: JobCardTemplate;
+}
+
+export type JobFieldType = "text" | "number" | "date" | "choice" | "yesno";
+
+export interface JobField {
+  /** A built-in field's id, or "x_…" for one the owner added. */
+  id: string;
+  /** The owner's name for it. Absent: the built-in name. */
+  label?: string;
+  /** Only on the owner's own fields. */
+  type?: JobFieldType;
+  options?: string[];
+  hidden?: boolean;
+  /** Also shown on the board's cards. */
+  onCard?: boolean;
+}
+
+export interface JobCardTemplate {
+  /** The question a new card opens with. */
+  title?: string;
+  fields: JobField[];
+  /** The owner's names for the stages. */
+  stages?: Partial<Record<ServiceStatus, string>>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -218,7 +245,7 @@ export interface Item extends Base {
   itemType: ItemType;
   categoryId: ID | null;
   unit: Unit;
-  /** Standard cost in base currency — drives stock valuation and margin. */
+  /** What one costs in base currency: averaged as deliveries arrive, or typed by hand. */
   cost: number;
   price: number;
   taxRate: number; // percent
@@ -292,6 +319,8 @@ export type PurchaseStatus =
   | "received"
   | "cancelled";
 
+export type QuoteStatus = "draft" | "sent" | "accepted" | "declined";
+
 export type DiscountKind = "percent" | "amount";
 
 export interface DocumentLine {
@@ -306,6 +335,27 @@ export interface DocumentLine {
   receivedQty?: number;
   /** Sales invoices only: serial numbers of the units on this line, entered at issue. */
   serials?: string[];
+}
+
+/** An offer. It moves no stock and is no debt until an invoice is made from it. */
+export interface Quote extends Base {
+  number: string;
+  date: ISODate;
+  validUntil: ISODate;
+  customerId: ID;
+  /** Where the goods would leave from; carried over to the invoice. */
+  warehouseId: ID;
+  currency: CurrencyCode;
+  fxRate: number;
+  status: QuoteStatus;
+  discountKind: DiscountKind;
+  discountValue: number;
+  lines: DocumentLine[];
+  notes: string;
+  /** The invoice made from it, once the customer agreed. */
+  invoiceId: ID | null;
+  /** Who sold it. Absent on records older than the field. */
+  sellerId?: ID | null;
 }
 
 export interface SalesInvoice extends Base {
@@ -342,6 +392,8 @@ export interface SalesInvoice extends Base {
    */
   localRate?: number;
   localCurrency?: CurrencyCode;
+  /** Who sold it. Absent on records older than the field. */
+  sellerId?: ID | null;
 }
 
 export interface PurchaseOrder extends Base {
@@ -393,6 +445,7 @@ export type ExpenseCategory =
   | "salaries"
   | "utilities"
   | "shipping"
+  | "transport"
   | "marketing"
   | "maintenance"
   | "other";
@@ -405,6 +458,28 @@ export interface Expense extends Base {
   fxRate: number;
   method: PaymentMethod;
   description: string;
+  /** The employee who spent it. Absent: the company itself (rent, salaries). */
+  spentById?: ID | null;
+}
+
+export type CashEntryKind = "count" | "in" | "out" | "exchange";
+
+/**
+ * Cash that moves without a payment or an expense. Those two are not repeated
+ * here: `src/lib/cash.ts` adds all three into the balance.
+ */
+export interface CashEntry extends Base {
+  date: ISODate;
+  kind: CashEntryKind;
+  currency: CurrencyCode;
+  /** Signed: what it added to the box. For a count, the difference it found. */
+  amount: number;
+  /** Counts only: what was actually there. */
+  counted: number | null;
+  /** The two halves of an exchange share one. */
+  groupId: ID | null;
+  note: string;
+  byId: ID | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -450,6 +525,8 @@ export interface ServiceJob extends Base {
   invoiceId?: ID | null;
   /** The exact machine being serviced, when it was sold through the ERP. */
   unitId?: ID | null;
+  /** Values of the owner's own fields, by field id. */
+  custom?: Record<string, string | number | boolean>;
 }
 
 /**
@@ -479,10 +556,12 @@ export interface Database {
   stockMoves: StockMove[];
   customers: Customer[];
   suppliers: Supplier[];
+  quotes: Quote[];
   salesInvoices: SalesInvoice[];
   purchaseOrders: PurchaseOrder[];
   payments: Payment[];
   expenses: Expense[];
+  cashEntries: CashEntry[];
   serviceJobs: ServiceJob[];
   units: MachineUnit[];
 }

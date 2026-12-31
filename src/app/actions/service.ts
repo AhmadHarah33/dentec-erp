@@ -1,11 +1,14 @@
 "use server";
 
+import { today as todayHere } from "@/lib/dates";
 import { revalidatePath } from "next/cache";
 import { transaction } from "@/lib/data/repository";
-import type { ServiceJob, ServiceStatus } from "@/lib/data/types";
+import type { Database, ServiceJob, ServiceStatus } from "@/lib/data/types";
 import { buildStockIndex, onHand } from "@/lib/stock";
+import { fittedOnInvoice } from "@/lib/service";
 import { guard } from "@/lib/auth/server";
-import { jobInput, SERVICE_STATUSES } from "@/lib/inputs";
+import { jobInput, jobPatch, SERVICE_STATUSES, type JobFields, type PartInput } from "@/lib/inputs";
+import { mergeCustom, type JobChange } from "@/lib/job-template";
 import { oneOf, parse } from "@/lib/validate";
 import { attempt, fail, ok, STOCK_PATHS, type Result } from "./shared";
 
@@ -27,64 +30,69 @@ function nextNumber(existing: string[], prefix: string): string {
   return head + String(highest + 1).padStart(4, "0");
 }
 
+/**
+ * Checks a job's references and, when it is tied to a unit, copies that unit's
+ * item and serial onto it so the two can never disagree.
+ */
+function resolveJob(db: Database, fields: JobFields, incoming: PartInput[]): Result<JobFields> {
+  if (!fields.customerId) return fail("msg.requiredField");
+  if (!fields.reportedFault.trim()) return fail("msg.requiredField");
+  if (incoming.some((p) => p.qty <= 0)) return fail("msg.requiredField");
+  if (!db.customers.some((c) => c.id === fields.customerId)) return fail("msg.error", "unknown-reference");
+  const items = new Set(db.items.map((i) => i.id));
+  const warehouses = new Set(db.warehouses.map((w) => w.id));
+  if (
+    (fields.machineItemId && !items.has(fields.machineItemId)) ||
+    (fields.technicianId && !db.users.some((u) => u.id === fields.technicianId)) ||
+    incoming.some((p) => !items.has(p.itemId) || !warehouses.has(p.warehouseId))
+  ) {
+    return fail("msg.error", "unknown-reference");
+  }
+  if (!fields.unitId) return ok(fields);
+  const unit = db.units.find((u) => u.id === fields.unitId);
+  if (!unit) return fail("msg.error", "unit-not-found");
+  return ok({ ...fields, machineItemId: unit.itemId, serialNo: unit.serialNo });
+}
+
+/** Writes checked fields onto an existing job. */
+function applyJob(row: ServiceJob, data: JobFields, incoming: PartInput[], ts: string): Result<string> {
+  // Parts already taken from stock are frozen; only unconsumed ones may
+  // change. `consumed` is never read from the browser — it is true exactly
+  // for parts the ledger has a move for.
+  const consumed = new Map(row.parts.filter((p) => p.consumed).map((p) => [p.id, p]));
+  for (const c of consumed.values()) {
+    if (!incoming.some((p) => p.id === c.id && p.qty === c.qty && p.itemId === c.itemId)) {
+      return fail("msg.error", "consumed-parts-locked");
+    }
+  }
+  if (data.status !== row.status) row.closedAt = data.status === "delivered" ? ts : null;
+  Object.assign(row, data, {
+    parts: incoming.map((p) => consumed.get(p.id) ?? { ...p, consumed: false }),
+    updatedAt: ts,
+  });
+  return ok(row.id);
+}
+
 async function saveJobImpl(id: string | null, input: JobInput): Promise<Result<string>> {
   const gate = await guard("service", "edit");
   if (!gate.ok) return gate;
   const parsed = parse(() => jobInput(input));
   if (!parsed.ok) return parsed;
   const { fields, parts: incoming } = parsed.data;
-  if (!fields.customerId) return fail("msg.requiredField");
-  if (!fields.reportedFault.trim()) return fail("msg.requiredField");
-  if (incoming.some((p) => p.qty <= 0)) return fail("msg.requiredField");
 
   const outcome = await transaction((db, h): Result<string> => {
-    if (!db.customers.some((c) => c.id === fields.customerId)) return fail("msg.error", "unknown-reference");
-    const items = new Set(db.items.map((i) => i.id));
-    const warehouses = new Set(db.warehouses.map((w) => w.id));
-    if (
-      (fields.machineItemId && !items.has(fields.machineItemId)) ||
-      (fields.technicianId && !db.users.some((u) => u.id === fields.technicianId)) ||
-      incoming.some((p) => !items.has(p.itemId) || !warehouses.has(p.warehouseId))
-    ) {
-      return fail("msg.error", "unknown-reference");
-    }
-
-    // A job tied to a unit carries that unit's item and serial, so the two can
-    // never disagree.
-    let data = fields;
-    if (fields.unitId) {
-      const unit = db.units.find((u) => u.id === fields.unitId);
-      if (!unit) return fail("msg.error", "unit-not-found");
-      data = { ...fields, machineItemId: unit.itemId, serialNo: unit.serialNo };
-    }
-
+    const resolved = resolveJob(db, fields, incoming);
+    if (!resolved.ok) return resolved;
     const ts = h.now();
 
     if (id) {
       const row = db.serviceJobs.find((j) => j.id === id);
       if (!row) return fail("msg.error", "not-found");
-
-      // Parts already taken from stock are frozen; only unconsumed ones may
-      // change. `consumed` is never read from the browser — it is true exactly
-      // for parts the ledger has a move for.
-      const consumed = new Map(row.parts.filter((p) => p.consumed).map((p) => [p.id, p]));
-      for (const c of consumed.values()) {
-        if (!incoming.some((p) => p.id === c.id && p.qty === c.qty && p.itemId === c.itemId)) {
-          return fail("msg.error", "consumed-parts-locked");
-        }
-      }
-      Object.assign(row, data, {
-        parts: incoming.map((p) => {
-          const frozen = consumed.get(p.id);
-          return frozen ?? { ...p, consumed: false };
-        }),
-        updatedAt: ts,
-      });
-      return ok(row.id);
+      return applyJob(row, resolved.data, incoming, ts);
     }
 
     const row: ServiceJob = {
-      ...data,
+      ...resolved.data,
       parts: incoming.map((p) => ({ ...p, consumed: false })),
       id: h.id(),
       number: nextNumber(
@@ -100,6 +108,41 @@ async function saveJobImpl(id: string | null, input: JobInput): Promise<Result<s
   });
 
   if (outcome.ok) refresh(outcome.data);
+  return outcome;
+}
+
+/**
+ * Changes only the fields named in `patch`. An open card saves one field at a
+ * time, so two people working on the same job never write back each other's
+ * stale copy of the rest of it.
+ */
+async function updateJobImpl(id: string, patch: JobChange): Promise<Result<string>> {
+  const gate = await guard("service", "edit");
+  if (!gate.ok) return gate;
+  const named = parse(() => jobPatch(patch));
+  if (!named.ok) return named;
+
+  const outcome = await transaction((db, h): Result<string> => {
+    const row = db.serviceJobs.find((j) => j.id === id);
+    if (!row) return fail("msg.error", "not-found");
+    const merged = {
+      ...row,
+      ...named.data,
+      ...(named.data.custom ? { custom: mergeCustom(row.custom, named.data.custom as JobChange["custom"]) } : {}),
+    };
+    // A machine belongs to its owner: another customer means another machine.
+    if (named.data.customerId !== undefined && named.data.unitId === undefined && merged.unitId) {
+      const unit = db.units.find((u) => u.id === merged.unitId);
+      if (unit?.customerId !== merged.customerId) merged.unitId = null;
+    }
+    const parsed = parse(() => jobInput(merged));
+    if (!parsed.ok) return parsed;
+    const resolved = resolveJob(db, parsed.data.fields, parsed.data.parts);
+    if (!resolved.ok) return resolved;
+    return applyJob(row, { ...resolved.data, unitId: resolved.data.unitId ?? null }, parsed.data.parts, h.now());
+  });
+
+  if (outcome.ok) refresh(id);
   return outcome;
 }
 
@@ -135,7 +178,7 @@ async function consumePartsImpl(id: string): Promise<Result<number>> {
     }
 
     const ts = h.now();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayHere();
     for (const part of pending) {
       store.stockMoves.push({
         id: h.id(),
@@ -153,6 +196,8 @@ async function consumePartsImpl(id: string): Promise<Result<number>> {
       });
       part.consumed = true;
     }
+    const draft = store.salesInvoices.find((i) => i.id === row.invoiceId && i.status === "draft");
+    if (draft) Object.assign(draft, { lines: fittedOnInvoice(draft.lines, pending, h.id), updatedAt: ts });
     row.updatedAt = ts;
     return ok(pending.length);
   });
@@ -207,6 +252,10 @@ async function deleteJobImpl(id: string): Promise<Result> {
 
 export async function saveJob(...args: Parameters<typeof saveJobImpl>): ReturnType<typeof saveJobImpl> {
   return attempt(() => saveJobImpl(...args));
+}
+
+export async function updateJob(...args: Parameters<typeof updateJobImpl>): ReturnType<typeof updateJobImpl> {
+  return attempt(() => updateJobImpl(...args));
 }
 
 export async function consumeParts(...args: Parameters<typeof consumePartsImpl>): ReturnType<typeof consumePartsImpl> {

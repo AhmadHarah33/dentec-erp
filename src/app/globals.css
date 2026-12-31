@@ -1,78 +1,99 @@
 @import "tailwindcss";
 
+/* A phone turned sideways: wide, but very short. The height goes to the content. */
+@custom-variant sideways (@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) and (max-width: 1023.98px));
+
 @theme {
   /*
-   * Brand. Both tokens now come straight off the logo's navy — the wordmark
-   * uses it flat, the accent uses it as the voice the app speaks in (fills,
-   * active state, links, chart data), with -strong/-soft/-line as darker,
-   * paler and mid tints of that same hue.
+   * White pages, warm grey for anything soft (sidebar, tiles, board columns,
+   * search boxes), and one navy accent. `brand` is the logo's own navy and
+   * belongs to the wordmark; `accent` is a clearer navy of the same family
+   * for filled buttons, links and chart data.
    */
-  --color-canvas: #f7f8fb;
+  --color-canvas: #ffffff;
   --color-surface: #ffffff;
-  --color-sunken: #f1f3f8;
-  --color-line: #e6e9f0;
-  --color-line-strong: #d3d8e4;
-  --color-ink: #131829;
-  --color-muted: #5d6577;
-  --color-faint: #767f99;
+  --color-sunken: #f6f5f3;
+  --color-press: #e8e6e1;
+  /* The sidebar: a quiet warm grey, one step darker for the page you are on. */
+  --color-rail: #f9f8f7;
+  --color-cream: #edebe8;
+  --color-line: #edece9;
+  --color-line-strong: #d8d6d1;
+  --color-ink: #2f2e2b;
+  --color-muted: #6b6964;
+  --color-faint: #716f69;
   --color-brand: #1b2350;
-  --color-accent: #1a224d;
-  --color-accent-strong: #161c41;
-  --color-accent-soft: #edeef8;
-  --color-accent-line: #c8cdea;
+  --color-accent: #27388c;
+  --color-accent-strong: #1d2b70;
+  --color-accent-soft: #e6e8f3;
+  --color-accent-line: #c1c8e4;
+  /* The navy states keep, whatever button colour the company picks. */
+  --color-info: #27388c;
+  --color-info-soft: #e6e8f3;
 
   /*
    * Status is information, not decoration. Every state in the system maps to
-   * one of these four tones, and each tone is a trio: a readable text colour,
+   * one of these tones, and each tone is a trio: a readable text colour,
    * a tint to sit on, and a border. All four text colours clear 4.5:1 on both
    * white and their own tint.
    */
-  --color-success: #157a4b;
-  --color-success-soft: #e7f6ee;
-  --color-success-line: #c3e6d3;
-  --color-danger: #b3261e;
-  --color-danger-soft: #fceeec;
-  --color-danger-line: #f0d4cf;
-  --color-warn: #8a5a08;
-  --color-warn-soft: #fdf3e3;
-  --color-warn-line: #f2debb;
+  --color-success: #04684c;
+  --color-success-soft: #dcefe8;
+  --color-success-line: #b9dccf;
+  --color-danger: #b01238;
+  --color-danger-soft: #fae1e7;
+  --color-danger-line: #f0c0cc;
+  --color-warn: #a8390a;
+  --color-warn-soft: #fbe7dc;
+  --color-warn-line: #f2cbb6;
+  --color-progress: #7c4a06;
+  --color-progress-soft: #fbefcf;
 
+  --panel-width: 25rem;
   --radius-xs: 4px;
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
+  --radius-sm: 6px;
+  /* Buttons, search boxes and menu rows. */
+  --radius-btn: 10px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  /* The top corners of a phone sheet. */
+  --radius-sheet: 16px;
 
   /*
    * Elevation. Kept to two steps and deliberately faint — a card should read
    * as lifted off the canvas, never as a drop shadow.
    */
-  --shadow-card: 0 1px 2px rgba(19, 24, 41, 0.04), 0 1px 3px rgba(19, 24, 41, 0.05);
-  --shadow-pop: 0 4px 14px rgba(19, 24, 41, 0.09), 0 1px 3px rgba(19, 24, 41, 0.06);
-  --shadow-modal: 0 18px 48px rgba(19, 24, 41, 0.2);
+  --shadow-card: 0 1px 2px rgba(15, 15, 15, 0.04);
+  --shadow-pop: 0 4px 14px rgba(15, 15, 15, 0.09), 0 1px 3px rgba(15, 15, 15, 0.06);
+  --shadow-modal: 0 18px 48px rgba(15, 15, 15, 0.2);
+  /* A card in the hand, and a window floating over the page: wide and soft. */
+  --shadow-lift: 0 14px 30px -8px rgba(47, 42, 30, 0.2), 0 3px 8px rgba(47, 42, 30, 0.06);
+  --shadow-window: 0 28px 70px -16px rgba(47, 42, 30, 0.26), 0 6px 20px rgba(47, 42, 30, 0.07);
 
-  --font-sans: var(--font-cairo), system-ui, sans-serif;
+  /* Inter carries Latin and digits; it has no Arabic, so Arabic falls through. */
+  --font-sans: var(--font-inter), var(--font-plex-arabic), system-ui, sans-serif;
 
   /*
    * Type scale. The names are historical; the sizes are the contract.
    * text-2xs = labels, badges, meta.   text-xs = body and table text.
-   * text-sm  = card and section titles. text-lg = page title.
-   * Cairo runs large for its point size, so 14px body reads comfortably.
+   * text-sm  = card and section titles, and form fields on a phone (iOS zooms
+   * into any field under 16px). text-lg = page title.
    */
-  --text-2xs: 0.8125rem;
-  --text-2xs--line-height: 1.25rem;
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1.125rem;
   --text-xs: 0.875rem;
-  --text-xs--line-height: 1.375rem;
+  --text-xs--line-height: 1.3125rem;
   --text-sm: 1rem;
   --text-sm--line-height: 1.5rem;
-  --text-base: 1.0625rem;
-  --text-base--line-height: 1.625rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.375rem;
   --text-lg: 1.5rem;
-  --text-lg--line-height: 2rem;
+  --text-lg--line-height: 2.125rem;
   /* KPI figures: the one number a tile exists to show. text-xl below sm. */
-  --text-xl: 1.25rem;
-  --text-xl--line-height: 1.75rem;
-  --text-2xl: 1.625rem;
-  --text-2xl--line-height: 2rem;
+  --text-xl: 1.125rem;
+  --text-xl--line-height: 1.625rem;
+  --text-2xl: 1.25rem;
+  --text-2xl--line-height: 1.75rem;
 
   /*
    * Motion. Two durations and one curve, so nothing in the app moves at a
@@ -85,7 +106,19 @@
    */
   --ease-settle: cubic-bezier(0.22, 0.8, 0.28, 1);
   --dur-swift: 160ms;
-  --dur-glide: 260ms;
+  --dur-glide: 220ms;
+}
+
+/* A control drawn at 36px that is still 44px to a finger. */
+@utility hit {
+  position: relative;
+  @media (pointer: coarse) {
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -4px;
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -95,6 +128,33 @@
 @keyframes fade-in {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* A floating record grows out of the card that opened it. */
+@keyframes window-in {
+  from {
+    opacity: 0;
+    transform: scale(0.93);
+  }
+}
+
+@keyframes window-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes sheet-down {
+  to {
+    transform: translateY(100%);
   }
 }
 
@@ -129,8 +189,41 @@
   }
 }
 
+@keyframes slide-out {
+  to {
+    transform: translateX(var(--slide-from));
+  }
+}
+
+/* An open record docks beside its list on a desktop: the page makes room for
+   the panel instead of being covered by it. Set by Drawer. */
+@media (min-width: 80rem) {
+  .app-column {
+    transition: margin-inline-end var(--dur-swift) ease-out;
+  }
+  [data-docked] .app-column {
+    margin-inline-end: var(--panel-width);
+  }
+}
+
 @utility anim-fade {
   animation: fade-in var(--dur-swift) var(--ease-settle) both;
+}
+
+@utility anim-fade-out {
+  animation: fade-out var(--dur-swift) ease-out both;
+}
+
+@utility anim-window {
+  animation: window-in var(--dur-glide) var(--ease-settle) both;
+}
+
+@utility anim-window-out {
+  animation: window-out var(--dur-swift) ease-out both;
+}
+
+@utility anim-sheet-out {
+  animation: sheet-down var(--dur-glide) ease-in both;
 }
 
 /* Menus and popovers: they belong to the control that opened them. */
@@ -185,6 +278,11 @@
 @utility anim-slide-end {
   --slide-from: var(--from-end, 100%);
   animation: slide-in var(--dur-glide) var(--ease-settle) both;
+}
+
+@utility anim-slide-end-out {
+  --slide-from: var(--from-end, 100%);
+  animation: slide-out var(--dur-glide) ease-in both;
 }
 
 @utility anim-sheet {
@@ -262,6 +360,11 @@
     color: var(--color-ink);
     font-feature-settings: "kern", "liga", "calt";
     -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Arabic letters join; any tracking pulls the joins apart. */
+  html[lang="ar"] * {
+    letter-spacing: 0 !important;
   }
   /* Numbers must line up in tables, in both RTL and LTR. */
   .num {
@@ -402,7 +505,25 @@
   margin: 14mm;
 }
 
+/* A year in months is wider than it is tall. */
+@page wide {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
 @media print {
+  main:has(.print-wide) {
+    page: wide;
+  }
+  .print-wide table {
+    font-size: 8pt;
+  }
+  .print-wide :is(th, td) {
+    height: 8mm;
+    padding-inline: 1mm;
+    min-width: 0;
+  }
+
   .no-print {
     display: none !important;
   }
@@ -411,6 +532,13 @@
   body {
     background: #fff !important;
     color: #000;
+  }
+
+  /* The page scrolls inside itself on a desktop; paper takes all of it. */
+  .app-shell,
+  .app-column {
+    height: auto !important;
+    overflow: visible !important;
   }
 
   /* Collapse the app shell so the document starts at the top of the sheet. */

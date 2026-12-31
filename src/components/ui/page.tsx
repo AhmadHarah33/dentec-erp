@@ -2,43 +2,72 @@ import type { ComponentType, ReactNode, SVGProps } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { Badge, Dot, Num, type Tone } from "./primitives";
+import { IconChevronStart } from "./icons";
 
 type IconType = ComponentType<SVGProps<SVGSVGElement> & { size?: number }>;
 
+/**
+ * Title, one muted sentence that says how things stand, then the page's
+ * actions on their own line. The wordmark sits at the end of the first line on
+ * a desktop, so that line stays clear.
+ *
+ * A record's page passes `back` (its list, by name) and its status as `badge`.
+ * There the first line is the way back, which leaves the whole title line free
+ * to carry the actions on a desktop.
+ */
 export function PageHeader({
   title,
   subtitle,
+  badge,
+  back,
   actions,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
+  badge?: ReactNode;
+  back?: { href: string; label: string };
   actions?: ReactNode;
-  /** Retired: every page title is the same size now. Accepted and ignored. */
-  size?: "default" | "hero";
 }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 mb-6 lg:mb-8">
-      <div className="min-w-0">
-        <h1 className="text-lg font-bold tracking-tight leading-tight text-balance">{title}</h1>
-        {subtitle && <p className="text-xs text-muted mt-1">{subtitle}</p>}
-      </div>
-      {actions && (
-        <div className="flex flex-wrap items-center gap-2 shrink-0 no-print">{actions}</div>
+    <header className="mb-4 lg:mb-5 sideways:mb-1.5">
+      {back && (
+        <Link
+          href={back.href}
+          className="no-print flex w-fit items-center gap-1 h-9 -mt-2 lg:-mt-1 text-2xs text-muted hover:text-ink transition-colors"
+        >
+          <IconChevronStart size={16} className="rtl:rotate-180" />
+          {back.label}
+        </Link>
       )}
+      <div className={cn(back && "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 lg:flex-nowrap lg:items-start lg:gap-x-8")}>
+        <div className={cn("min-w-0", !back && "lg:pe-48 sideways:flex sideways:items-baseline sideways:gap-3")}>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="text-lg font-bold text-balance">
+              <bdi>{title}</bdi>
+            </h1>
+            {badge}
+          </div>
+          {subtitle && <div className="text-xs text-muted mt-0.5">{subtitle}</div>}
+        </div>
+        {actions && (
+          <div
+            className={cn(
+              "flex flex-wrap items-center gap-2 no-print max-sm:has-[[data-fill]]:w-full",
+              back ? "lg:mt-6 lg:shrink-0 lg:justify-end" : "mt-4",
+            )}
+          >
+            {actions}
+          </div>
+        )}
+      </div>
     </header>
   );
 }
 
 /**
- * A KPI tile.
- *
- * Reading order is label → figure → verdict. The figure is always ink: a
- * tile is read for its number, and a number painted red or green competes
- * with the badges in the table below it. Whether the number is a problem is
- * carried by `chip`, drawn as a status dot in the tile's tone on the meta
- * line — the same vocabulary a dense table uses.
- *
- * The icon is a quiet wayfinding glyph, not a status: it never takes a tone.
+ * A figure on a soft tile: label, number, and at most one line under it. The
+ * number is always ink; whether it is a problem is said by `chip`, a status
+ * dot in the tile's tone.
  */
 export function StatTile({
   label,
@@ -46,7 +75,6 @@ export function StatTile({
   meta,
   delta,
   tone = "neutral",
-  icon: TileIcon,
   chip,
   href,
 }: {
@@ -55,7 +83,6 @@ export function StatTile({
   meta?: string;
   delta?: number;
   tone?: Tone;
-  icon?: IconType;
   /** Short verdict — "needs a look", "overdue". Omit when there is nothing to say. */
   chip?: string;
   /** Makes the whole tile a link to the page that resolves it. */
@@ -65,24 +92,13 @@ export function StatTile({
 
   const body = (
     <>
-      <div className="flex items-start justify-between gap-3">
-        <span className="text-2xs font-medium text-muted leading-snug line-clamp-2">{label}</span>
-        {TileIcon && <TileIcon size={16} className="text-faint shrink-0 mt-0.5" aria-hidden="true" />}
-      </div>
-
-      {/* self-start: shrink to the figure and sit at the reading edge. Stretched
-          to the card's width, an LTR-isolated number aligns to the physical
-          left — right for Turkish, wrong for Arabic. */}
-      <Num className="self-start text-xl sm:text-2xl font-bold tracking-tight text-ink">{value}</Num>
-
-      {/* Always rendered, so every tile's figure sits on the same line
-          whether or not it has anything to say underneath. */}
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-2xs min-h-5 mt-auto">
-          {chip && (
-            <span className="font-medium text-ink">
-              <Dot tone={tone === "neutral" ? "muted" : tone}>{chip}</Dot>
-            </span>
-          )}
+      <span className="text-2xs text-muted leading-snug line-clamp-2">{label}</span>
+      {/* self-start: an LTR-isolated number stretched to the tile's width
+          would align to the physical left in Arabic. */}
+      <Num className="self-start text-xl sm:text-2xl font-bold text-ink">{value}</Num>
+      {(chip || hasDelta || meta) && (
+        <div className="flex flex-wrap items-center gap-x-2.5 text-2xs text-muted">
+          {chip && <Dot tone={tone === "neutral" ? "muted" : tone}>{chip}</Dot>}
           {hasDelta && (
             <Num
               className={cn(
@@ -94,15 +110,16 @@ export function StatTile({
               {Math.abs(delta!).toFixed(1)}%
             </Num>
           )}
-          {meta && <span className="text-faint min-w-0 truncate">{meta}</span>}
-      </div>
+          {meta && <span className="min-w-0">{meta}</span>}
+        </div>
+      )}
     </>
   );
 
   const shell = cn(
-    "flex flex-col gap-2.5 min-w-0 min-h-[7.5rem] rounded-lg border border-line bg-surface shadow-card p-4 sm:p-5",
-    "transition-[border-color,background-color] duration-[var(--dur-swift)]",
-    href && "hover:border-line-strong hover:bg-sunken/30",
+    "flex flex-col gap-1 min-w-0 rounded-lg bg-sunken px-4 py-3.5",
+    "transition-colors duration-[var(--dur-swift)]",
+    href && "hover:bg-press",
   );
 
   return href ? (
@@ -206,7 +223,7 @@ export function ListRow({
     <li>
       <Link
         href={href}
-        className="flex items-center gap-3 px-4 h-12 hover:bg-sunken active:bg-sunken transition-colors duration-[var(--dur-swift)]"
+        className="flex items-center gap-3 px-4 min-h-14 py-2 hover:bg-sunken active:bg-sunken transition-colors duration-[var(--dur-swift)]"
       >
         <div className="min-w-0 flex-1">
           <div className="text-xs font-medium truncate">
@@ -248,7 +265,7 @@ export function EmptyState({
   );
 }
 
-/** Filter/search strip that sits above a table. */
+/** A loose strip of controls above a report. Lists use `ListToolbar`. */
 export function Toolbar({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-2 mb-4 no-print">{children}</div>

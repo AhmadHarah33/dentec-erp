@@ -1,83 +1,69 @@
 "use client";
 
-import { useT } from "@/lib/i18n/context";
+import Link from "next/link";
 import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n/context";
+import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/dates";
-import { Badge, Num } from "@/components/ui/primitives";
-import type { AuditRow } from "@/lib/audit";
+import { Num } from "@/components/ui/primitives";
+import type { AuditLine } from "@/lib/audit-words";
 
-/** Fields that exist only to link records or carry bookkeeping; not worth a line. */
-const HIDDEN = new Set(["id", "lines", "parts"]);
-
-function useFieldLabel() {
-  const t = useT();
-  return (field: string) => {
-    for (const key of [`label.${field}`, `audit.field.${field}`]) {
-      const text = t(key as MessageKey);
-      if (text !== key) return text;
-    }
-    return field;
-  };
-}
-
-function useValue() {
-  const t = useT();
-  return (v: unknown): string => {
-    if (v === null || v === undefined || v === "") return "—";
-    if (typeof v === "boolean") return t(v ? "audit.yes" : "audit.no");
-    if (typeof v === "number" || typeof v === "string") return String(v);
-    const json = JSON.stringify(v);
-    return json.length > 60 ? json.slice(0, 57) + "…" : json;
-  };
-}
-
-const ACTION_TONE = { insert: "success", update: "accent", delete: "danger" } as const;
-
-/** One audit-log row: when, who, what happened, and for updates the old → new values. */
+/** One line of the log: who did what to which record, when, and for a change the old value and the new. */
 export function AuditEntry({
   entry,
-  locale,
   showRecord,
 }: {
-  entry: AuditRow;
-  locale: string;
-  /** Show which record changed (the Activity page); a record's own history omits it. */
+  entry: AuditLine;
+  /** Say which record it was (the activity page); a record's own history leaves it out. */
   showRecord?: boolean;
 }) {
-  const t = useT();
-  const fieldLabel = useFieldLabel();
-  const show = useValue();
-
-  const changed = Object.keys(entry.after ?? entry.before ?? {}).filter((k) => !HIDDEN.has(k));
-  const linesChanged = !!entry.after && "lines" in entry.after;
-
+  const { t, locale } = useLocale();
+  const action = t(`audit.${entry.action}` as MessageKey);
+  const name = (
+    <>
+      {entry.kind} {entry.title && <bdi className="font-medium">{entry.title}</bdi>}
+    </>
+  );
   return (
-    <div className="px-4 py-3 text-xs">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Badge tone={ACTION_TONE[entry.action]}>{t(`audit.${entry.action}` as MessageKey)}</Badge>
-        {showRecord && (
-          <span className="font-medium">
-            {t(`audit.c.${entry.collection}` as MessageKey)}
-            {entry.label && <span className="text-muted"> · <Num>{entry.label}</Num></span>}
+    <li className="relative py-2 hairline-b last:border-b-0 text-xs md:py-2.5">
+      <div className="md:flex md:items-center md:gap-4">
+        <div className="flex items-baseline gap-3 min-w-0 flex-1">
+          <span className="min-w-0 flex-1 truncate">
+            {!showRecord ? (
+              action
+            ) : entry.href ? (
+              // The link covers the line above the changes, so a finger has the whole row.
+              <Link href={entry.href} className="hover:text-accent after:absolute after:inset-x-0 after:top-0 after:h-12">
+                {name}
+              </Link>
+            ) : (
+              name
+            )}
           </span>
-        )}
-        <span className="text-muted">{entry.actorName || t("audit.system")}</span>
-        <Num className="text-2xs text-faint ms-auto">{formatDateTime(entry.at, locale)}</Num>
+          {showRecord && (
+            <span className={cn("shrink-0 text-2xs", entry.action === "delete" ? "text-danger" : "text-muted")}>{action}</span>
+          )}
+        </div>
+        <div className="flex items-baseline justify-between gap-3 text-2xs text-muted md:w-64 md:shrink-0">
+          <bdi className="truncate">{entry.who}</bdi>
+          <Num className="shrink-0">{formatDateTime(entry.at, locale)}</Num>
+        </div>
       </div>
-
-      {entry.action === "update" && (changed.length > 0 || linesChanged) && (
-        <ul className="mt-2 space-y-1 text-2xs text-muted">
-          {changed.map((k) => (
-            <li key={k} className="flex flex-wrap gap-x-2">
-              <span className="text-ink">{fieldLabel(k)}</span>
-              <span>
-                <Num>{show(entry.before?.[k])}</Num> → <Num className="text-ink">{show(entry.after?.[k])}</Num>
-              </span>
+      {entry.changes.length > 0 && (
+        <ul className="mt-1 grid gap-0.5 text-2xs text-muted">
+          {entry.changes.map((c) => (
+            <li key={c.field}>
+              <span className="text-ink">{c.field}</span>
+              {c.to && (
+                <>
+                  {": "}
+                  {t("audit.fromTo", { from: `\u2068${c.from}\u2069`, to: `\u2068${c.to}\u2069` })}
+                </>
+              )}
             </li>
           ))}
-          {linesChanged && <li className="text-ink">{t("audit.linesChanged")}</li>}
         </ul>
       )}
-    </div>
+    </li>
   );
 }

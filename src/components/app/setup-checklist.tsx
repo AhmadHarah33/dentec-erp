@@ -62,7 +62,7 @@ export function SetupChecklist({ db, t }: { db: Database; t: Translator }) {
   const next = steps.find((x) => !x.done)!;
 
   return (
-    <section className="border border-line bg-surface rounded-lg shadow-card mb-8 overflow-hidden">
+    <section className="border border-line bg-surface rounded-lg mb-4 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3 hairline-b">
         <div>
           <h2 className="text-sm font-semibold">{t("setup.title")}</h2>

@@ -1,3 +1,5 @@
+import type { Database, DocumentLine, Role } from "@/lib/data/types";
+import { can } from "@/lib/permissions";
 import type { MessageKey } from "@/lib/i18n";
 
 /**
@@ -68,3 +70,41 @@ export const STOCK_PATHS = [
   "/spare-parts",
   "/reports",
 ];
+
+/** Next number in the series, computed at write time so gaps are not created. */
+export function nextNumber(existing: string[], prefix: string): string {
+  const year = new Date().getUTCFullYear();
+  const head = `${prefix}-${year}-`;
+  const highest = existing
+    .filter((n) => n.startsWith(head))
+    .map((n) => Number.parseInt(n.slice(head.length), 10))
+    .filter((n) => Number.isFinite(n))
+    .reduce((a, b) => Math.max(a, b), 0);
+  return head + String(highest + 1).padStart(4, "0");
+}
+
+/** A sales document needs lines, and each a name and a quantity. */
+export function checkLines(lines: DocumentLine[]): Result<true> {
+  if (lines.length === 0) return fail("empty.lines");
+  if (lines.some((l) => !l.itemId && !l.description.trim())) return fail("msg.requiredField");
+  if (lines.some((l) => l.qty <= 0)) return fail("msg.requiredField");
+  return ok(true);
+}
+
+/**
+ * Who sold a document being saved. Whoever may edit invoices can name the
+ * seller; for everyone else it is themself on a new one and unchanged after.
+ */
+export function sellerOf(
+  db: Database,
+  member: { user: { id: string }; role: Role },
+  wanted: string | null | undefined,
+  current?: { sellerId?: string | null },
+): string | null {
+  const known = (id: string | null | undefined) => (id && db.users.some((u) => u.id === id) ? id : null);
+  if (wanted !== undefined && can(member.role, "invoices", "edit")) return known(wanted);
+  return current ? (current.sellerId ?? null) : known(member.user.id);
+}
+
+/** The signed-in person, as `opensDocument` wants them. */
+export const whoIs = (member: { user: { id: string }; role: Role }) => ({ id: member.user.id, role: member.role });

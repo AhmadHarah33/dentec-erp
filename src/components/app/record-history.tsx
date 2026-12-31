@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n/context";
-import { useLocale } from "@/lib/i18n/context";
 import { recordHistory } from "@/app/actions/audit";
-import type { AuditRow } from "@/lib/audit";
+import type { AuditLine } from "@/lib/audit-words";
 import { Card, CardHeader } from "@/components/ui/primitives";
 import { EmptyState } from "@/components/ui/page";
 import { useCan } from "@/components/app/member-context";
@@ -18,10 +17,9 @@ import { AuditEntry } from "./audit-entry";
  */
 export function RecordHistory({ collection, id, area }: { collection: string; id: string; area: Area }) {
   const t = useT();
-  const { locale } = useLocale();
   const allowed = useCan(area, "edit");
   const [open, setOpen] = useState(false);
-  const [rows, setRows] = useState<AuditRow[] | null>(null);
+  const [rows, setRows] = useState<AuditLine[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -40,7 +38,7 @@ export function RecordHistory({ collection, id, area }: { collection: string; id
   if (!allowed) return null;
 
   return (
-    <Card className="mb-4 no-print">
+    <Card className="my-4 no-print">
       <CardHeader
         title={t("audit.history")}
         action={
@@ -62,11 +60,11 @@ export function RecordHistory({ collection, id, area }: { collection: string; id
         ) : rows.length === 0 ? (
           <EmptyState compact title={t("audit.empty")} />
         ) : (
-          <div className="divide-y divide-line">
+          <ul className="px-4">
             {rows.map((r) => (
-              <AuditEntry key={r.id} entry={r} locale={locale} />
+              <AuditEntry key={r.id} entry={r} />
             ))}
-          </div>
+          </ul>
         ))}
     </Card>
   );

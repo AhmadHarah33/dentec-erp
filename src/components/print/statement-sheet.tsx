@@ -34,7 +34,7 @@ export function StatementSheet({
   const t = translatorFor(locale);
   const money = (n: number) => formatMoney(n, settings.baseCurrency, locale);
   const companyName =
-    locale === "tr" && settings.companyNameTr ? settings.companyNameTr : settings.companyName;
+    locale !== "ar" && settings.companyNameTr ? settings.companyNameTr : settings.companyName;
 
   return (
     <article className="print-doc mx-auto w-full max-w-[210mm] bg-white text-ink p-8 text-xs">

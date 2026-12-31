@@ -1,6 +1,6 @@
 {
   "name": "dentec-erp",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000",
@@ -17,15 +17,20 @@
     "test:import": "tsx scripts/check-import.ts"
   },
   "dependencies": {
-    "next": "^15.5.25",
-    "nodemailer": "^7.0.13",
+    "@hugeicons/core-free-icons": "^4.5.2",
+    "@hugeicons/react": "^1.1.11",
+    "@radix-ui/react-popover": "^1.5.1",
+    "cmdk": "^1.1.1",
+    "next": "^15.5.31",
+    "nodemailer": "^11.4.1",
     "playwright": "^1.63.0",
     "playwright-core": "^1.63.0",
     "postgres": "^3.4.9",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "read-excel-file": "^9.3.10",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "write-excel-file": "^4.1.24"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",
@@ -39,5 +44,10 @@
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "$postcss"
+    }
   }
 }

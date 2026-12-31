@@ -66,6 +66,7 @@ async function deleteWarehouseImpl(id: string): Promise<Result> {
   // with a message instead of an error page.
   if (
     db.salesInvoices.some((i) => i.warehouseId === id) ||
+    db.quotes.some((q) => q.warehouseId === id) ||
     db.purchaseOrders.some((o) => o.warehouseId === id) ||
     db.serviceJobs.some((j) => j.parts.some((p) => p.warehouseId === id))
   ) {

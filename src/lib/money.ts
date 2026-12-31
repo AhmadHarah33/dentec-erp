@@ -3,6 +3,7 @@
  * conversion in the app comes from here, so a rounding decision is made once.
  */
 
+import { intlTag } from "./intl";
 import type {
   CurrencyCode,
   DiscountKind,
@@ -150,6 +151,24 @@ export function rateFor(settings: Settings, code: CurrencyCode): number {
   return settings.currencies.find((c) => c.code === code)?.rate ?? 1;
 }
 
+/**
+ * A rate as people say it. Rates are stored as "one unit in the main
+ * currency", which for a small currency is 0.00636…; nobody says that, so one
+ * dollar's worth is shown instead.
+ */
+export function shownRate(code: CurrencyCode, base: CurrencyCode, rate: number) {
+  const turned = SMALL.has(code) && !SMALL.has(base);
+  const value = turned ? (rate > 0 ? 1 / rate : 0) : rate;
+  return { turned, value: Number(value.toPrecision(8)), one: turned ? base : code, other: turned ? code : base };
+}
+
+export function rateFromShown(value: number, turned: boolean): number {
+  return turned ? (value > 0 ? 1 / value : 0) : value;
+}
+
+/** Currencies quoted as "how many to a dollar". */
+const SMALL = new Set<CurrencyCode>(["SYP", "TRY", "SAR", "AED"]);
+
 const CURRENCY_DECIMALS: Partial<Record<CurrencyCode, number>> = {
   SYP: 0,
 };
@@ -190,7 +209,7 @@ function withSymbol(
   locale: string,
   options: Intl.NumberFormatOptions,
 ): string {
-  return new Intl.NumberFormat(`${locale}-u-nu-latn`, {
+  return new Intl.NumberFormat(intlTag(locale), {
     style: "currency",
     currency,
     ...options,
@@ -200,6 +219,8 @@ function withSymbol(
     .join("")
     .replace(BIDI_MARKS, "")
     .replace(/\s+/g, " ")
+    // English puts a space after some symbols and not others: ₺ 100 but $100.
+    .replace(/^(-?[$€₺]) /, "$1")
     .trim();
 }
 
@@ -213,6 +234,11 @@ export function formatMoney(
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   });
+}
+
+/** Money to look over, not to check: whole units, so big figures stay short. */
+export function formatMoneyWhole(amount: number, currency: CurrencyCode, locale = "ar"): string {
+  return withSymbol(Math.round(amount || 0), currency, locale, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 }
 
 /**
@@ -238,6 +264,9 @@ export function formatMoneyCompact(
   if (Math.abs(n) < 10_000) return formatMoney(n, currency, locale);
   const text = withSymbol(n, currency, locale, {
     notation: "compact",
+    // Node and browsers disagree on "71" against "71.0"; pin it, or the page
+    // re-renders on load.
+    minimumFractionDigits: 0,
     maximumFractionDigits: 1,
   });
   return ARABIC_LETTER.test(text) ? RLM + text : text;
@@ -245,14 +274,14 @@ export function formatMoneyCompact(
 
 /** A bare compact figure — for chart axis ticks, where the currency is implied. */
 export function formatNumberCompact(n: number, locale = "ar"): string {
-  return new Intl.NumberFormat(`${locale}-u-nu-latn`, {
+  return new Intl.NumberFormat(intlTag(locale), {
     notation: "compact",
     maximumFractionDigits: 1,
   }).format(n || 0);
 }
 
 export function formatNumber(n: number, locale = "ar", decimals = 2): string {
-  return new Intl.NumberFormat(`${locale}-u-nu-latn`, {
+  return new Intl.NumberFormat(intlTag(locale), {
     minimumFractionDigits: 0,
     maximumFractionDigits: decimals,
   }).format(n || 0);

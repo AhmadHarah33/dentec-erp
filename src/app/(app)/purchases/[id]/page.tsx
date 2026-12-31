@@ -3,7 +3,9 @@ import { snapshot } from "@/lib/data/repository";
 import { getI18n } from "@/lib/i18n/server";
 import { PurchaseDetailClient } from "./purchase-detail-client";
 import { requireAccess } from "@/lib/auth/server";
-import { withoutCost } from "@/lib/permissions";
+import { supplierForms } from "@/lib/money-forms";
+import { supplierBalance } from "@/lib/queries";
+import { can, withoutCost } from "@/lib/permissions";
 
 export default async function PurchaseDetailPage({
   params,
@@ -50,6 +52,8 @@ export default async function PurchaseDetailPage({
       items={items}
       settings={settings}
       locale={locale}
+      owed={can(member.role, "finance", "view") ? supplierBalance(supplier.id, db.purchaseOrders, db.payments) : null}
+      forms={supplierForms(db, member.role, supplier.id)}
     />
   );
 }

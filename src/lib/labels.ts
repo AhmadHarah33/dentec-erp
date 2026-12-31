@@ -4,6 +4,7 @@
  */
 
 import type { MessageKey } from "./i18n";
+import type { QuoteState } from "./quotes";
 import type { Tone } from "@/components/ui/primitives";
 import type {
   ExpenseCategory,
@@ -19,9 +20,17 @@ import type {
 export const INVOICE_TONE: Record<InvoiceStatus, Tone> = {
   draft: "muted",
   issued: "accent",
-  partial: "warn",
+  partial: "progress",
   paid: "success",
   void: "muted",
+};
+
+export const QUOTE_TONE: Record<QuoteState, Tone> = {
+  draft: "muted",
+  sent: "accent",
+  expired: "warn",
+  accepted: "success",
+  declined: "muted",
 };
 
 export const PURCHASE_TONE: Record<PurchaseStatus, Tone> = {
@@ -36,7 +45,7 @@ export const SERVICE_TONE: Record<ServiceStatus, Tone> = {
   received: "neutral",
   diagnosed: "accent",
   awaiting_parts: "warn",
-  in_progress: "accent",
+  in_progress: "progress",
   done: "success",
   delivered: "muted",
 };
@@ -81,6 +90,7 @@ export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   "salaries",
   "utilities",
   "shipping",
+  "transport",
   "marketing",
   "maintenance",
   "other",
@@ -92,6 +102,9 @@ export const PAYMENT_METHODS = ["cash", "bank", "cheque", "card"] as const;
 
 export function invoiceKey(s: InvoiceStatus): MessageKey {
   return `status.${s}` as MessageKey;
+}
+export function quoteKey(s: QuoteState): MessageKey {
+  return `quote.s.${s}`;
 }
 export function purchaseKey(s: PurchaseStatus): MessageKey {
   // "partial" on an invoice means partly paid; on a purchase order, partly received.
@@ -105,15 +118,16 @@ export function moveKey(s: MoveType): MessageKey {
 }
 
 /**
- * Localised display name. Records carry Arabic and Turkish names side by side;
- * Turkish falls back to Arabic when a translation has not been entered yet.
+ * Localised display name. Records carry an Arabic and a Turkish name. English
+ * readers get the Turkish one, which is in letters they can read; both fall
+ * back to Arabic when it has not been entered yet.
  */
 export function localName(
   record: { nameAr: string; nameTr?: string } | undefined,
   locale: string,
 ): string {
   if (!record) return "—";
-  return locale === "tr" && record.nameTr ? record.nameTr : record.nameAr;
+  return locale !== "ar" && record.nameTr ? record.nameTr : record.nameAr;
 }
 
 export function itemName(item: Item | undefined, locale: string): string {

@@ -74,6 +74,59 @@ disk. Both disks are in the same machine; still copy backups off it periodically
   `pg_restore` into `erp` as the database owner, start the app. Take a fresh
   backup of the current state first. Never reset, recreate or restart Supabase.
 
+## Undo a release
+
+`deploy.sh` tags the image it replaces as `dentec-erp:previous`; a second
+deploy overwrites that tag, so give the version you trust its own name first.
+The app before the redesign also runs on the database after migrations
+0008–0010 (they only add), so going back does not need a restore:
+
+```bash
+cd /DATA/AppData/dentec-erp
+docker rm -f dentec-erp
+docker run -d --name dentec-erp --restart unless-stopped \
+  --network dentec-erp-edge --network-alias app \
+  --env-file .env.app -e APP_URL=https://erp.dentec.cloud dentec-erp:before-redesign
+docker network connect supabase_default dentec-erp
+```
+
+## Moving the server to the redesign
+
+Everything up to step 4 leaves the running app as it is. Stop at any step whose
+result is not the one described.
+
+1. Look, change nothing: `docker ps`, `df -h`, which migrations are in
+   (`select name from erp.schema_migrations order by 1` must end at 0007), who
+   has a login, and this list, which should be empty. Its rows are repair parts
+   an issued invoice already took from stock; taking them on the repair as well
+   would count them twice:
+   ```sql
+   select j.number, p.item_id, p.qty
+   from erp.service_jobs j
+   join erp.sales_invoices i on i.id = j.invoice_id and i.status not in ('draft', 'void')
+   join erp.service_job_parts p on p.job_id = j.id and not p.consumed
+   where exists (select 1 from erp.sales_invoice_lines l where l.invoice_id = i.id and l.item_id = p.item_id);
+   ```
+2. `./backup.sh`, then `./restore-test.sh` must print "restore verified". Copy the
+   dump to another computer. Name the running version:
+   `docker tag dentec-erp:latest dentec-erp:before-redesign`.
+3. On that copy of the data, on a PC, never on the live database: apply
+   0008–0010, sign in, and compare the profit of each month in the old and the
+   new version. The owner agrees to the difference before going on.
+4. Send the source as above, but keep the old one: `mv src src.before-redesign`
+   instead of `rm -rf src`.
+5. Apply 0008, 0009 and 0010, in order, one at a time. Each is one transaction:
+   it goes in whole or not at all.
+   ```bash
+   f=0008_job_custom_fields.sql
+   docker exec -i supabase-db psql -U postgres -v ON_ERROR_STOP=1 < src/supabase/migrations/$f \
+     && docker exec supabase-db psql -U postgres -c "insert into erp.schema_migrations (name) values ('$f')"
+   ```
+6. `./deploy.sh`. If the build fails, the old app keeps running.
+7. Check at https://erp.dentec.cloud: sign in, open an invoice and its PDF, a
+   repair, the reports; then `docker logs dentec-erp`. If anything is wrong,
+   undo as above.
+
 ## First owner / invite links
 
 People are invited from Settings → Users in the app. The very first owner link

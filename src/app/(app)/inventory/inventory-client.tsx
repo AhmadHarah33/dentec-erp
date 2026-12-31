@@ -3,23 +3,25 @@
 import { useMemo, useState, useTransition } from "react";
 import type { Category, CurrencyCode, Item, Warehouse } from "@/lib/data/types";
 import { useT } from "@/lib/i18n/context";
-import type { MessageKey } from "@/lib/i18n";
+import type { Locale, MessageKey } from "@/lib/i18n";
 import { categoryPath, localName } from "@/lib/labels";
-import { formatMoney, formatMoneyCompact, formatNumber } from "@/lib/money";
+import { formatMoney, formatNumber } from "@/lib/money";
 import { stockHealth } from "@/lib/stock";
 import { today } from "@/lib/dates";
 import { adjustStock, transferStock } from "@/app/actions/stock";
-import { PageHeader, StatTile } from "@/components/ui/page";
-import { IconCoins, IconLayers, IconWarehouse } from "@/components/ui/icons";
+import { DetailRow, PageHeader } from "@/components/ui/page";
+import { LeadAction } from "@/components/ui/list-toolbar";
+import { Drawer, DrawerSection } from "@/components/ui/drawer";
+import { countedPhrase } from "@/lib/plural";
 import {
   Button,
-  Dot,
   Field,
   Input,
   Num,
   NumberInput,
   Select,
 } from "@/components/ui/primitives";
+import { StockCount } from "@/components/app/stock-count";
 import { DataTable, type Column } from "@/components/ui/table";
 import { PageTabs } from "@/components/ui/tabs";
 import { STOCK_TABS } from "@/lib/tabs";
@@ -41,6 +43,7 @@ export function InventoryClient({
   categories,
   showCost,
   currency,
+  startLow,
   locale,
 }: {
   rows: InventoryRow[];
@@ -48,18 +51,21 @@ export function InventoryClient({
   categories: Category[];
   showCost: boolean;
   currency: CurrencyCode;
-  locale: string;
+  /** Opens already narrowed to what is running out. */
+  startLow: boolean;
+  locale: Locale;
 }) {
   const t = useT();
   // Courtesy only: adjustStock/transferStock refuse on their own.
   const canEdit = useCan("inventory", "edit");
   const toast = useToast();
   const [pending, startTransition] = useTransition();
-  const [onlyLow, setOnlyLow] = useState(false);
+  const [onlyLow, setOnlyLow] = useState(startLow);
   const [typeFilter, setTypeFilter] = useState("");
   const [warehouseFilter, setWarehouseFilter] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  const [viewing, setViewing] = useState<InventoryRow | null>(null);
   const [adjusting, setAdjusting] = useState<InventoryRow | null>(null);
   const [transferring, setTransferring] = useState<InventoryRow | null>(null);
 
@@ -94,11 +100,10 @@ export function InventoryClient({
 
   const totals = useMemo(
     () => ({
-      value: filtered.reduce((s, r) => s + r.value, 0),
-      units: filtered.reduce((s, r) => s + r.total, 0),
-      low: filtered.filter((r) => stockHealth(r.total, r.item.minStock) !== "ok").length,
+      value: rows.reduce((s, r) => s + r.value, 0),
+      low: rows.filter((r) => stockHealth(r.total, r.item.minStock) !== "ok").length,
     }),
-    [filtered],
+    [rows],
   );
 
   function openAdjust(row: InventoryRow) {
@@ -140,28 +145,31 @@ export function InventoryClient({
 
   const columns: Column<InventoryRow>[] = [
     {
-      key: "sku",
-      header: t("label.sku"),
-      width: "110px",
-      secondary: true,
-      sort: (r) => r.item.sku,
-      search: (r) => r.item.sku,
-      render: (r) => <Num className="text-muted text-2xs">{r.item.sku}</Num>,
-    },
-    {
       key: "name",
       header: t("label.name"),
       sort: (r) => r.item.nameAr,
       search: (r) =>
-        `${r.item.nameAr} ${r.item.nameTr} ${r.item.brand} ${r.item.model} ` +
+        `${r.item.sku} ${r.item.nameAr} ${r.item.nameTr} ${r.item.brand} ${r.item.model} ` +
         categoryPath(categories.find((c) => c.id === r.item.categoryId), categories, locale),
+      render: (r) => localName(r.item, locale),
+    },
+    {
+      key: "sku",
+      header: t("label.sku"),
+      width: "130px",
+      phone: "meta",
+      sort: (r) => r.item.sku,
+      render: (r) => <Num className="text-muted text-2xs">{r.item.sku}</Num>,
+    },
+    {
+      key: "type",
+      header: t("label.type"),
+      width: "110px",
+      phone: "meta",
+      sort: (r) => r.item.itemType,
+      excel: (r) => t(`scope.${r.item.itemType}` as MessageKey),
       render: (r) => (
-        <span>
-          {localName(r.item, locale)}
-          <span className="text-2xs text-faint ms-2">
-            {t(`scope.${r.item.itemType}` as MessageKey)}
-          </span>
-        </span>
+        <span className="text-muted text-2xs">{t(`scope.${r.item.itemType}` as MessageKey)}</span>
       ),
     },
     ...warehouses.map<Column<InventoryRow>>((w) => ({
@@ -185,15 +193,14 @@ export function InventoryClient({
       header: t("label.onHand"),
       align: "end",
       width: "110px",
+      phone: "value",
       sort: (r) => r.total,
       render: (r) => {
         const health = stockHealth(r.total, r.item.minStock);
         return (
-          <Dot tone={health === "out" ? "danger" : health === "low" ? "warn" : "success"}>
-            <Num className={health === "ok" ? "font-medium" : "font-medium"}>
-              {formatNumber(r.total, locale)}
-            </Num>
-          </Dot>
+          <StockCount health={health}>
+            <Num className="font-semibold">{formatNumber(r.total, locale)}</Num>
+          </StockCount>
         );
       },
     },
@@ -213,75 +220,43 @@ export function InventoryClient({
       header: t("label.value"),
       align: "end",
       width: "120px",
-      secondary: true,
       sort: (r) => r.value,
       render: (r) => <Num className="text-muted">{money(r.value)}</Num>,
     },
-    {
-      key: "actions",
-      header: "",
-      align: "end",
-      width: "150px",
-      render: (r) => (
-        <div className="flex items-center justify-end gap-1">
-          <Button size="sm" variant="ghost" onClick={() => openAdjust(r)}>
-            {t("action.adjust")}
-          </Button>
-          {warehouses.length > 1 && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setError(null);
-                setTransferForm((f) => ({ ...f, qty: 1, date: today() }));
-                setTransferring(r);
-              }}
-            >
-              {t("action.transfer")}
-            </Button>
-          )}
-        </div>
-      ),
-    },
   ];
+
+  const lead = (
+    <>
+      {showCost && (
+        <>
+          {t("dash.stockValue")}{" "}
+          <Num className="font-semibold text-ink">{money(totals.value)}</Num>
+          {". "}
+        </>
+      )}
+      {totals.low > 0 ? (
+        <LeadAction tone="warn" pressed={onlyLow} onClick={() => setOnlyLow((v) => !v)}>
+          {t("lead.reorder", { d: countedPhrase(locale, "item", totals.low) })}
+        </LeadAction>
+      ) : (
+        t("empty.lowStock")
+      )}
+    </>
+  );
 
   return (
     <>
-      <PageHeader title={t("page.inventory.title")} subtitle={t("page.inventory.subtitle")} />
+      <PageHeader title={t("page.inventory.title")} subtitle={lead} />
       <PageTabs tabs={STOCK_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        {showCost && (
-          <StatTile
-            label={t("dash.stockValue")}
-            value={formatMoneyCompact(totals.value, currency, locale)}
-            icon={IconCoins}
-            meta={t("dash.atStandardCost")}
-          />
-        )}
-        <StatTile
-          label={t("label.quantity")}
-          value={formatNumber(totals.units, locale, 0)}
-          icon={IconLayers}
-        />
-        <StatTile
-          label={t("dash.lowStockCount")}
-          value={formatNumber(totals.low, locale, 0)}
-          icon={IconLayers}
-          tone={totals.low > 0 ? "danger" : "success"}
-          chip={totals.low > 0 ? t("dash.tileCritical") : t("dash.tileGood")}
-        />
-        <StatTile
-          label={t("nav.warehouses")}
-          value={formatNumber(warehouses.length, locale, 0)}
-          icon={IconWarehouse}
-        />
-      </div>
-
       <DataTable
+        exportName={t("nav.inventory")}
         rows={filtered}
-        columns={columns.filter((c) => (canEdit || c.key !== "actions") && (showCost || c.key !== "value"))}
+        columns={showCost ? columns : columns.filter((c) => c.key !== "value")}
         rowKey={(r) => r.item.id}
+        onRowClick={setViewing}
+        selectedKey={viewing?.item.id}
+        filtersActive={Boolean(onlyLow || typeFilter || warehouseFilter)}
         pageSize={30}
         emptyTitle={t("empty.items")}
         filters={
@@ -309,7 +284,7 @@ export function InventoryClient({
                 </option>
               ))}
             </Select>
-            <label className="flex items-center gap-1.5 text-2xs text-muted cursor-pointer">
+            <label className="flex items-center gap-2 hit h-9 text-xs cursor-pointer">
               <input
                 type="checkbox"
                 checked={onlyLow}
@@ -321,6 +296,78 @@ export function InventoryClient({
           </>
         }
       />
+
+      <Drawer
+        open={viewing !== null}
+        onClose={() => setViewing(null)}
+        title={viewing ? localName(viewing.item, locale) : ""}
+        meta={viewing?.item.sku}
+        footer={
+          viewing && canEdit ? (
+            <>
+              {warehouses.length > 1 && (
+                <Button
+                  onClick={() => {
+                    setError(null);
+                    setTransferForm((f) => ({ ...f, qty: 1, date: today() }));
+                    setTransferring(viewing);
+                    setViewing(null);
+                  }}
+                >
+                  {t("action.transfer")}
+                </Button>
+              )}
+              <Button
+                variant="primary"
+                onClick={() => {
+                  openAdjust(viewing);
+                  setViewing(null);
+                }}
+              >
+                {t("action.adjust")}
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        {viewing && (
+          <>
+            <DrawerSection title={t("label.onHand")}>
+              {warehouses.map((w) => (
+                <DetailRow key={w.id} label={localName(w, locale)}>
+                  <Num>{formatNumber(viewing.perWarehouse[w.id] ?? 0, locale)}</Num>
+                </DetailRow>
+              ))}
+              <DetailRow label={t("label.total")}>
+                <Num className="font-semibold">{formatNumber(viewing.total, locale)}</Num>
+              </DetailRow>
+              <DetailRow label={t("label.minStock")}>
+                <Num>{formatNumber(viewing.item.minStock, locale)}</Num>
+              </DetailRow>
+            </DrawerSection>
+            <DrawerSection title={t("label.aboutItem")}>
+              <DetailRow label={t("label.category")}>
+                {categoryPath(
+                  categories.find((c) => c.id === viewing.item.categoryId),
+                  categories,
+                  locale,
+                )}
+              </DetailRow>
+              {viewing.item.brand && (
+                <DetailRow label={t("label.brand")}>{viewing.item.brand}</DetailRow>
+              )}
+              {viewing.item.model && (
+                <DetailRow label={t("label.model")}>{viewing.item.model}</DetailRow>
+              )}
+              {showCost && (
+                <DetailRow label={t("dash.stockValue")}>
+                  <Num>{money(viewing.value)}</Num>
+                </DetailRow>
+              )}
+            </DrawerSection>
+          </>
+        )}
+      </Drawer>
 
       {/* Adjustment ------------------------------------------------ */}
       <Modal

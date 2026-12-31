@@ -2,21 +2,21 @@
 
 import { revalidatePath } from "next/cache";
 import { transaction } from "@/lib/data/repository";
-import type { BillingRegion, DispatchInfo, DocumentLine, InvoiceDocumentType, SalesInvoice } from "@/lib/data/types";
+import type { BillingRegion, DispatchInfo, InvoiceDocumentType, SalesInvoice } from "@/lib/data/types";
 import { needsDispatch, normalisePlate } from "@/lib/billing/region";
 import { buildStockIndex, onHand } from "@/lib/stock";
+import { soldFromJob, stillFitted } from "@/lib/service";
 import { computeTotals, round2, toBase } from "@/lib/money";
 import { invoiceOutstanding, paidForInvoice } from "@/lib/queries";
-import { can } from "@/lib/permissions";
-import { addMonths } from "@/lib/dates";
-import { attempt, fail, ok, STOCK_PATHS, type Result } from "./shared";
+import { can, opensDocument } from "@/lib/permissions";
+import { addMonths, today as todayHere } from "@/lib/dates";
+import { attempt, checkLines, fail, nextNumber, ok, sellerOf, STOCK_PATHS, whoIs, type Result } from "./shared";
 import { syncStatus } from "@/lib/invoice-status";
 import { guard } from "@/lib/auth/server";
 import {
   billingInput,
   documentRefsExist,
   invoiceInput,
-  invoicePaymentInput,
   serialsInput,
 } from "@/lib/inputs";
 import { parse } from "@/lib/validate";
@@ -24,43 +24,24 @@ import { parse } from "@/lib/validate";
 type InvoiceInput = Omit<SalesInvoice, "id" | "createdAt" | "updatedAt" | "number" | "issuedAt">;
 
 function refresh(id?: string) {
-  for (const p of [...STOCK_PATHS, "/invoices", "/customers", "/accounting"]) {
+  for (const p of [...STOCK_PATHS, "/invoices", "/quotes", "/service", "/customers", "/accounting"]) {
     revalidatePath(p);
   }
   if (id) revalidatePath(`/invoices/${id}`);
-}
-
-/** Next number in the series, computed at write time so gaps are not created. */
-function nextNumber(existing: string[], prefix: string): string {
-  const year = new Date().getUTCFullYear();
-  const head = `${prefix}-${year}-`;
-  const highest = existing
-    .filter((n) => n.startsWith(head))
-    .map((n) => Number.parseInt(n.slice(head.length), 10))
-    .filter((n) => Number.isFinite(n))
-    .reduce((a, b) => Math.max(a, b), 0);
-  return head + String(highest + 1).padStart(4, "0");
-}
-
-function validate(lines: DocumentLine[]): Result<true> {
-  if (lines.length === 0) return fail("empty.lines");
-  if (lines.some((l) => !l.itemId && !l.description.trim())) return fail("msg.requiredField");
-  if (lines.some((l) => l.qty <= 0)) return fail("msg.requiredField");
-  return ok(true);
 }
 
 async function saveInvoiceImpl(
   id: string | null,
   input: InvoiceInput,
 ): Promise<Result<string>> {
-  const gate = await guard("invoices", "limited");
+  const gate = await guard("invoices", "draft");
   if (!gate.ok) return gate;
   // Only the fields a person may set are read from `input`. Status, number
   // and issue date belong to the server: a draft cannot be saved as "paid".
   const parsed = parse(() => invoiceInput(input));
   if (!parsed.ok) return parsed;
   const data = parsed.data;
-  const valid = validate(data.lines);
+  const valid = checkLines(data.lines);
   if (!valid.ok) return valid;
   if (!data.customerId) return fail("msg.requiredField");
 
@@ -72,11 +53,11 @@ async function saveInvoiceImpl(
 
     if (id) {
       const row = db.salesInvoices.find((i) => i.id === id);
-      if (!row) return fail("msg.error", "not-found");
+      if (!row || !opensDocument(whoIs(gate.member), row)) return fail("msg.error", "not-found");
       // An issued invoice has already moved stock and may have payments against
       // it; editing the lines would silently desynchronise both.
       if (row.status !== "draft") return fail("msg.error", "not-a-draft");
-      Object.assign(row, data, { updatedAt: ts });
+      Object.assign(row, data, { sellerId: sellerOf(db, gate.member, data.sellerId, row), updatedAt: ts });
       return ok(row.id);
     }
 
@@ -89,6 +70,7 @@ async function saveInvoiceImpl(
       ),
       status: "draft",
       issuedAt: null,
+      sellerId: sellerOf(db, gate.member, data.sellerId),
       createdAt: ts,
       updatedAt: ts,
     };
@@ -271,6 +253,9 @@ async function issueInvoiceImpl(
         updatedAt: ts,
       });
     }
+
+    const job = store.serviceJobs.find((j) => j.invoiceId === id);
+    if (job) Object.assign(job, { parts: soldFromJob(job.parts, row.lines, h.id), updatedAt: ts });
     return ok(undefined);
   });
   if (!outcome.ok) return outcome;
@@ -300,7 +285,7 @@ async function voidInvoiceImpl(id: string): Promise<Result> {
     if (paidForInvoice(store.payments, id) > 0) return fail("msg.error", "has-payments");
 
     const ts = h.now();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayHere();
 
     for (const move of store.stockMoves.filter(
       (m) => m.refType === "sales_invoice" && m.refId === id && m.type === "sale",
@@ -321,6 +306,9 @@ async function voidInvoiceImpl(id: string): Promise<Result> {
     // be sold again. Service jobs that pointed at them keep the typed serial.
     store.units = store.units.filter((u) => u.invoiceId !== id);
 
+    const job = store.serviceJobs.find((j) => j.invoiceId === id);
+    if (job) Object.assign(job, { parts: stillFitted(job, store.stockMoves), updatedAt: ts });
+
     row.status = "void";
     row.updatedAt = ts;
     return ok(undefined);
@@ -332,74 +320,22 @@ async function voidInvoiceImpl(id: string): Promise<Result> {
 }
 
 async function deleteInvoiceImpl(id: string): Promise<Result> {
-  const gate = await guard("invoices", "limited");
+  const gate = await guard("invoices", "draft");
   if (!gate.ok) return gate;
 
-  const outcome = await transaction((db): Result => {
+  const outcome = await transaction((db, h): Result => {
     const index = db.salesInvoices.findIndex((i) => i.id === id);
-    if (index === -1) return fail("msg.error", "not-found");
+    if (index === -1 || !opensDocument(whoIs(gate.member), db.salesInvoices[index])) return fail("msg.error", "not-found");
     if (db.salesInvoices[index].status !== "draft") return fail("msg.error", "not-a-draft");
     db.salesInvoices.splice(index, 1);
+    // The quote it came from is waiting for an answer again.
+    const quote = db.quotes.find((q) => q.invoiceId === id);
+    if (quote) Object.assign(quote, { status: "sent", invoiceId: null, updatedAt: h.now() });
     return ok(undefined);
   });
   if (!outcome.ok) return outcome;
 
   refresh();
-  return ok(undefined);
-}
-
-/** Record money received, then let the invoice status follow from it. */
-async function recordInvoicePaymentImpl(input: {
-  invoiceId: string;
-  date: string;
-  amount: number;
-  method: "cash" | "bank" | "cheque" | "card";
-  reference: string;
-  note: string;
-}): Promise<Result> {
-  const gate = await guard("finance", "edit");
-  if (!gate.ok) return gate;
-  const parsed = parse(() => invoicePaymentInput(input));
-  if (!parsed.ok) return parsed;
-  const data = parsed.data;
-  if (data.amount <= 0) return fail("msg.requiredField");
-
-  const outcome = await transaction((db, h): Result => {
-    const invoice = db.salesInvoices.find((i) => i.id === data.invoiceId);
-    if (!invoice) return fail("msg.error", "not-found");
-    if (invoice.status === "draft" || invoice.status === "void") {
-      return fail("msg.error", "not-issued");
-    }
-    // Checked under the lock, against what has been paid so far: two cashiers
-    // entering the same cheque cannot both fit in the balance.
-    if (toBase(round2(data.amount), invoice.fxRate) > invoiceOutstanding(invoice, db.payments) + 0.01) {
-      return fail("invoice.overpay");
-    }
-    const ts = h.now();
-    db.payments.push({
-      id: h.id(),
-      date: data.date,
-      direction: "in",
-      partyType: "customer",
-      partyId: invoice.customerId,
-      invoiceId: invoice.id,
-      // Payments are taken in the currency the invoice was raised in, at the
-      // rate frozen on that invoice — so the balance closes exactly.
-      amount: round2(data.amount),
-      currency: invoice.currency,
-      fxRate: invoice.fxRate,
-      method: data.method,
-      reference: data.reference,
-      note: data.note,
-      createdAt: ts,
-      updatedAt: ts,
-    });
-    return ok(undefined);
-  });
-  if (!outcome.ok) return outcome;
-
-  await syncStatus(data.invoiceId);
-  refresh(data.invoiceId);
   return ok(undefined);
 }
 
@@ -426,8 +362,4 @@ export async function voidInvoice(...args: Parameters<typeof voidInvoiceImpl>): 
 
 export async function deleteInvoice(...args: Parameters<typeof deleteInvoiceImpl>): ReturnType<typeof deleteInvoiceImpl> {
   return attempt(() => deleteInvoiceImpl(...args));
-}
-
-export async function recordInvoicePayment(...args: Parameters<typeof recordInvoicePaymentImpl>): ReturnType<typeof recordInvoicePaymentImpl> {
-  return attempt(() => recordInvoicePaymentImpl(...args));
 }

@@ -1,5 +1,9 @@
+import { Fragment, type ComponentProps } from "react";
+import Link from "next/link";
 import { snapshot } from "@/lib/data/repository";
 import { getI18n } from "@/lib/i18n/server";
+import { withNames } from "@/lib/i18n";
+import { stageNames } from "@/lib/job-template";
 import { requireMember } from "@/lib/auth/server";
 import { can, dashboardFocus, seesCost, type Area, type Level } from "@/lib/permissions";
 import { buildStockIndex, lowStock, stockValue } from "@/lib/stock";
@@ -15,8 +19,9 @@ import {
   salesByMonth,
   totalReceivables,
 } from "@/lib/queries";
-import { formatMoney, formatMoneyCompact, formatNumber } from "@/lib/money";
+import { formatMoney, formatNumber } from "@/lib/money";
 import {
+  daysBetween,
   daysOverdue,
   formatDateLong,
   formatMonth,
@@ -26,59 +31,120 @@ import {
   today,
 } from "@/lib/dates";
 import { PageHeader, EmptyState } from "@/components/ui/page";
-import { Card, LinkButton, Num } from "@/components/ui/primitives";
+import { Badge, LinkButton, Num } from "@/components/ui/primitives";
 import {
-  KpiTile,
-  DashCard,
+  FigureRow,
+  HomeSection,
   PeriodToggle,
+  QuickAction,
   RankedList,
-  AttentionCard,
-  AttentionRow,
+  WaitingRow,
 } from "@/components/ui/dashboard";
-import { TrendBars } from "@/components/ui/dashboard-chart";
+import { MonthRace, TrendBars } from "@/components/ui/dashboard-chart";
 import {
   IconCart,
-  IconCheck,
   IconCoins,
   IconDocument,
   IconLayers,
-  IconPlus,
+  IconReceipt,
+  IconTruck,
+  IconUsers,
   IconWrench,
 } from "@/components/ui/icons";
-import { SERVICE_TONE, serviceKey } from "@/lib/labels";
+import { localName, SERVICE_TONE, serviceKey } from "@/lib/labels";
 import { SetupChecklist } from "@/components/app/setup-checklist";
+import { AccountantHome } from "./accountant-home";
+import { ManagerHome } from "./manager-home";
+import { SalesHome } from "./sales-home";
+import { TechnicianHome } from "./technician-home";
+import { cn } from "@/lib/cn";
 import { countedPhrase, type CountedNoun } from "@/lib/plural";
 
 /**
- * The dashboard is a queue, not a report.
+ * The home page is a queue, not a report.
  *
- * The tiles are the things that can be wrong, the middle band is the work
- * waiting on you — each row a link straight to the record that clears it —
- * and performance sits below, because "how was last month" is never the
+ * Top to bottom: the few things this person records all day, the single most
+ * pressing record with the button that clears it, then what else is waiting:
+ * who it concerns, why now, and a button that opens exactly those rows. How the month is going sits to
+ * the side on a desktop and below on a phone, because that is never the
  * question you open the app to answer.
  *
- * The view role reorders this and nothing else. Accounting leads with money
- * and drops the workshop; service leads with the workshop and drops revenue
- * figures it has no use for. The focus follows the signed-in person's role
- * (`dashboardFocus`); what each role may open is enforced by the pages and
- * actions themselves, and the buttons here only offer what the role can do.
+ * The owner, the accountant, sales and the technicians have pages of their own
+ * instead (`ManagerHome`, `AccountantHome`, `SalesHome`, `TechnicianHome`).
+ *
+ * What leads depends on the person's role (`dashboardFocus`): money for the
+ * owner and the accountant, the workshop for a technician. What each role may
+ * open is enforced by the pages and actions themselves; this page only offers
+ * what the role can do.
  */
 export default async function DashboardPage({
   searchParams,
 }: {
   searchParams: Promise<{ period?: string; denied?: string }>;
 }) {
-  const { locale, t } = await getI18n();
+  const { locale, t: words } = await getI18n();
   const member = await requireMember();
   const role = dashboardFocus(member.role);
   const allowed = (area: Area, level: Level) => can(member.role, area, level);
   const db = await snapshot();
+  const t = withNames(words, stageNames(db.settings.jobCard));
   const { baseCurrency } = db.settings;
   const { period, denied } = await searchParams;
+
+  const greeting = (
+    <>
+      <PageHeader
+        title={`${t("dash.greeting")}${locale === "ar" ? "،" : ","} ${member.user.name.split(" ")[0]}`}
+        subtitle={formatDateLong(today(), locale)}
+      />
+      {denied && (
+        <p role="status" className="text-xs text-warn bg-warn-soft rounded-sm px-4 py-3 mb-6">
+          {t("auth.denied")}
+        </p>
+      )}
+    </>
+  );
+
+  if (member.role === "owner") {
+    return (
+      <>
+        {greeting}
+        <SetupChecklist db={db} t={t} />
+        <ManagerHome db={db} period={period} />
+      </>
+    );
+  }
+
+  if (member.role === "accountant") {
+    return (
+      <>
+        {greeting}
+        <AccountantHome db={db} period={period} />
+      </>
+    );
+  }
+
+  if (member.role === "technician" || member.role === "service_lead") {
+    return (
+      <>
+        {greeting}
+        <TechnicianHome db={db} userId={member.user.id} />
+      </>
+    );
+  }
+
+  if (member.role === "sales") {
+    return (
+      <>
+        {greeting}
+        <SalesHome db={db} />
+      </>
+    );
+  }
+
   const trendMonths = period === "6" ? 6 : 12;
 
   const money = (n: number) => formatMoney(n, baseCurrency, locale);
-  const compact = (n: number) => formatMoneyCompact(n, baseCurrency, locale);
   const count = (n: number) => formatNumber(n, locale, 0);
 
   const index = buildStockIndex(db.stockMoves);
@@ -90,22 +156,19 @@ export default async function DashboardPage({
   /* ---- Attention -------------------------------------------------- */
 
   const overdue = overdueInvoices(db);
-  const overdueAmount = overdue.reduce((s, i) => s + invoiceOutstanding(i, db.payments), 0);
   const oldestOverdue = overdue.length > 0 ? daysOverdue(overdue[0].dueDate) : 0;
 
   const low = lowStock(db.items, index);
   const outOfStock = low.filter((r) => r.health === "out").length;
 
   const jobs = openServiceJobs(db.serviceJobs);
-  const awaitingParts = jobs.filter((j) => j.status === "awaiting_parts").length;
-  const deliveredThisMonth = db.serviceJobs.filter(
-    (j) => j.status === "delivered" && isInMonth(j.date, thisMonth),
-  ).length;
+  const awaitingParts = jobs.filter((j) => j.status === "awaiting_parts");
 
   const pendingPOs = db.purchaseOrders.filter(
     (p) => p.status === "ordered" || p.status === "partial",
   );
-  const pendingValue = pendingPOs.reduce((s, p) => s + purchaseTotalBase(p), 0);
+  const readyJobs = jobs.filter((j) => j.status === "done");
+  const drafts = db.salesInvoices.filter((i) => i.status === "draft");
 
   /* ---- Money ------------------------------------------------------ */
 
@@ -120,411 +183,346 @@ export default async function DashboardPage({
     .reduce((s, i) => s + invoiceTotalBase(i), 0);
   const delta = prevSales > 0 ? ((monthSales - prevSales) / prevSales) * 100 : undefined;
 
+  /** Sales added up day by day through a month. */
+  const running = (month: string, days: number) => {
+    const perDay = Array<number>(days).fill(0);
+    for (const i of live) if (isInMonth(i.date, month)) perDay[Number(i.date.slice(8, 10)) - 1] += invoiceTotalBase(i);
+    let sum = 0;
+    return perDay.map((v) => (sum += v));
+  };
+  const daysIn = (month: string) => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate();
+
   const collected = db.payments
     .filter((p) => p.direction === "in" && isInMonth(p.date, thisMonth))
     .reduce((s, p) => s + paymentBase(p), 0);
 
   const receivables = totalReceivables(db);
-  const stockTotal = stockValue(db.items, index);
   const trend = salesByMonth(db.salesInvoices, trendMonths);
-  const yearTotal = trend.reduce((s, p) => s + p.sales, 0);
-  const peakSales = Math.max(...trend.map((p) => p.sales), 0);
-  const top = salesByItem(db).slice(0, 6);
+  const top = salesByItem(db).slice(0, 5);
 
-    /** A counted phrase, digits and noun — see `src/lib/plural.ts`. */
+  /** A counted phrase, digits and noun — see `src/lib/plural.ts`. */
   const counted = (noun: CountedNoun, n: number) => ({
     d: countedPhrase(locale, noun, n),
   });
 
-const itemName = (item: { nameAr: string; nameTr: string }) =>
-    locale === "tr" && item.nameTr ? item.nameTr : item.nameAr;
+  const itemName = (item: { nameAr: string; nameTr: string }) =>
+    localName(item, locale);
   const customerName = (id: string) => db.customers.find((c) => c.id === id)?.name ?? "—";
 
   /* ---- What this role leads with ---------------------------------- */
 
-  const showMoney = role !== "service" && (allowed("finance", "view") || allowed("invoices", "view"));
+  const showMoney = role !== "service" && allowed("invoices", "view");
+  const lateInvoice = showMoney ? overdue[0] : undefined;
 
-  const overdueTile = (
-    <KpiTile
-      key="overdue"
-      label={t("dash.overdueAmount")}
-      value={compact(overdueAmount)}
-      icon={IconCoins}
-      href="/accounting"
-      tone={overdue.length > 0 ? "danger" : "success"}
-      chip={overdue.length > 0 ? t("dash.tileBad") : t("dash.tileGood")}
-      meta={overdue.length > 0 ? t("dash.oldestOverdue", counted("day", oldestOverdue)) : undefined}
-    />
-  );
+  // A technician's own work first; anyone else sees the job that waited longest.
+  const mine = jobs.filter((j) => j.technicianId === member.user.id);
+  const workable = (role === "service" && mine.length > 0 ? mine : jobs)
+    .filter((j) => j.status !== "done")
+    .sort((a, b) =>
+      a.status === b.status || (a.status !== "in_progress" && b.status !== "in_progress")
+        ? a.date.localeCompare(b.date)
+        : a.status === "in_progress"
+          ? -1
+          : 1,
+    );
+  const leadJob = lateInvoice ? undefined : workable[0];
+  const canWork = allowed("service", "edit");
 
-  const lowStockTile = (
-    <KpiTile
-      key="low"
-      label={t("dash.belowMinimum")}
-      value={count(low.length)}
-      icon={IconLayers}
-      href="/inventory"
-      tone={outOfStock > 0 ? "danger" : low.length > 0 ? "warn" : "success"}
-      chip={
-        outOfStock > 0
-          ? t("dash.tileCritical")
-          : low.length > 0
-            ? t("dash.tileWatch")
-            : t("dash.tileGood")
-      }
-      meta={outOfStock > 0 ? t("dash.outOfStock", { n: outOfStock }) : undefined}
-    />
-  );
+  /** "أ، ب و3 غيرهم": the first two by name, the rest as a number. */
+  const some = (all: string[]) => {
+    const names = [...new Set(all)];
+    const rest = names.length - 2;
+    return (
+      <>
+        {names.slice(0, 2).map((name, i) => (
+          <Fragment key={name}>
+            {i > 0 && (locale === "ar" ? "، " : ", ")}
+            <bdi>{name}</bdi>
+          </Fragment>
+        ))}
+        {rest > 0 && ` ${t("home.andMore", { n: rest })}`}
+      </>
+    );
+  };
+  const oldestDays = (dates: string[]) => Math.max(0, ...dates.map((d) => daysBetween(d, now)));
+  const jobName = (j: (typeof jobs)[number]) => j.machineLabel || j.reportedFault || customerName(j.customerId);
 
-  const jobsTile = (
-    <KpiTile
-      key="jobs"
-      label={t("dash.openJobsCount")}
-      value={count(jobs.length)}
-      icon={IconWrench}
-      href="/service"
-      tone={awaitingParts > 0 ? "warn" : jobs.length > 0 ? "accent" : "success"}
-      chip={
-        awaitingParts > 0
-          ? t("dash.tileWatch")
-          : jobs.length === 0
-            ? t("dash.tileGood")
-            : undefined
-      }
-      meta={awaitingParts > 0 ? t("dash.awaitingParts", { n: awaitingParts }) : undefined}
-    />
-  );
+  // The invoice in the card above is not repeated down here.
+  const lateRest = overdue.slice(1);
 
-  const purchasesTile = (
-    <KpiTile
-      key="po"
-      label={t("dash.pendingPurchases")}
-      value={count(pendingPOs.length)}
-      icon={IconCart}
-      href="/purchases"
-      tone={pendingPOs.length > 0 ? "accent" : "success"}
-      chip={pendingPOs.length === 0 ? t("dash.tileGood") : undefined}
-      meta={
-        pendingPOs.length > 0 ? t("dash.pendingValue", { v: compact(pendingValue) }) : undefined
-      }
-    />
-  );
+  const waiting: ComponentProps<typeof WaitingRow>[] = [
+    lateRest.length > 0 &&
+      showMoney && {
+        icon: <IconCoins size={20} />,
+        tone: "danger" as const,
+        n: lateRest.length,
+        label: t("home.moreOverdue"),
+        names: some(lateRest.map((i) => customerName(i.customerId))),
+        detail: t("home.oldestLate", counted("day", daysOverdue(lateRest[0].dueDate))),
+        value: money(lateRest.reduce((s, i) => s + invoiceOutstanding(i, db.payments), 0)),
+        action: t("home.collect"),
+        href: "/invoices?status=overdue",
+      },
+    readyJobs.length > 0 && {
+      icon: <IconTruck size={20} />,
+      tone: "success" as const,
+      n: readyJobs.length,
+      label: t("home.jobsReady"),
+      names: some(readyJobs.map((j) => customerName(j.customerId))),
+      detail: t("home.readyWhy"),
+      action: canWork ? t("home.deliver") : t("action.view"),
+      href: "/service",
+    },
+    awaitingParts.length > 0 && {
+      icon: <IconWrench size={20} />,
+      tone: "warn" as const,
+      n: awaitingParts.length,
+      label: t("home.jobsAwaitingParts"),
+      names: some(awaitingParts.map(jobName)),
+      detail: t("home.oldestSince", counted("day", oldestDays(awaitingParts.map((j) => j.date)))),
+      action: t("action.view"),
+      href: "/service",
+    },
+    low.length > 0 && {
+      icon: <IconLayers size={20} />,
+      tone: outOfStock > 0 ? ("danger" as const) : ("warn" as const),
+      n: low.length,
+      label: t("home.toReorder"),
+      names: some(low.map((r) => itemName(r.item))),
+      detail: outOfStock > 0 ? t("home.outOfStock", { n: outOfStock }) : t("home.belowMin"),
+      action: allowed("purchasing", "edit") ? t("home.order") : t("action.view"),
+      href: "/inventory?low=1",
+    },
+    drafts.length > 0 &&
+      showMoney && {
+        icon: <IconDocument size={20} />,
+        tone: "info" as const,
+        n: drafts.length,
+        label: t("home.draftInvoices"),
+        names: some(drafts.map((i) => customerName(i.customerId))),
+        detail: t("home.draftWhy"),
+        value: money(drafts.reduce((s, i) => s + invoiceTotalBase(i), 0)),
+        action: t("home.review"),
+        href: "/invoices?status=draft",
+      },
+    pendingPOs.length > 0 &&
+      allowed("purchasing", "view") && {
+        icon: <IconCart size={20} />,
+        tone: "info" as const,
+        n: pendingPOs.length,
+        label: t("dash.pendingPurchases"),
+        names: some(pendingPOs.map((p) => db.suppliers.find((x) => x.id === p.supplierId)?.name ?? "—")),
+        detail: t("home.oldestOrdered", counted("day", oldestDays(pendingPOs.map((p) => p.date)))),
+        value: seesCost(member.role) ? money(pendingPOs.reduce((s, p) => s + purchaseTotalBase(p), 0)) : undefined,
+        action: t("action.view"),
+        href: "/purchases",
+      },
+  ].filter((x) => x !== false);
 
-  const tiles =
-    role === "accounting"
-      ? [
-          overdueTile,
-          <KpiTile
-            key="recv"
-            label={t("dash.receivables")}
-            value={compact(receivables)}
-            icon={IconDocument}
-            href="/accounting"
-            tone="accent"
-          />,
-          <KpiTile
-            key="cash"
-            label={t("page.accounting.cashIn")}
-            value={compact(collected)}
-            icon={IconCoins}
-            href="/accounting"
-            tone="success"
-            meta={t("report.thisMonth")}
-          />,
-          purchasesTile,
-        ]
-      : role === "service"
-        ? [
-            jobsTile,
-            <KpiTile
-              key="await"
-              label={t("service.awaiting_parts")}
-              value={count(awaitingParts)}
-              icon={IconLayers}
-              href="/service"
-              tone={awaitingParts > 0 ? "warn" : "success"}
-              chip={awaitingParts > 0 ? t("dash.tileWatch") : t("dash.tileGood")}
-            />,
-            lowStockTile,
-            <KpiTile
-              key="done"
-              label={t("service.delivered")}
-              value={count(deliveredThisMonth)}
-              icon={IconCheck}
-              href="/service"
-              tone="success"
-              meta={t("report.thisMonth")}
-            />,
-          ]
-        : [overdueTile, lowStockTile, jobsTile, purchasesTile];
+  const actions = [
+    allowed("invoices", "limited") && {
+      href: "/invoices/new",
+      label: t("home.invoice"),
+      icon: <IconDocument size={20} />,
+    },
+    allowed("finance", "edit") && {
+      href: "/accounting/expenses?new=expense",
+      label: t("home.expense"),
+      icon: <IconReceipt size={20} />,
+    },
+    canWork && {
+      href: "/service?new=job",
+      label: t("home.job"),
+      icon: <IconWrench size={20} />,
+    },
+    allowed("purchasing", "edit") &&
+      !canWork && {
+        href: "/purchases/new",
+        label: t("dash.newPurchase"),
+        icon: <IconCart size={20} />,
+      },
+    { href: "/inventory", label: t("nav.stock"), icon: <IconLayers size={20} /> },
+    { href: "/customers", label: t("nav.customers"), icon: <IconUsers size={20} /> },
+  ]
+    .filter((x) => x !== false)
+    .slice(0, 4);
 
-  const overdueList = (
-    <AttentionCard
-      key="overdue"
-      title={t("dash.overdueInvoices")}
-      count={overdue.length}
-      href="/accounting"
-      viewAllLabel={t("dash.viewAll")}
-      emptyTitle={t("empty.none")}
-    >
-      {overdue.slice(0, 5).map((inv) => (
-        <AttentionRow
-          key={inv.id}
-          href={"/invoices/" + inv.id}
-          title={customerName(inv.customerId)}
-          subtitle={inv.number + " · " + t("dash.daysLate", counted("day", daysOverdue(inv.dueDate)))}
-          value={money(invoiceOutstanding(inv, db.payments))}
-          valueTone="danger"
-        />
-      ))}
-    </AttentionCard>
-  );
-
-  const lowList = (
-    <AttentionCard
-      key="low"
-      title={t("dash.belowMinimum")}
-      count={low.length}
-      href="/inventory"
-      viewAllLabel={t("dash.viewAll")}
-      emptyTitle={t("empty.none")}
-    >
-      {low.slice(0, 5).map((row) => (
-        <AttentionRow
-          key={row.item.id}
-          href="/inventory"
-          title={itemName(row.item)}
-          subtitle={row.item.sku}
-          value={count(row.qty)}
-          valueTone={row.health === "out" ? "danger" : "warn"}
-        />
-      ))}
-    </AttentionCard>
-  );
-
-  const jobsList = (
-    <AttentionCard
-      key="jobs"
-      title={t("dash.openJobs")}
-      count={jobs.length}
-      href="/service"
-      viewAllLabel={t("dash.viewAll")}
-      emptyTitle={t("empty.none")}
-    >
-      {jobs.slice(0, 5).map((job) => (
-        <AttentionRow
-          key={job.id}
-          href={"/service/" + job.id}
-          title={job.machineLabel || customerName(job.customerId)}
-          status={t(serviceKey(job.status))}
-          statusTone={SERVICE_TONE[job.status]}
-        />
-      ))}
-    </AttentionCard>
-  );
-
-  const purchasesList = (
-    <AttentionCard
-      key="po"
-      title={t("dash.pendingPurchases")}
-      count={pendingPOs.length}
-      href="/purchases"
-      viewAllLabel={t("dash.viewAll")}
-      emptyTitle={t("empty.none")}
-    >
-      {pendingPOs.slice(0, 5).map((po) => (
-        <AttentionRow
-          key={po.id}
-          href={"/purchases/" + po.id}
-          title={db.suppliers.find((s) => s.id === po.supplierId)?.name ?? "—"}
-          value={money(purchaseTotalBase(po))}
-        />
-      ))}
-    </AttentionCard>
-  );
-
-  const lists =
-    role === "accounting"
-      ? [
-          { node: overdueList, empty: overdue.length === 0 },
-          { node: purchasesList, empty: pendingPOs.length === 0 },
-        ]
-      : role === "service"
-        ? [
-            { node: jobsList, empty: jobs.length === 0 },
-            { node: lowList, empty: low.length === 0 },
-          ]
-        : [
-            { node: overdueList, empty: overdue.length === 0 },
-            { node: lowList, empty: low.length === 0 },
-            { node: jobsList, empty: jobs.length === 0 },
-          ];
-
-  const nothingWaiting = lists.every((l) => l.empty);
-  const listCols = lists.length === 2 ? "lg:grid-cols-2" : "lg:grid-cols-3";
+  const card =
+    "border border-line rounded-lg p-3.5 lg:p-4 lg:flex lg:items-center lg:justify-between lg:gap-8";
+  const cardActions = "flex gap-2 mt-3.5 [&>*]:flex-1 lg:mt-0 lg:shrink-0 lg:[&>*]:flex-none";
 
   return (
     <>
-      <PageHeader
-        title={t("dash.title")}
-        subtitle={formatDateLong(now, locale)}
-        actions={
-          <>
-            {role === "service" || !allowed("invoices", "limited") ? (
-              allowed("service", "edit") && (
-                <LinkButton href="/service" variant="primary">
-                  <IconPlus />
-                  {t("dash.newJob")}
-                </LinkButton>
-              )
-            ) : (
-              <LinkButton href="/invoices/new" variant="primary">
-                <IconPlus />
-                {t("dash.newInvoice")}
-              </LinkButton>
-            )}
-            {/* cn() is a plain join, so a `hidden` utility on LinkButton would
-                lose to the `inline-flex` in its base class. Wrap instead. */}
-            <span className="hidden sm:flex items-center gap-2">
-              {role === "accounting" && allowed("finance", "edit") && (
-                <LinkButton href="/accounting">{t("page.accounting.newPayment")}</LinkButton>
-              )}
-              {role !== "accounting" && allowed("purchasing", "edit") && (
-                <LinkButton href="/purchases/new">{t("dash.newPurchase")}</LinkButton>
-              )}
-              {role === "owner" && allowed("service", "edit") && (
-                <LinkButton href="/service">{t("dash.newJob")}</LinkButton>
-              )}
-            </span>
-          </>
-        }
-      />
+      {greeting}
 
-      {denied && (
-        <p role="status" className="text-xs text-warn bg-warn-soft border border-warn-line rounded-sm px-4 py-3 mb-6">
-          {t("auth.denied")}
-        </p>
-      )}
-
-      {member.role === "owner" && <SetupChecklist db={db} t={t} />}
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">{tiles}</div>
-
-      <h2 className="text-sm font-semibold mb-4">{t("dash.needsAttention")}</h2>
-
-      {nothingWaiting ? (
-        <Card className="mb-8">
-          <EmptyState title={t("dash.allClear")} hint={t("dash.allClearHint")} />
-        </Card>
-      ) : (
-        <div className={"grid grid-cols-1 gap-4 mb-8 " + listCols}>{lists.map((l) => l.node)}</div>
-      )}
-
-      {showMoney ? (
-        <>
-          <h2 className="text-sm font-semibold mb-4">{t("dash.performance")}</h2>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-            <KpiTile
-              label={t("dash.salesThisMonth")}
-              value={compact(monthSales)}
-              delta={monthSales > 0 ? delta : undefined}
-              meta={
-                monthSales > 0 && delta !== undefined
-                  ? t("dash.vsSamePeriod")
-                  : t("dash.fromInvoices", counted("invoice", monthInvoices.length))
-              }
-              href="/invoices"
-            />
-            <KpiTile
-              label={t("dash.collectedThisMonth")}
-              value={compact(collected)}
-              href="/accounting"
-            />
-            <KpiTile
-              label={t("dash.receivables")}
-              value={compact(receivables)}
-              href="/accounting"
-            />
-            {seesCost(member.role) && (
-              <KpiTile
-                label={t("dash.stockValue")}
-                value={compact(stockTotal)}
-                meta={t("dash.atStandardCost")}
-                href="/inventory"
-              />
-            )}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_330px] gap-x-10 gap-y-6 items-start">
+        <div className="min-w-0 flex flex-col gap-6">
+          <div className="grid grid-cols-4 gap-1 lg:flex lg:flex-wrap lg:gap-2">
+            {actions.map((a) => (
+              <QuickAction key={a.href} {...a} />
+            ))}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <DashCard
-              className="lg:col-span-2"
-              title={t("dash.salesTrend")}
-              action={
-                <PeriodToggle
-                  param="period"
-                  value={trendMonths === 6 ? "6" : "12"}
-                  ariaLabel={t("dash.salesTrend")}
-                  options={[
-                    { value: "6", label: t("dash.months6") },
-                    { value: "12", label: t("dash.months12") },
-                  ]}
-                />
-              }
-            >
-              {/* The card leads with the figure the shape is made of. */}
-              <div className="flex items-baseline gap-2 mb-6">
-                <Num className="text-2xl font-bold tracking-tight leading-none">
-                  {compact(yearTotal)}
-                </Num>
-                <span className="text-2xs text-muted">{t("dash.periodTotal")}</span>
+          {lateInvoice && (
+            <section className={card} aria-label={t("home.mostImportant")}>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-2xs text-muted">
+                  <Badge tone="danger">{t("dash.daysLate", counted("day", oldestOverdue))}</Badge>
+                  {t("home.mostImportant")}
+                </div>
+                <h2 className="mt-2 text-xl font-semibold text-balance">
+                  <bdi>{customerName(lateInvoice.customerId)}</bdi>{" "}
+                  {t("home.owes")} <Num>{money(invoiceOutstanding(lateInvoice, db.payments))}</Num>
+                </h2>
+                <p className="text-2xs text-muted mt-0.5">
+                  {t("home.invoice")} <Num>{lateInvoice.number}</Num>
+                </p>
               </div>
-              <TrendBars
-                points={trend.map((p) => ({
-                  label: formatMonth(p.month, locale),
-                  tick: formatMonthTick(p.month, locale),
-                  value: p.sales,
-                  meta: t("dash.fromInvoices", counted("invoice", p.count)),
-                  highlight: p.month === thisMonth || (p.sales === peakSales && p.sales > 0),
-                }))}
-                currency={baseCurrency}
-                locale={locale}
-              />
-            </DashCard>
+              <div className={cardActions}>
+                {allowed("finance", "edit") && (
+                  <LinkButton href={`/invoices/${lateInvoice.id}?new=payment`} variant="primary">
+                    {t("action.recordPayment")}
+                  </LinkButton>
+                )}
+                <LinkButton href={"/invoices/" + lateInvoice.id}>{t("home.openInvoice")}</LinkButton>
+              </div>
+            </section>
+          )}
 
-            <DashCard title={t("dash.topItems")}>
-              {top.length === 0 ? (
-                <EmptyState compact title={t("empty.invoices")} />
+          {leadJob && (
+            <section className={card} aria-label={t("home.mostImportant")}>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-2xs text-muted">
+                  <Badge tone={SERVICE_TONE[leadJob.status]}>{t(serviceKey(leadJob.status))}</Badge>
+                  {leadJob.date >= now ? t("service.today") : t("service.daysOpen", counted("day", daysBetween(leadJob.date, now)))}
+                </div>
+                <h2 className="mt-2 text-xl font-semibold text-balance">
+                  {leadJob.machineLabel || leadJob.reportedFault || customerName(leadJob.customerId)}
+                </h2>
+                <p className="text-2xs text-muted mt-0.5">
+                  <bdi>{customerName(leadJob.customerId)}</bdi>
+                </p>
+                {leadJob.machineLabel && leadJob.reportedFault && <p className="text-xs mt-2">{leadJob.reportedFault}</p>}
+              </div>
+              <div className={cardActions}>
+                <LinkButton href={"/service/" + leadJob.id} variant="primary">
+                  {t("home.openJob")}
+                </LinkButton>
+              </div>
+            </section>
+          )}
+
+          <div className="flex flex-col gap-6">
+            <HomeSection title={t("home.waiting")}>
+              {waiting.length === 0 ? (
+                <EmptyState compact title={t("dash.allClear")} hint={t("dash.allClearHint")} />
               ) : (
-                <RankedList
-                  points={top.map((r) => ({
-                    label: r.item ? itemName(r.item) : "—",
-                    value: r.revenue,
-                  }))}
+                <ul>
+                  {waiting.map((w) => (
+                    <WaitingRow key={w.label} {...w} />
+                  ))}
+                </ul>
+              )}
+            </HomeSection>
+
+            {showMoney && (
+              <HomeSection
+                title={t("dash.salesTrend")}
+                action={
+                  <PeriodToggle
+                    param="period"
+                    value={trendMonths === 6 ? "6" : "12"}
+                    ariaLabel={t("dash.salesTrend")}
+                    options={[
+                      { value: "6", label: t("dash.months6") },
+                      { value: "12", label: t("dash.months12") },
+                    ]}
+                  />
+                }
+              >
+                <div className="pt-6">
+                  <TrendBars
+                    points={trend.map((p) => ({
+                      label: formatMonth(p.month, locale),
+                      tick: formatMonthTick(p.month, locale),
+                      value: p.sales,
+                      meta: t("dash.fromInvoices", counted("invoice", p.count)),
+                      highlight: p.month === thisMonth,
+                    }))}
+                    currency={baseCurrency}
+                    locale={locale}
+                  />
+                </div>
+              </HomeSection>
+            )}
+          </div>
+        </div>
+
+        <div className="min-w-0 flex flex-col gap-6">
+          {showMoney && (
+            <>
+              <section aria-label={t("home.thisMonth")} className="border border-line rounded-lg p-3.5 lg:p-4">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h2 className="text-sm font-semibold">{formatMonth(thisMonth, locale)}</h2>
+                  {allowed("finance", "view") && (
+                    <Link href="/accounting" className="text-2xs text-muted hover:text-ink">
+                      {t("nav.accounting")}
+                    </Link>
+                  )}
+                </div>
+                <p className="text-2xs text-muted mt-4">{t("nav.sales")}</p>
+                <Num className="block text-lg leading-tight font-bold tracking-tight [html[dir=rtl]_&]:text-right">
+                  {money(monthSales)}
+                </Num>
+                {delta !== undefined && (
+                  <p className="text-2xs mt-1 mb-5">
+                    <span className={cn("font-semibold", delta < 0 ? "text-danger" : "text-success")}>
+                      {t(delta < 0 ? "home.behind" : "home.ahead", { p: count(Math.abs(delta)) })}
+                    </span>{" "}
+                    <span className="text-muted">{t("home.samePeriod")}</span>
+                  </p>
+                )}
+                <MonthRace
+                  current={running(thisMonth, dayOfMonth)}
+                  previous={running(prevMonth, daysIn(prevMonth))}
                   currency={baseCurrency}
                   locale={locale}
+                  labels={{
+                    current: formatMonth(thisMonth, locale),
+                    previous: formatMonth(prevMonth, locale),
+                    day: t("home.upToDay", { n: "{n}" }),
+                  }}
                 />
+                <div className="mt-4 hairline-t [&>*:last-child]:border-b-0 -mb-2">
+                  <FigureRow label={t("home.collected")} value={money(collected)} />
+                  <FigureRow label={t("home.owedByCustomers")} value={money(receivables)} />
+                  {seesCost(member.role) && (
+                    <FigureRow
+                      label={t("dash.stockValue")}
+                      value={money(stockValue(db.items, index))}
+                      meta={t("dash.atStandardCost")}
+                    />
+                  )}
+                </div>
+              </section>
+              {top.length > 0 && (
+                <HomeSection title={t("dash.topItems")}>
+                  <div className="pt-3">
+                    <RankedList
+                      points={top.map((r) => ({
+                        label: r.item ? itemName(r.item) : "—",
+                        value: r.revenue,
+                      }))}
+                      currency={baseCurrency}
+                      locale={locale}
+                    />
+                  </div>
+                </HomeSection>
               )}
-            </DashCard>
-          </div>
-        </>
-      ) : (
-        /* Service gets the stock picture where the money picture would be. */
-        <>
-          <h2 className="text-sm font-semibold mb-4">{t("dash.performance")}</h2>
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-            {seesCost(member.role) && (
-              <KpiTile
-                label={t("dash.stockValue")}
-                value={compact(stockTotal)}
-                meta={t("dash.atStandardCost")}
-              />
-            )}
-            <KpiTile label={t("dash.pendingPurchases")} value={count(pendingPOs.length)} />
-            <KpiTile label={t("service.delivered")} value={count(deliveredThisMonth)} />
-          </div>
-        </>
-      )}
+            </>
+          )}
+        </div>
+      </div>
     </>
   );
 }

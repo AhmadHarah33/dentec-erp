@@ -6,9 +6,9 @@ import type { CurrencyCode, Item, StockMove, Warehouse } from "@/lib/data/types"
 import { useT } from "@/lib/i18n/context";
 import { localName, MOVE_TONE, MOVE_TYPES, moveKey } from "@/lib/labels";
 import { formatMoney, formatNumber } from "@/lib/money";
-import { formatDate } from "@/lib/dates";
+import { formatDate, formatDateShort } from "@/lib/dates";
 import { PageHeader } from "@/components/ui/page";
-import { Badge, Input, Num, Select } from "@/components/ui/primitives";
+import { Badge, Num, Select } from "@/components/ui/primitives";
 import { DataTable, type Column } from "@/components/ui/table";
 import { PageTabs } from "@/components/ui/tabs";
 import { STOCK_TABS } from "@/lib/tabs";
@@ -69,36 +69,30 @@ export function MovesClient({
 
   const columns: Column<StockMove>[] = [
     {
-      key: "date",
-      header: t("label.date"),
-      width: "110px",
-      sort: (r) => r.date + r.createdAt,
-      search: (r) => r.date,
-      render: (r) => <Num className="text-muted text-2xs">{formatDate(r.date, locale)}</Num>,
-    },
-    {
       key: "item",
       header: t("label.name"),
       sort: (r) => itemById.get(r.itemId)?.nameAr ?? "",
       search: (r) => {
         const item = itemById.get(r.itemId);
-        return `${item?.nameAr ?? ""} ${item?.nameTr ?? ""} ${item?.sku ?? ""} ${r.note}`;
+        return `${r.date} ${item?.nameAr ?? ""} ${item?.nameTr ?? ""} ${item?.sku ?? ""} ${r.note}`;
       },
-      render: (r) => {
-        const item = itemById.get(r.itemId);
-        return (
-          <span>
-            {localName(item, locale)}
-            <span className="ms-2"><Num className="text-2xs text-faint">{item?.sku}</Num></span>
-          </span>
-        );
-      },
+      render: (r) => localName(itemById.get(r.itemId), locale),
+    },
+    {
+      key: "date",
+      header: t("label.date"),
+      width: "110px",
+      phone: "meta",
+      sort: (r) => r.date + r.createdAt,
+      excel: (r) => r.date,
+      phoneRender: (r) => <Num>{formatDateShort(r.date, locale)}</Num>,
+      render: (r) => <Num className="text-muted text-2xs">{formatDate(r.date, locale)}</Num>,
     },
     {
       key: "warehouse",
       header: t("label.warehouse"),
-      width: "140px",
-      secondary: true,
+      width: "150px",
+      phone: "meta",
       sort: (r) => warehouseById.get(r.warehouseId)?.nameAr ?? "",
       render: (r) => (
         <span className="text-muted text-2xs">
@@ -109,9 +103,11 @@ export function MovesClient({
     {
       key: "type",
       header: t("label.type"),
-      width: "110px",
-      secondary: true,
+      width: "120px",
+      phone: "tag",
       sort: (r) => r.type,
+      excel: (r) => t(moveKey(r.type)),
+      phoneRender: (r) => <span className="text-2xs text-muted">{t(moveKey(r.type))}</span>,
       render: (r) => <Badge tone={MOVE_TONE[r.type]}>{t(moveKey(r.type))}</Badge>,
     },
     {
@@ -119,9 +115,10 @@ export function MovesClient({
       header: t("label.quantity"),
       align: "end",
       width: "90px",
+      phone: "value",
       sort: (r) => r.qtyDelta,
       render: (r) => (
-        <Num className={r.qtyDelta > 0 ? "text-accent font-medium" : "text-ink font-medium"}>
+        <Num className={r.qtyDelta > 0 ? "text-success font-semibold" : "font-semibold"}>
           {r.qtyDelta > 0 ? "+" : ""}
           {formatNumber(r.qtyDelta, locale)}
         </Num>
@@ -160,13 +157,26 @@ export function MovesClient({
 
   return (
     <>
-      <PageHeader title={t("page.moves.title")} subtitle={t("page.moves.subtitle")} />
+      <PageHeader
+        title={t("page.moves.title")}
+        subtitle={
+          <>
+            {t("lead.netUnits")}{" "}
+            <Num className="font-semibold text-ink">
+              {netUnits > 0 ? "+" : ""}
+              {formatNumber(netUnits, locale)}
+            </Num>
+          </>
+        }
+      />
       <PageTabs tabs={STOCK_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
 
       <DataTable
+        exportName={t("tab.moves")}
         rows={rows}
         columns={showCost ? columns : columns.filter((c) => c.key !== "cost")}
         rowKey={(r) => r.id}
+        filtersActive={Boolean(type || warehouse || from || to)}
         pageSize={40}
         emptyTitle={t("empty.moves")}
         filters={
@@ -212,21 +222,6 @@ export function MovesClient({
               clearable
             />
           </>
-        }
-        footer={
-          <tr>
-            <td colSpan={4} className="h-10 px-3 text-2xs text-muted">
-              {t("label.net")}
-            </td>
-            <td className="h-10 px-3 text-end">
-              <Num className="font-medium">
-                {netUnits > 0 ? "+" : ""}
-                {formatNumber(netUnits, locale)}
-              </Num>
-            </td>
-            <td className="hidden md:table-cell" />
-            <td className="hidden md:table-cell" />
-          </tr>
         }
       />
     </>

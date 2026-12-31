@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { snapshot } from "@/lib/data/repository";
 import { getI18n } from "@/lib/i18n/server";
+import { withNames } from "@/lib/i18n";
+import { stageNames } from "@/lib/job-template";
 import {
   customerBalance,
-  invoiceOutstanding,
   invoiceTotalBase,
   isLive,
   paymentBase,
@@ -12,13 +12,18 @@ import {
 import { formatMoney } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
 import { INVOICE_TONE, SERVICE_TONE, invoiceKey, serviceKey } from "@/lib/labels";
-import { PageHeader, StatTile, DetailRow, EmptyState } from "@/components/ui/page";
-import { Badge, Card, CardHeader, Num, LinkButton } from "@/components/ui/primitives";
-import { IconCoins, IconChart, IconCheck, IconDocument } from "@/components/ui/icons";
+import { PageHeader, DetailRow, EmptyState } from "@/components/ui/page";
+import { Badge, Card, CardHeader, Num } from "@/components/ui/primitives";
 import type { MessageKey } from "@/lib/i18n";
 import { requireAccess } from "@/lib/auth/server";
-import { can } from "@/lib/permissions";
+import { can, opensDocument } from "@/lib/permissions";
 import { RecordHistory } from "@/components/app/record-history";
+import { PartyActions } from "@/components/app/party-actions";
+import { LedgerCard } from "@/components/app/ledger-card";
+import { RecordRows } from "@/components/app/record-rows";
+import { Figures, type Figure } from "@/components/app/figures";
+import { buildStatement } from "@/lib/statement";
+import { customerForms } from "@/lib/money-forms";
 import { StatementCard } from "@/components/app/statement-card";
 import { warrantyState } from "@/lib/warranty";
 import { today } from "@/lib/dates";
@@ -31,8 +36,9 @@ export default async function CustomerPage({
 }) {
   const member = await requireAccess("customers", "view");
   const { id } = await params;
-  const { locale, t } = await getI18n();
+  const { locale, t: words } = await getI18n();
   const db = await snapshot();
+  const t = withNames(words, stageNames(db.settings.jobCard));
 
   const customer = db.customers.find((c) => c.id === id);
   if (!customer) notFound();
@@ -41,8 +47,9 @@ export default async function CustomerPage({
   const money = (n: number) => formatMoney(n, currency, locale);
 
   const invoices = db.salesInvoices
-    .filter((i) => i.customerId === id)
+    .filter((i) => i.customerId === id && opensDocument({ id: member.user.id, role: member.role }, i))
     .sort((a, b) => (a.date < b.date ? 1 : -1));
+  const drafts = invoices.filter((i) => i.status === "draft");
   const jobs = db.serviceJobs
     .filter((j) => j.customerId === id)
     .sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -66,152 +73,127 @@ export default async function CustomerPage({
   // The page is for everyone who may see customers; the money on it follows
   // the areas it comes from. A technician sees the company and its machines,
   // not what it owes.
-  const seeInvoices = can(member.role, "invoices", "view");
+  const seeInvoices = can(member.role, "invoices", "own");
   const seeMoney = can(member.role, "finance", "view");
+
+  const shown = seeMoney ? drafts : invoices;
 
   const balance = customerBalance(id, db.salesInvoices, db.payments);
   const billed = invoices.filter(isLive).reduce((s, i) => s + invoiceTotalBase(i), 0);
   const received = payments.reduce((s, p) => s + paymentBase(p), 0);
   const overLimit = customer.creditLimit > 0 && balance > customer.creditLimit;
 
+  const figures: Figure[] = [
+    ...(seeMoney
+      ? [
+          {
+            label: t("ledger.owesUs"),
+            value: money(balance),
+            tone: balance > 0.005 ? ("bad" as const) : undefined,
+            note:
+              customer.creditLimit > 0 ? (
+                <span className={overLimit ? "text-danger" : undefined}>
+                  {t("label.creditLimit")} <Num>{money(customer.creditLimit)}</Num>
+                </span>
+              ) : undefined,
+          },
+        ]
+      : []),
+    ...(can(member.role, "invoices", "view") ? [{ label: t("ledger.soldAll"), value: money(billed) }] : []),
+    ...(seeMoney ? [{ label: t("ledger.paidAll"), value: money(received) }] : []),
+  ];
+
   return (
     <>
       <PageHeader
         title={customer.name}
+        back={{ href: "/customers", label: t("nav.customers") }}
         subtitle={`${customer.code} · ${t(`kind.${customer.kind}` as MessageKey)}`}
         actions={
-          <>
-            <LinkButton href="/customers">{t("action.back")}</LinkButton>
-            {can(member.role, "invoices", "limited") && (
-              <LinkButton href={`/invoices/new?customer=${customer.id}`} variant="primary">
-                {t("page.invoices.new")}
-              </LinkButton>
-            )}
-          </>
+          <PartyActions which="customers" id={customer.id} forms={customerForms(db, member.role, customer.id)} />
         }
       />
 
-      {(seeInvoices || seeMoney) && (
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-        {seeMoney && (
-        <StatTile
-          label={t("label.balance")}
-          value={money(balance)}
-          icon={IconCoins}
-          tone={overLimit ? "danger" : balance > 0.005 ? "accent" : "success"}
-          chip={overLimit ? t("dash.tileBad") : undefined}
-          meta={
-            customer.creditLimit > 0
-              ? `${t("label.creditLimit")} ${money(customer.creditLimit)}`
-              : undefined
-          }
-        />
-        )}
-        {seeInvoices && <StatTile label={t("report.revenue")} value={money(billed)} icon={IconChart} />}
-        {seeMoney && (
-        <StatTile
-          label={t("label.paid")}
-          value={money(received)}
-          icon={IconCheck}
-          tone="success"
-        />
-        )}
-        {seeInvoices && (
-        <StatTile
-          label={t("nav.invoices")}
-          value={String(invoices.length)}
-          icon={IconDocument}
-        />
-        )}
-      </div>
-      )}
+      {figures.length > 0 && <Figures items={figures} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card className="lg:col-span-1 h-fit">
+        {/* On a phone the statement maker goes last: the account itself comes first. */}
+        <div className="contents lg:grid gap-4 h-fit lg:order-last">
+        {seeMoney && (
+          <div className="max-lg:order-last min-w-0">
+            <StatementCard customerId={customer.id} />
+          </div>
+        )}
+        <Card>
           <CardHeader title={t("label.company")} />
-          <div className="px-3 py-1 divide-y divide-line">
+          <div className="px-4 pb-1 divide-y divide-line">
+            {customer.contactPerson && (
             <DetailRow label={t("label.contactPerson")}>
-              {customer.contactPerson || "—"}
+              {customer.contactPerson}
             </DetailRow>
+            )}
+            {customer.phone && (
             <DetailRow label={t("label.phone")}>
-              <Num>{customer.phone || "—"}</Num>
+              <Num>{customer.phone}</Num>
             </DetailRow>
+            )}
+            {customer.email && (
             <DetailRow label={t("label.email")}>
-              <span dir="ltr">{customer.email || "—"}</span>
+              <span dir="ltr">{customer.email}</span>
             </DetailRow>
-            <DetailRow label={t("label.city")}>{customer.city || "—"}</DetailRow>
-            <DetailRow label={t("label.address")}>{customer.address || "—"}</DetailRow>
+            )}
+            {customer.city && (
+            <DetailRow label={t("label.city")}>{customer.city}</DetailRow>
+            )}
+            {customer.address && (
+            <DetailRow label={t("label.address")}>{customer.address}</DetailRow>
+            )}
+            {customer.taxNumber && (
             <DetailRow label={t("label.taxNumber")}>
-              <Num>{customer.taxNumber || "—"}</Num>
+              <Num>{customer.taxNumber}</Num>
             </DetailRow>
+            )}
             <DetailRow label={t("label.status")}>
-              <Badge tone={customer.active ? "accent" : "muted"}>
+              <Badge tone={customer.active ? "success" : "muted"}>
                 {t(customer.active ? "label.active" : "label.inactive")}
               </Badge>
             </DetailRow>
           </div>
           {customer.notes && (
-            <div className="px-3 py-2 hairline-t">
+            <div className="px-4 py-2 hairline-t">
               <p className="text-2xs text-muted leading-relaxed">{customer.notes}</p>
             </div>
           )}
         </Card>
+        </div>
 
         <div className="lg:col-span-2 min-w-0 flex flex-col gap-4">
-          {seeInvoices && (
+          {seeMoney && (
+            <LedgerCard
+              statement={buildStatement(db, customer.id, null, "9999-12-31")}
+              which="customers"
+              base={currency}
+              locale={locale}
+            />
+          )}
+
+          {/* The account above already lists them, except the drafts. */}
+          {seeInvoices && (!seeMoney || drafts.length > 0) && (
           <Card>
-            <CardHeader title={t("nav.invoices")} meta={String(invoices.length)} />
-            {invoices.length === 0 ? (
+            <CardHeader title={t(seeMoney ? "ledger.drafts" : "nav.invoices")} />
+            {shown.length === 0 ? (
               <EmptyState compact title={t("empty.invoices")} />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="hairline-b bg-sunken/60 text-2xs text-muted">
-                      <th className="h-10 px-3 text-start font-medium">{t("label.number")}</th>
-                      <th className="h-10 px-3 text-start font-medium">{t("label.date")}</th>
-                      <th className="h-10 px-3 text-start font-medium">{t("label.status")}</th>
-                      <th className="h-10 px-3 text-end font-medium">{t("label.total")}</th>
-                      {seeMoney && <th className="h-10 px-3 text-end font-medium">{t("label.balance")}</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {invoices.slice(0, 20).map((inv) => (
-                      <tr key={inv.id} className="hairline-b last:border-b-0">
-                        <td className="h-10 px-3">
-                          <Link href={`/invoices/${inv.id}`} className="num hover:text-accent">
-                            {inv.number}
-                          </Link>
-                        </td>
-                        <td className="h-10 px-3 text-muted">
-                          <Num className="text-2xs">{formatDate(inv.date, locale)}</Num>
-                        </td>
-                        <td className="h-10 px-3">
-                          <Badge tone={INVOICE_TONE[inv.status]}>
-                            {t(invoiceKey(inv.status))}
-                          </Badge>
-                        </td>
-                        <td className="h-10 px-3 text-end">
-                          <Num>{money(invoiceTotalBase(inv))}</Num>
-                        </td>
-                        {seeMoney && (
-                        <td className="h-10 px-3 text-end">
-                          <Num
-                            className={
-                              invoiceOutstanding(inv, db.payments) > 0.005
-                                ? "text-danger font-medium"
-                                : "text-faint"
-                            }
-                          >
-                            {money(invoiceOutstanding(inv, db.payments))}
-                          </Num>
-                        </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <RecordRows
+                rows={shown.slice(0, 20).map((inv) => ({
+                  id: inv.id,
+                  href: `/invoices/${inv.id}`,
+                  number: inv.number,
+                  date: formatDate(inv.date, locale),
+                  badge: <Badge tone={INVOICE_TONE[inv.status]}>{t(invoiceKey(inv.status))}</Badge>,
+                  value: money(invoiceTotalBase(inv)),
+                }))}
+              />
             )}
           </Card>
           )}
@@ -221,62 +203,23 @@ export default async function CustomerPage({
             {jobs.length === 0 ? (
               <EmptyState compact title={t("empty.service")} />
             ) : (
-              <table className="w-full text-xs">
-                <tbody>
-                  {jobs.slice(0, 10).map((job) => (
-                    <tr key={job.id} className="hairline-b last:border-b-0">
-                      <td className="h-10 px-3 w-28">
-                        <Link href={`/service/${job.id}`} className="num hover:text-accent">
-                          {job.number}
-                        </Link>
-                      </td>
-                      <td className="h-10 px-3 truncate max-w-0">{job.machineLabel || "—"}</td>
-                      <td className="h-10 px-3 text-muted w-24">
-                        <Num className="text-2xs">{formatDate(job.date, locale)}</Num>
-                      </td>
-                      <td className="h-10 px-3 text-end w-32">
-                        <Badge tone={SERVICE_TONE[job.status]}>{t(serviceKey(job.status))}</Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <RecordRows
+                rows={jobs.slice(0, 10).map((job) => ({
+                  id: job.id,
+                  href: `/service/${job.id}`,
+                  number: job.number,
+                  date: formatDate(job.date, locale),
+                  note: job.machineLabel || undefined,
+                  badge: <Badge tone={SERVICE_TONE[job.status]}>{t(serviceKey(job.status))}</Badge>,
+                }))}
+              />
             )}
           </Card>
 
-          {seeMoney && (
-          <Card>
-            <CardHeader title={t("page.accounting.payments")} meta={String(payments.length)} />
-            {payments.length === 0 ? (
-              <EmptyState compact title={t("empty.payments")} />
-            ) : (
-              <table className="w-full text-xs">
-                <tbody>
-                  {payments.slice(0, 10).map((p) => (
-                    <tr key={p.id} className="hairline-b last:border-b-0">
-                      <td className="h-10 px-3 text-muted w-24">
-                        <Num className="text-2xs">{formatDate(p.date, locale)}</Num>
-                      </td>
-                      <td className="h-10 px-3">
-                        {t(`method.${p.method}` as MessageKey)}
-                        {p.reference && (
-                          <span className="ms-2"><Num className="text-2xs text-faint">{p.reference}</Num></span>
-                        )}
-                      </td>
-                      <td className="h-10 px-3 text-end w-32">
-                        <Num className="text-accent font-medium">{money(paymentBase(p))}</Num>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </Card>
-          )}
         </div>
       </div>
       {machines.length > 0 && (
-        <Card className="mb-4">
+        <Card className="my-4">
           <CardHeader title={t("serial.machines")} meta={String(machines.length)} />
           <div className="divide-y divide-line">
             {machines.map(({ unit, name, jobs: jobCount, invoiceNumber }) => {
@@ -303,8 +246,6 @@ export default async function CustomerPage({
           </div>
         </Card>
       )}
-
-      {can(member.role, "finance", "view") && <StatementCard customerId={customer.id} />}
 
       <RecordHistory collection="customers" id={id} area="customers" />
 

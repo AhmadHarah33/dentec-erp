@@ -1,4 +1,5 @@
 import type { ISODate } from "./data/types";
+import { intlTag } from "./intl";
 
 /**
  * Intl sprinkles bidi control marks (LRM / RLM / ALM) into Arabic date output.
@@ -12,8 +13,24 @@ function stripBidi(value: string): string {
   return value.replace(BIDI_MARKS, "");
 }
 
+/**
+ * The clock the company lives by. The server runs on UTC, where the day turns
+ * three hours late: a payment written at 1 a.m. would land on yesterday.
+ */
+export const ZONE = "Asia/Damascus";
+
 export function today(): ISODate {
-  return new Date().toISOString().slice(0, 10);
+  return dayOf(new Date());
+}
+
+/** The calendar day a moment falls on in Syria. */
+export function dayOf(at: Date | string): ISODate {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date(at));
+}
+
+/** The time of day in Syria, as 14:05. */
+export function timeOf(at: Date | string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, hour: "2-digit", minute: "2-digit" }).format(new Date(at));
 }
 
 export function nowISO(): string {
@@ -74,7 +91,7 @@ export function isInMonth(date: ISODate, monthStart: ISODate): boolean {
 export function formatDate(date: ISODate | null | undefined, locale = "ar"): string {
   if (!date) return "—";
   return stripBidi(
-    new Intl.DateTimeFormat(`${locale}-u-ca-gregory-nu-latn`, {
+    new Intl.DateTimeFormat(intlTag(locale), {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
@@ -82,10 +99,18 @@ export function formatDate(date: ISODate | null | undefined, locale = "ar"): str
   );
 }
 
+/** Day and month alone while the year is this one: the short date of a phone row. */
+export function formatDateShort(date: ISODate | null | undefined, locale = "ar"): string {
+  if (!date || date.slice(0, 4) !== today().slice(0, 4)) return formatDate(date, locale);
+  return stripBidi(
+    new Intl.DateTimeFormat(intlTag(locale), { month: "2-digit", day: "2-digit" }).format(new Date(date + "T00:00:00")),
+  );
+}
+
 /** "السبت، 3 أكتوبر 2026" — for a page subtitle, never a table cell. */
 export function formatDateLong(date: ISODate, locale = "ar"): string {
   return stripBidi(
-    new Intl.DateTimeFormat(`${locale}-u-ca-gregory-nu-latn`, {
+    new Intl.DateTimeFormat(intlTag(locale), {
       weekday: "long",
       year: "numeric",
       month: "long",
@@ -94,9 +119,14 @@ export function formatDateLong(date: ISODate, locale = "ar"): string {
   );
 }
 
+/** "أكتوبر" — where the year is already said beside it. */
+export function formatMonthName(date: ISODate, locale = "ar"): string {
+  return stripBidi(new Intl.DateTimeFormat(intlTag(locale), { month: "short" }).format(new Date(date + "T00:00:00")));
+}
+
 export function formatMonth(date: ISODate, locale = "ar"): string {
   return stripBidi(
-    new Intl.DateTimeFormat(`${locale}-u-ca-gregory-nu-latn`, {
+    new Intl.DateTimeFormat(intlTag(locale), {
       month: "short",
       year: "2-digit",
     }).format(new Date(date + "T00:00:00")),
@@ -110,7 +140,7 @@ export function formatMonth(date: ISODate, locale = "ar"): string {
  */
 export function formatMonthTick(date: ISODate, locale = "ar"): string {
   return stripBidi(
-    new Intl.DateTimeFormat(`${locale}-u-ca-gregory-nu-latn`, { month: "short" }).format(
+    new Intl.DateTimeFormat(intlTag(locale), { month: "short" }).format(
       new Date(date + "T00:00:00"),
     ),
   );
@@ -119,9 +149,10 @@ export function formatMonthTick(date: ISODate, locale = "ar"): string {
 export function formatDateTime(ts: string | null | undefined, locale = "ar"): string {
   if (!ts) return "—";
   return stripBidi(
-    new Intl.DateTimeFormat(`${locale}-u-ca-gregory-nu-latn`, {
+    new Intl.DateTimeFormat(intlTag(locale), {
       dateStyle: "short",
       timeStyle: "short",
+      timeZone: ZONE,
     }).format(new Date(ts)),
   );
 }

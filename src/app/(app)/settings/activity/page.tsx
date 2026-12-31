@@ -1,6 +1,8 @@
 import { getI18n } from "@/lib/i18n/server";
 import { requireAccess } from "@/lib/auth/server";
 import { AUDIT_PAGE, COLLECTION_AREA, listAudit } from "@/lib/audit";
+import { tell } from "@/lib/audit-words";
+import { snapshot } from "@/lib/data/repository";
 import { ActivityClient } from "./activity-client";
 
 export default async function ActivityPage({
@@ -9,7 +11,8 @@ export default async function ActivityPage({
   searchParams: Promise<{ collection?: string; before?: string }>;
 }) {
   await requireAccess("settings", "edit");
-  const { locale } = await getI18n();
+  const { locale, t } = await getI18n();
+  const db = await snapshot();
   const { collection, before } = await searchParams;
 
   const known = collection && collection in COLLECTION_AREA ? collection : undefined;
@@ -21,12 +24,11 @@ export default async function ActivityPage({
 
   return (
     <ActivityClient
-      rows={rows}
+      rows={rows.map((r) => tell(r, db, locale, t))}
       collections={Object.keys(COLLECTION_AREA)}
       collection={known ?? ""}
       olderCursor={olderCursor}
       firstPage={beforeId === undefined}
-      locale={locale}
     />
   );
 }

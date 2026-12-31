@@ -3,6 +3,7 @@
  * Kept in one place so "receivables" means the same number everywhere.
  */
 
+import { lineCosts } from "./costs";
 import type {
   Database,
   Expense,
@@ -56,6 +57,29 @@ export function paidForInvoice(payments: Payment[], invoiceId: ID): number {
 export function invoiceOutstanding(inv: SalesInvoice, payments: Payment[]): number {
   if (!isLive(inv)) return 0;
   return round2(Math.max(invoiceTotalBase(inv) - paidForInvoice(payments, inv.id), 0));
+}
+
+/**
+ * An invoice's total, paid and owed in its own currency, to stand beside its
+ * lines. The books stay in the main currency: whether anything is owed is
+ * decided there, so a rounded conversion never leaves a few cents open.
+ */
+export function invoiceOwnFigures(inv: SalesInvoice, payments: Payment[]) {
+  const total = computeTotals(inv.lines, inv.discountKind, inv.discountValue).total;
+  const owedBase = invoiceOutstanding(inv, payments);
+  if (owedBase <= 0.005) return { total, paid: isLive(inv) ? total : 0, outstanding: 0 };
+  const inOwn = (base: number) => round2(base / (inv.fxRate || 1));
+  const paid = round2(
+    payments
+      .filter((p) => p.invoiceId === inv.id && p.direction === "in")
+      // The same currency at the same rate needs no conversion there and back.
+      .reduce(
+        (s, p) => s + (p.currency === inv.currency && p.fxRate === inv.fxRate ? p.amount : inOwn(paymentBase(p))),
+        0,
+      ),
+  );
+  const left = round2(total - paid);
+  return { total, paid, outstanding: left > 0 ? left : inOwn(owedBase) };
 }
 
 /**
@@ -203,6 +227,7 @@ export interface ItemSales {
 /** Revenue per item, net of line discounts, excluding tax. */
 export function salesByItem(db: Database, from?: string, to?: string): ItemSales[] {
   const map = new Map<ID, ItemSales>();
+  const cost = lineCosts(db);
 
   for (const inv of db.salesInvoices) {
     if (!isLive(inv)) continue;
@@ -220,7 +245,7 @@ export function salesByItem(db: Database, from?: string, to?: string): ItemSales
       }
       row.units += line.qty;
       row.revenue += toBase(totals.lines[idx].taxable, inv.fxRate);
-      row.cost += (item?.cost ?? 0) * line.qty;
+      row.cost += cost(inv.id, line);
     });
   }
 
@@ -274,4 +299,9 @@ export function openServiceJobs(jobs: ServiceJob[]): ServiceJob[] {
   return jobs
     .filter((j) => j.status !== "delivered")
     .sort((a, b) => (a.date < b.date ? 1 : -1));
+}
+
+/** Whether any amount is stored yet. From then on the main currency is fixed: every rate and total is in it. */
+export function hasMoneyRecords(db: Database): boolean {
+  return [db.salesInvoices, db.quotes, db.purchaseOrders, db.payments, db.expenses, db.cashEntries].some((x) => x.length > 0);
 }

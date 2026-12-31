@@ -7,12 +7,11 @@ import type { MessageKey } from "@/lib/i18n";
 import { localName } from "@/lib/labels";
 import { formatMoney, formatNumber } from "@/lib/money";
 import { deleteWarehouse, saveWarehouse } from "@/app/actions/stock";
-import { PageHeader, EmptyState } from "@/components/ui/page";
-import { Badge, Button, Card, Field, Input, Num } from "@/components/ui/primitives";
+import { SettingsSection } from "@/components/app/settings-nav";
+import { Button, Field, Input, Num } from "@/components/ui/primitives";
+import { DataTable, type Column } from "@/components/ui/table";
 import { Modal, Confirm } from "@/components/ui/modal";
-import { PageTabs } from "@/components/ui/tabs";
-import { SETTINGS_TABS } from "@/lib/tabs";
-import { IconEdit, IconPlus, IconTrash } from "@/components/ui/icons";
+import { IconPlus, IconTrash } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 
 export interface WarehouseRow {
@@ -86,105 +85,98 @@ export function WarehousesClient({
       const result = await deleteWarehouse(confirming.id);
       if (result.ok) {
         setConfirming(null);
+        setOpen(false);
         toast(t("msg.deleted"));
       }
       else setError(t(result.errorKey as MessageKey) + " — " + (result.detail ?? ""));
     });
   }
 
+  const columns: Column<WarehouseRow>[] = [
+    {
+      key: "name",
+      header: t("label.name"),
+      sort: (r) => localName(r.warehouse, locale),
+      render: (r) => (
+        <span className={r.warehouse.active ? undefined : "text-muted"}>
+          {localName(r.warehouse, locale)}
+          {(r.warehouse.isDefault || !r.warehouse.active) && (
+            <span className="text-2xs font-normal text-muted">
+              {" "}
+              ({t(r.warehouse.active ? "page.warehouses.default" : "label.inactive")})
+            </span>
+          )}
+        </span>
+      ),
+    },
+    {
+      key: "location",
+      header: t("label.location"),
+      width: "150px",
+      phone: "meta",
+      render: (r) => <span className="text-2xs text-muted"><bdi>{r.warehouse.location || "—"}</bdi></span>,
+      phoneRender: (r) => r.warehouse.location && <bdi>{r.warehouse.location}</bdi>,
+    },
+    {
+      key: "lines",
+      header: t("page.warehouses.itemsHeld"),
+      width: "90px",
+      align: "end",
+      phone: "meta",
+      sort: (r) => r.lines,
+      render: (r) => <Num>{formatNumber(r.lines, locale, 0)}</Num>,
+      phoneRender: (r) => (
+        <>
+          {t("page.warehouses.itemsHeld")}: <Num>{formatNumber(r.lines, locale, 0)}</Num>
+        </>
+      ),
+    },
+    {
+      key: "units",
+      header: t("label.quantity"),
+      width: "90px",
+      align: "end",
+      phone: "meta",
+      sort: (r) => r.units,
+      render: (r) => <Num>{formatNumber(r.units, locale, 0)}</Num>,
+      phoneRender: (r) => (
+        <>
+          {t("label.quantity")}: <Num>{formatNumber(r.units, locale, 0)}</Num>
+        </>
+      ),
+    },
+    {
+      key: "value",
+      header: t("label.value"),
+      width: "130px",
+      align: "end",
+      phone: "value",
+      sort: (r) => r.value,
+      render: (r) => <Num className="font-semibold">{formatMoney(r.value, currency, locale)}</Num>,
+    },
+  ];
+
   return (
     <>
-      <PageHeader
+      <SettingsSection
         title={t("page.warehouses.title")}
-        subtitle={t("page.warehouses.subtitle")}
-        actions={
+        hint={t("page.warehouses.subtitle")}
+        action={
           <Button variant="primary" onClick={openNew}>
-            <IconPlus />
+            <IconPlus size={16} />
             {t("page.warehouses.new")}
           </Button>
         }
-      />
-
-      <PageTabs tabs={SETTINGS_TABS.map((x) => ({ href: x.href, label: t(x.labelKey) }))} />
-
-      {rows.length === 0 ? (
-        <Card>
-          <EmptyState
-            title={t("empty.none")}
-            action={
-              <Button variant="primary" onClick={openNew}>
-                {t("page.warehouses.new")}
-              </Button>
-            }
-          />
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {rows.map(({ warehouse, lines, units, value }) => (
-            <Card key={warehouse.id} className="p-3 group">
-              <div className="flex items-start justify-between gap-2 mb-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-xs font-semibold truncate">
-                      {localName(warehouse, locale)}
-                    </h2>
-                    {warehouse.isDefault && (
-                      <Badge tone="accent">{t("page.warehouses.default")}</Badge>
-                    )}
-                    {!warehouse.active && <Badge tone="muted">{t("label.inactive")}</Badge>}
-                  </div>
-                  <p className="text-2xs text-faint mt-0.5 truncate">
-                    {warehouse.location || "—"}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => openEdit(warehouse)}
-                    aria-label={t("action.edit")}
-                  >
-                    <IconEdit />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="hover:text-danger"
-                    onClick={() => {
-                      setError(null);
-                      setConfirming(warehouse);
-                    }}
-                    aria-label={t("action.delete")}
-                  >
-                    <IconTrash />
-                  </Button>
-                </div>
-              </div>
-
-              <dl className="grid grid-cols-3 gap-2 pt-3 hairline-t">
-                <div>
-                  <dt className="text-2xs text-faint">{t("page.warehouses.itemsHeld")}</dt>
-                  <dd className="text-xs font-medium mt-0.5">
-                    <Num>{formatNumber(lines, locale, 0)}</Num>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-2xs text-faint">{t("label.quantity")}</dt>
-                  <dd className="text-xs font-medium mt-0.5">
-                    <Num>{formatNumber(units, locale, 0)}</Num>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-2xs text-faint">{t("label.value")}</dt>
-                  <dd className="text-xs font-medium mt-0.5">
-                    <Num>{formatMoney(value, currency, locale)}</Num>
-                  </dd>
-                </div>
-              </dl>
-            </Card>
-          ))}
-        </div>
-      )}
+      >
+        <DataTable
+          rows={rows}
+          columns={columns}
+          rowKey={(r) => r.warehouse.id}
+          onRowClick={(r) => openEdit(r.warehouse)}
+          searchable={false}
+          emptyTitle={t("empty.none")}
+        />
+      </SettingsSection>
 
       <Modal
         open={open}
@@ -192,6 +184,20 @@ export function WarehousesClient({
         title={editing ? t("action.edit") : t("page.warehouses.new")}
         footer={
           <>
+            {editing && (
+              <Button
+                variant="danger"
+                className="me-auto"
+                disabled={pending}
+                onClick={() => {
+                  setError(null);
+                  setConfirming(editing);
+                }}
+              >
+                <IconTrash />
+                {t("action.delete")}
+              </Button>
+            )}
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>
               {t("action.cancel")}
             </Button>
@@ -246,7 +252,10 @@ export function WarehousesClient({
 
       <Confirm
         open={confirming !== null}
-        onClose={() => setConfirming(null)}
+        onClose={() => {
+          setConfirming(null);
+          setError(null);
+        }}
         onConfirm={confirmDelete}
         title={t("msg.confirmDelete")}
         message={error ?? t("msg.confirmDeleteHint")}

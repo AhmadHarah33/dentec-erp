@@ -20,9 +20,9 @@ export function StatementCard({ customerId }: { customerId: string }) {
   const q = query.size ? `?${query}` : "";
 
   return (
-    <Card className="mb-4 no-print">
+    <Card className="no-print">
       <CardHeader title={t("statement.card")} />
-      <div className="p-4 space-y-4">
+      <div className="px-4 pb-4 space-y-3">
         <p className="text-2xs text-muted">{t("statement.cardHint")}</p>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t("label.fromDate")}>

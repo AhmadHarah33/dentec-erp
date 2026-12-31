@@ -4,20 +4,21 @@ import { getI18n } from "@/lib/i18n/server";
 import { buildStockIndex, onHand } from "@/lib/stock";
 import { DocumentEditor } from "@/components/app/document-editor";
 import { requireAccess } from "@/lib/auth/server";
-import { withoutCost } from "@/lib/permissions";
+import { sellerChoices } from "@/lib/doc-defaults";
+import { can, opensDocument, withoutCost } from "@/lib/permissions";
 
 export default async function EditInvoicePage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const member = await requireAccess("invoices", "limited");
+  const member = await requireAccess("invoices", "draft");
   const { id } = await params;
   const { locale } = await getI18n();
   const db = await snapshot();
 
   const invoice = db.salesInvoices.find((i) => i.id === id);
-  if (!invoice) notFound();
+  if (!invoice || !opensDocument({ id: member.user.id, role: member.role }, invoice)) notFound();
   // Issued invoices have already moved stock; editing them would desynchronise
   // the ledger, so send the user back to the read-only view.
   if (invoice.status !== "draft") redirect(`/invoices/${id}`);
@@ -43,11 +44,13 @@ export default async function EditInvoicePage({
         discountValue: invoice.discountValue,
         lines: invoice.lines,
         notes: invoice.notes,
+        sellerId: invoice.sellerId ?? null,
       }}
       parties={db.customers.map((c) => ({ id: c.id, name: c.name }))}
       items={withoutCost(db.items.filter((i) => i.active), member.role)}
       warehouses={db.warehouses.filter((w) => w.active)}
       settings={db.settings}
+      sellers={can(member.role, "invoices", "edit") ? sellerChoices(db.users) : undefined}
       onHand={stock}
       locale={locale}
     />

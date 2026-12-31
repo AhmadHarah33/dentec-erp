@@ -3,19 +3,24 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n/context";
-import { Button } from "@/components/ui/primitives";
-import { IconCart, IconDocument, IconPlus, IconWrench } from "@/components/ui/icons";
+import { IconCart, IconDocument, IconPlus, IconReceipt, IconQuote, IconUsers, IconWrench } from "@/components/ui/icons";
 import type { MessageKey } from "@/lib/i18n";
+import { cn } from "@/lib/cn";
+import { RailLabel, ROW } from "./rail";
 import { useMember } from "./member-context";
-import { can, type Area, type Level } from "@/lib/permissions";
+import { can, type Area, type Need } from "@/lib/permissions";
 
-const ITEMS: { href: string; labelKey: MessageKey; icon: typeof IconDocument; area: Area; level: Level }[] = [
-  { href: "/invoices/new", labelKey: "dash.newInvoice", icon: IconDocument, area: "invoices", level: "limited" },
+const ITEMS: { href: string; labelKey: MessageKey; icon: typeof IconDocument; area: Area; level: Need }[] = [
+  { href: "/invoices/new", labelKey: "dash.newInvoice", icon: IconDocument, area: "invoices", level: "draft" },
+  { href: "/quotes/new", labelKey: "quote.new", icon: IconQuote, area: "invoices", level: "draft" },
   { href: "/purchases/new", labelKey: "dash.newPurchase", icon: IconCart, area: "purchasing", level: "edit" },
-  { href: "/service", labelKey: "dash.newJob", icon: IconWrench, area: "service", level: "edit" },
+  { href: "/service?new=job", labelKey: "dash.newJob", icon: IconWrench, area: "service", level: "edit" },
+  { href: "/customers?new=customer", labelKey: "page.customers.new", icon: IconUsers, area: "customers", level: "edit" },
+  { href: "/accounting/expenses?new=expense", labelKey: "page.accounting.newExpense", icon: IconReceipt, area: "finance", level: "edit" },
 ];
 
-/** The three documents this business creates daily, reachable from any page. */
+/** What this business records daily, reachable from any page. Desktop only: a
+ *  phone has the same actions on the home page. */
 export function QuickCreate() {
   const t = useT();
   const { role } = useMember();
@@ -44,20 +49,22 @@ export function QuickCreate() {
 
   return (
     <div ref={ref} className="relative">
-      <Button
-        variant="primary"
+      <button
+        type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
+        data-tip={t("shell.create")}
+        className={cn(ROW, "w-full h-8 text-ink hover:bg-cream/60", open && "bg-cream/60")}
       >
-        <IconPlus />
-        <span className="hidden sm:inline">{t("shell.create")}</span>
-      </Button>
+        <IconPlus size={18} className="shrink-0" />
+        <RailLabel>{t("shell.create")}</RailLabel>
+      </button>
 
       {open && (
         <div
           role="menu"
-          className="anim-pop-end absolute top-full end-0 mt-2 w-52 bg-surface border border-line rounded-lg shadow-pop overflow-hidden z-40"
+          className="anim-pop absolute top-full start-0 mt-1.5 group-data-[folded]/rail:top-0 group-data-[folded]/rail:start-full group-data-[folded]/rail:mt-0 group-data-[folded]/rail:ms-2.5 w-52 bg-surface border border-line rounded-lg shadow-pop overflow-hidden z-40"
         >
           {items.map((item) => (
             <Link
@@ -65,7 +72,7 @@ export function QuickCreate() {
               href={item.href}
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="flex items-center gap-3 px-4 h-11 text-xs hover:bg-sunken transition-colors"
+              className="flex items-center gap-3 px-3 h-11 text-xs hover:bg-sunken transition-colors"
             >
               <item.icon size={16} className="text-muted shrink-0" />
               {t(item.labelKey)}

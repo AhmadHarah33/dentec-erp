@@ -21,7 +21,7 @@ import { redirect } from "next/navigation";
 import { database } from "@/lib/data/store";
 import { snapshot } from "@/lib/data/repository";
 import type { Role, User } from "@/lib/data/types";
-import { can, type Area, type Level } from "@/lib/permissions";
+import { can, type Area, type Need } from "@/lib/permissions";
 import type { MessageKey } from "@/lib/i18n";
 import { SESSION_COOKIE } from "./cookie";
 import { Busy, dummyPasswordHash, hashPassword, MAX_PASSWORD, newToken, tokenId, verifyPassword } from "./crypto";
@@ -248,7 +248,7 @@ export async function requireMember(): Promise<Member> {
  * the dashboard, which every member can open — a link to a page you may not
  * see should not end in an error screen.
  */
-export async function requireAccess(area: Area, level: Level = "view"): Promise<Member> {
+export async function requireAccess(area: Area, level: Need = "view"): Promise<Member> {
   const member = await requireMember();
   if (!can(member.role, area, level)) redirect("/?denied=" + area);
   return member;
@@ -262,7 +262,7 @@ export async function requireAccess(area: Area, level: Level = "view"): Promise<
  */
 export async function guard(
   area: Area,
-  level: Level,
+  level: Need,
 ): Promise<{ ok: true; member: Member } | { ok: false; errorKey: MessageKey; detail?: string }> {
   const member = await currentMember();
   if (!member) return { ok: false, errorKey: "auth.signedOut" };

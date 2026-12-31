@@ -8,10 +8,10 @@
  * action — callers do not change.
  */
 
-import type { Database, Role } from "./data/types";
-import { can, type Area } from "./permissions";
+import type { Database, ID, Role } from "./data/types";
+import { can, opensDocument, type Area } from "./permissions";
 
-export type SearchKind = "invoice" | "customer" | "supplier" | "item" | "job";
+export type SearchKind = "invoice" | "quote" | "customer" | "supplier" | "item" | "job";
 
 export interface SearchEntry {
   kind: SearchKind;
@@ -29,27 +29,41 @@ const norm = (s: string) => s.toLowerCase().trim();
 /** The area a search result belongs to; a role that cannot view it never receives it. */
 const KIND_AREA: Record<SearchKind, Area> = {
   invoice: "invoices",
+  quote: "invoices",
   customer: "customers",
   supplier: "purchasing",
   item: "catalog",
   job: "service",
 };
 
-export function buildSearchIndex(db: Database, locale: string, role: Role): SearchEntry[] {
+export function buildSearchIndex(db: Database, locale: string, who: { id: ID; role: Role }): SearchEntry[] {
   const customerName = (id: string) => db.customers.find((c) => c.id === id)?.name ?? "";
   const itemName = (i: { nameAr: string; nameTr: string }) =>
-    locale === "tr" && i.nameTr ? i.nameTr : i.nameAr;
+    locale !== "ar" && i.nameTr ? i.nameTr : i.nameAr;
 
   const entries: SearchEntry[] = [];
 
   for (const inv of db.salesInvoices) {
-    const who = customerName(inv.customerId);
+    if (!opensDocument(who, inv)) continue;
+    const name = customerName(inv.customerId);
     entries.push({
       kind: "invoice",
       label: inv.number,
-      sub: who,
-      haystack: norm(`${inv.number} ${who}`),
+      sub: name,
+      haystack: norm(`${inv.number} ${name}`),
       href: `/invoices/${inv.id}`,
+    });
+  }
+
+  for (const q of db.quotes) {
+    if (!opensDocument(who, q)) continue;
+    const name = customerName(q.customerId);
+    entries.push({
+      kind: "quote",
+      label: q.number,
+      sub: name,
+      haystack: norm(`${q.number} ${name}`),
+      href: `/quotes/${q.id}`,
     });
   }
 
@@ -85,17 +99,17 @@ export function buildSearchIndex(db: Database, locale: string, role: Role): Sear
   }
 
   for (const j of db.serviceJobs) {
-    const who = customerName(j.customerId);
+    const name = customerName(j.customerId);
     entries.push({
       kind: "job",
       label: j.number,
-      sub: j.machineLabel || who,
-      haystack: norm(`${j.number} ${j.machineLabel} ${j.serialNo} ${who}`),
+      sub: j.machineLabel || name,
+      haystack: norm(`${j.number} ${j.machineLabel} ${j.serialNo} ${name}`),
       href: `/service/${j.id}`,
     });
   }
 
-  return entries.filter((e) => can(role, KIND_AREA[e.kind], "view"));
+  return entries.filter((e) => can(who.role, KIND_AREA[e.kind], "own"));
 }
 
 /** Ranked matches: a prefix hit beats a hit buried in the middle of a field. */

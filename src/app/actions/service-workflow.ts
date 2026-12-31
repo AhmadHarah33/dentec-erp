@@ -10,10 +10,13 @@ import type {
   ServiceJob,
 } from "@/lib/data/types";
 import { buildStockIndex } from "@/lib/stock";
-import { jobShortages, partPrice } from "@/lib/service";
+import { fittedOnInvoice, jobShortages, partPrice } from "@/lib/service";
 import { addDays, today } from "@/lib/dates";
 import { round2 } from "@/lib/money";
+import { getI18n } from "@/lib/i18n/server";
+import { localName } from "@/lib/labels";
 import { guard } from "@/lib/auth/server";
+import { can } from "@/lib/permissions";
 import { attempt, fail, ok, STOCK_PATHS, type Result } from "./shared";
 
 /** Next number in a series, computed at write time so gaps are not created. */
@@ -56,7 +59,7 @@ function refreshAll(jobId: string) {
  * numbers are yours to correct before it goes to the customer.
  */
 async function invoiceJobImpl(jobId: string): Promise<Result<string>> {
-  const gate = await guard("invoices", "limited");
+  const gate = await guard("invoices", "draft");
   if (!gate.ok) return gate;
   const db = await snapshot();
   const job = db.serviceJobs.find((j) => j.id === jobId);
@@ -65,6 +68,8 @@ async function invoiceJobImpl(jobId: string): Promise<Result<string>> {
     return fail("msg.jobAlreadyInvoiced");
   }
 
+  // Written into the invoice, so in the language of whoever makes it.
+  const { locale, t } = await getI18n();
   const lines: DocumentLine[] = [];
   let seq = 0;
   const lineId = () => `${jobId}-l${++seq}`;
@@ -76,7 +81,7 @@ async function invoiceJobImpl(jobId: string): Promise<Result<string>> {
     lines.push({
       id: lineId(),
       itemId: part.consumed ? null : part.itemId,
-      description: item?.nameAr ?? "",
+      description: item ? localName(item, locale) : "",
       qty: part.qty,
       unitPrice: round2(price),
       discountPercent: 0,
@@ -88,7 +93,7 @@ async function invoiceJobImpl(jobId: string): Promise<Result<string>> {
     lines.push({
       id: lineId(),
       itemId: null,
-      description: `أجور صيانة — ${job.number}`,
+      description: t("service.laborLine", { n: job.number }),
       qty: 1,
       unitPrice: round2(job.laborCharge),
       discountPercent: 0,
@@ -110,6 +115,8 @@ async function invoiceJobImpl(jobId: string): Promise<Result<string>> {
     if (!current) return null;
     if (current.invoiceId && store.salesInvoices.some((i) => i.id === current.invoiceId)) return null;
     const ts = h.now();
+    // Taken from stock while this was being written.
+    const since = current.parts.filter((p) => p.consumed && !job.parts.some((q) => q.id === p.id && q.consumed));
     const invoice: SalesInvoice = {
       id: h.id(),
       number: nextNumber(
@@ -125,9 +132,11 @@ async function invoiceJobImpl(jobId: string): Promise<Result<string>> {
       status: "draft",
       discountKind: "percent",
       discountValue: 0,
-      lines,
+      lines: fittedOnInvoice(lines, since, h.id),
       notes: job.number,
       issuedAt: null,
+      // Whoever did the repair sold it, unless nobody was named on it.
+      sellerId: can(gate.member.role, "invoices", "view") && job.technicianId ? job.technicianId : gate.member.user.id,
       createdAt: ts,
       updatedAt: ts,
     };
