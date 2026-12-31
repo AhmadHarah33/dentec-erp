@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { useT } from "@/lib/i18n/context";
 import { IconClose } from "./icons";
 import { Grabber } from "./drawer";
-
-/** Matches `window-out` in globals.css. */
-const CLOSE_MS = 160;
+import { useClosing } from "./use-closing";
 
 const FOCUSABLE =
   "a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), [tabindex='0']";
@@ -39,20 +37,7 @@ export function RecordWindow({
 }) {
   const t = useT();
   const panel = useRef<HTMLDivElement>(null);
-  // Still on screen while it fades out, showing what it last held.
-  const [shown, setShown] = useState(open);
-  const last = useRef({ title, footer, tools, children });
-  if (open && !shown) setShown(true);
-
-  useEffect(() => {
-    if (open) last.current = { title, footer, tools, children };
-  });
-
-  useEffect(() => {
-    if (open || !shown) return;
-    const timer = setTimeout(() => setShown(false), CLOSE_MS);
-    return () => clearTimeout(timer);
-  }, [open, shown]);
+  const { shown, view } = useClosing(open, { title, footer, tools, children });
 
   useLayoutEffect(() => {
     const el = panel.current;
@@ -99,7 +84,6 @@ export function RecordWindow({
   }, [open, onClose]);
 
   if (!shown) return null;
-  const view = open ? { title, footer, tools, children } : last.current;
 
   return (
     <div className="fixed inset-0 z-50 no-print" data-window inert={!open}>

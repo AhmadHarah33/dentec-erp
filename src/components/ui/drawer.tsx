@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { useT } from "@/lib/i18n/context";
 import { IconClose } from "./icons";
+import { useClosing } from "./use-closing";
 
 /**
  * A record opened over its list.
@@ -43,6 +44,7 @@ export function Drawer({
 }) {
   const t = useT();
   const [docked, setDocked] = useState(false);
+  const { shown, view } = useClosing(open, { title, meta, badge, tools, footer, children });
 
   useEffect(() => {
     const wide = window.matchMedia("(min-width: 80rem)");
@@ -76,12 +78,12 @@ export function Drawer({
     };
   }, [open, onClose, docked]);
 
-  if (!open) return null;
+  if (!shown) return null;
 
   return (
-    <div className="fixed inset-0 z-50 no-print xl:pointer-events-none">
+    <div className="fixed inset-0 z-50 no-print xl:pointer-events-none" inert={!open}>
       <div
-        className="anim-fade absolute inset-0 bg-ink/35 xl:hidden"
+        className={cn("absolute inset-0 bg-ink/35 xl:hidden", open ? "anim-fade" : "anim-fade-out")}
         onClick={onClose}
         aria-hidden="true"
       />
@@ -89,12 +91,12 @@ export function Drawer({
       <div
         role="dialog"
         aria-modal={!docked}
-        aria-label={title}
+        aria-label={view.title}
         className={cn(
           "absolute bg-surface shadow-modal flex flex-col",
           // It rises from the bottom on a phone and slides in from the inline
           // end above it, matching the edge it is pinned to in each case.
-          "anim-sheet sm:anim-slide-end",
+          open ? "anim-sheet sm:anim-slide-end" : "anim-sheet-out sm:anim-slide-end-out",
           // Phone: a sheet rising from the bottom, capped so the list behind
           // it stays visible and the dialog still reads as temporary.
           "inset-x-0 bottom-0 max-h-[88dvh] rounded-t-sheet",
@@ -108,12 +110,12 @@ export function Drawer({
         <div className="flex items-center gap-3 px-4 sm:px-5 min-h-[60px] py-2 hairline-b shrink-0">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 min-w-0">
-              <h2 className="text-sm font-semibold truncate">{title}</h2>
-              {badge}
+              <h2 className="text-sm font-semibold truncate">{view.title}</h2>
+              {view.badge}
             </div>
-            {meta && <p className="text-2xs text-muted mt-0.5 truncate">{meta}</p>}
+            {view.meta && <p className="text-2xs text-muted mt-0.5 truncate">{view.meta}</p>}
           </div>
-          {tools}
+          {view.tools}
           <button
             type="button"
             onClick={onClose}
@@ -124,11 +126,11 @@ export function Drawer({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5 py-2">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5 py-2">{view.children}</div>
 
-        {footer && (
+        {view.footer && (
           <div className="flex items-center justify-between gap-2 px-4 sm:px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] hairline-t shrink-0 max-sm:[&>*]:flex-1">
-            {footer}
+            {view.footer}
           </div>
         )}
       </div>

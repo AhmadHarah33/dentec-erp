@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { isTouch } from "@/lib/touch";
 
 /** Long enough to be a pause in typing, short enough that nothing is lost. */
 const AUTOSAVE_MS = 900;
@@ -84,7 +85,7 @@ export function InlineText({
       // An empty field has no letters to take a direction from: follow the page.
       dir={ltr ? "ltr" : text ? "auto" : undefined}
       disabled={disabled}
-      autoFocus={autoFocus}
+      autoFocus={autoFocus && !isTouch()}
       aria-label={label}
       aria-required={required || undefined}
       placeholder={disabled ? undefined : placeholder}

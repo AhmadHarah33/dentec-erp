@@ -124,7 +124,8 @@ a phone. Its lines come from `@/components/app/record-fields` (`Property`, `Sect
 `TextSection`).
 
 `@/components/ui/picker` — `Picker`: a searchable menu that opens on the value
-itself (Radix Popover + cmdk). For editing a property in place; forms keep
+itself (Radix Popover + cmdk). On a touch screen it is the phone's own list, up to 40
+rows; give an option `plain` when its text needs more than the label. For editing a property in place; forms keep
 `Select`. `@/components/ui/inline-edit` — `InlineText` (saves after a pause, on
 blur and on unmount) and `InlineNumber`.
 

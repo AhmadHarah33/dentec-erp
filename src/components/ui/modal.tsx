@@ -6,6 +6,7 @@ import { useT } from "@/lib/i18n/context";
 import { Button } from "./primitives";
 import { IconClose } from "./icons";
 import { Grabber } from "./drawer";
+import { useClosing } from "./use-closing";
 
 export function Modal({
   open,
@@ -25,6 +26,7 @@ export function Modal({
   width?: "sm" | "md" | "lg" | "xl";
 }) {
   const t = useT();
+  const { shown, view } = useClosing(open, { title, description, children, footer });
 
   useEffect(() => {
     if (!open) return;
@@ -41,7 +43,7 @@ export function Modal({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!shown) return null;
 
   const widths = {
     sm: "max-w-sm",
@@ -51,31 +53,32 @@ export function Modal({
   } as const;
 
   return (
-    <div data-modal className="fixed inset-0 z-50 flex items-end sm:items-start justify-center sm:overflow-y-auto sm:p-8 no-print">
+    <div data-modal={open || undefined} inert={!open} className="fixed inset-0 z-50 flex items-end sm:items-start justify-center sm:overflow-y-auto sm:p-8 no-print">
       <div
-        className="anim-fade fixed inset-0 bg-ink/35"
+        className={cn("fixed inset-0 bg-ink/35", open ? "anim-fade" : "anim-fade-out")}
         onClick={onClose}
         aria-hidden="true"
       />
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-label={view.title}
         className={cn(
           "relative w-full bg-surface shadow-modal flex flex-col",
           // Phone: a sheet from the bottom that scrolls inside itself, so its
           // buttons never leave the screen. Wider: a centred dialog.
-          "anim-sheet max-h-[92dvh] rounded-t-sheet",
-          "sm:anim-rise sm:max-h-none sm:rounded-lg sm:border sm:border-line sm:my-auto",
+          open ? "anim-sheet sm:anim-rise" : "anim-sheet-out sm:anim-fade-out",
+          "max-h-[92dvh] rounded-t-sheet",
+          "sm:max-h-none sm:rounded-lg sm:border sm:border-line sm:my-auto",
           widths[width],
         )}
       >
         <Grabber />
         <div className="flex items-center justify-between gap-4 px-4 sm:px-5 min-h-[60px] py-2 hairline-b shrink-0">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold truncate">{title}</h2>
-            {description && (
-              <p className="text-2xs text-muted mt-0.5 truncate">{description}</p>
+            <h2 className="text-sm font-semibold truncate">{view.title}</h2>
+            {view.description && (
+              <p className="text-2xs text-muted mt-0.5 truncate">{view.description}</p>
             )}
           </div>
           <button
@@ -88,11 +91,11 @@ export function Modal({
           </button>
         </div>
 
-        <div className="p-4 sm:p-5 max-sm:overflow-y-auto overscroll-contain">{children}</div>
+        <div className="p-4 sm:p-5 max-sm:overflow-y-auto overscroll-contain">{view.children}</div>
 
-        {footer && (
+        {view.footer && (
           <div className="flex items-center sm:justify-end gap-2 px-4 sm:px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] hairline-t shrink-0 max-sm:[&>*]:flex-1">
-            {footer}
+            {view.footer}
           </div>
         )}
       </div>

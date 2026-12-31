@@ -53,7 +53,7 @@ export function PageHeader({
           <div
             className={cn(
               "flex flex-wrap items-center gap-2 no-print max-sm:has-[[data-fill]]:w-full",
-              back ? "lg:mt-1.5 lg:shrink-0 lg:justify-end" : "mt-4",
+              back ? "lg:mt-6 lg:shrink-0 lg:justify-end" : "mt-4",
             )}
           >
             {actions}

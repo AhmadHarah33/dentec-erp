@@ -11,6 +11,7 @@ import { formatDate, today } from "@/lib/dates";
 import { EXPENSE_CATEGORIES, PAYMENT_METHODS } from "@/lib/labels";
 import { formatMoney, round2, toBase } from "@/lib/money";
 import { cn } from "@/lib/cn";
+import { isTouch } from "@/lib/touch";
 import { RateField } from "@/components/app/rate-field";
 import { Choice } from "@/components/ui/choice";
 import { DateInput } from "@/components/ui/date-input";
@@ -55,7 +56,7 @@ export function AmountRow({
           inputMode="decimal"
           step="any"
           min={0}
-          autoFocus={autoFocus}
+          autoFocus={autoFocus && !isTouch()}
           value={amount || ""}
           placeholder="0"
           onChange={(e) => onAmount(e.target.valueAsNumber || 0)}

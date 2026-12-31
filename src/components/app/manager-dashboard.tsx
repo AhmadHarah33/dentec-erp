@@ -117,7 +117,7 @@ export function SplitList({ rows, currency }: { rows: SplitRow[]; currency: Curr
   );
 }
 
-/** What needs doing, as one line of links. */
+/** What needs doing, as one line of links. Not on a phone, where it was a strip to swipe. */
 export function Reminders({ rows }: { rows: { n: number; label: string; href: string; dot: string }[] }) {
   const { t } = useLocale();
   const some = rows.filter((r) => r.n > 0);
@@ -125,7 +125,7 @@ export function Reminders({ rows }: { rows: { n: number; label: string; href: st
   return (
     <ul
       aria-label={t("mgr.reminders")}
-      className="flex gap-2 md:flex-wrap max-md:-mx-4 max-md:px-4 max-md:overflow-x-auto [scrollbar-width:none]"
+      className="flex flex-wrap gap-2 max-md:hidden"
     >
       {some.map((r) => (
         <li key={r.href + r.label}>

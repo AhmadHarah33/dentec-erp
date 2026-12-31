@@ -152,6 +152,7 @@ export function JobDetails({
       .map((u) => ({
         value: `unit:${u.id}`,
         label: `${itemLabel(u.itemId)} ${u.serialNo}`,
+        plain: `${itemLabel(u.itemId)} · ${u.serialNo}`,
         node: <bdi>{itemLabel(u.itemId)}</bdi>,
         hint: <Num>{u.serialNo}</Num>,
         group: t("serial.machines"),
@@ -431,6 +432,7 @@ export function JobDetails({
               .map((i) => ({
                 value: i.id,
                 label: `${localName(i, locale)} ${i.sku}`,
+                plain: `${localName(i, locale)} (${formatNumber(onHand[i.id] ?? 0, locale, 0)})`,
                 node: <bdi>{localName(i, locale)}</bdi>,
                 hint: t("job.onHand", { n: formatNumber(onHand[i.id] ?? 0, locale, 0) }),
               }))}

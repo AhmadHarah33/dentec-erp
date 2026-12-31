@@ -238,6 +238,7 @@ export function DocumentEditor({
       items.map((i) => ({
         value: i.id,
         label: `${localName(i, locale)} ${i.sku}`,
+        plain: `${localName(i, locale)} · ${i.sku} (${formatNumber(onHand[i.id] ?? 0, locale)})`,
         node: (
           <span className="flex items-baseline gap-2 min-w-0">
             <bdi className="truncate">{localName(i, locale)}</bdi>

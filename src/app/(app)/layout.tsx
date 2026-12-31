@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { Brand, Sidebar } from "@/components/app/sidebar";
+import { ScrollColumn } from "@/components/app/scroll-column";
 import { BottomNav } from "@/components/app/bottom-nav";
 import { GlobalSearch } from "@/components/app/global-search";
 import { BellProvider } from "@/components/app/bell";
@@ -36,9 +37,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       member={{ id: member.user.id, name: member.user.name, email: member.email, role: member.role }}
     >
       <BellProvider>
-      <div className="flex min-h-dvh">
+      <div className="app-shell flex min-h-dvh lg:h-dvh lg:overflow-hidden">
         <Sidebar startFolded={folded} />
-        <div className="app-column flex-1 min-w-0 flex flex-col">
+        <ScrollColumn>
           <Topbar />
           {/* overflow-x-clip is a guard, not a workaround for sloppy layout:
               one page that overflows would otherwise widen the layout viewport
@@ -54,7 +55,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {/* Wide enough to use a large monitor, short of rows too long to follow. */}
             <div className="max-w-[1760px]">{children}</div>
           </main>
-        </div>
+        </ScrollColumn>
       </div>
       <BottomNav />
       <GlobalSearch entries={search} />

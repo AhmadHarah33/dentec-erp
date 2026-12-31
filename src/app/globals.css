@@ -189,6 +189,12 @@
   }
 }
 
+@keyframes slide-out {
+  to {
+    transform: translateX(var(--slide-from));
+  }
+}
+
 /* An open record docks beside its list on a desktop: the page makes room for
    the panel instead of being covered by it. Set by Drawer. */
 @media (min-width: 80rem) {
@@ -217,7 +223,7 @@
 }
 
 @utility anim-sheet-out {
-  animation: sheet-down var(--dur-swift) ease-in both;
+  animation: sheet-down var(--dur-glide) ease-in both;
 }
 
 /* Menus and popovers: they belong to the control that opened them. */
@@ -272,6 +278,11 @@
 @utility anim-slide-end {
   --slide-from: var(--from-end, 100%);
   animation: slide-in var(--dur-glide) var(--ease-settle) both;
+}
+
+@utility anim-slide-end-out {
+  --slide-from: var(--from-end, 100%);
+  animation: slide-out var(--dur-glide) ease-in both;
 }
 
 @utility anim-sheet {
@@ -521,6 +532,13 @@
   body {
     background: #fff !important;
     color: #000;
+  }
+
+  /* The page scrolls inside itself on a desktop; paper takes all of it. */
+  .app-shell,
+  .app-column {
+    height: auto !important;
+    overflow: visible !important;
   }
 
   /* Collapse the app shell so the document starts at the top of the sheet. */

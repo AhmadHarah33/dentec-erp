@@ -7,6 +7,7 @@ import type {
 } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { isTouch } from "@/lib/touch";
 import { IconChevronDown } from "./icons";
 
 /* ------------------------------------------------------------------ */
@@ -84,8 +85,12 @@ const CONTROL =
   "placeholder:text-faint transition-colors hover:border-faint " +
   "focus:border-accent disabled:bg-sunken disabled:text-muted";
 
-export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(CONTROL, className)} {...props} />;
+/**
+ * `autoFocus` is for a desktop. On a phone it would throw the keyboard up while
+ * the sheet is still arriving, and iOS then pushes the whole screen up.
+ */
+export function Input({ className, autoFocus, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input className={cn(CONTROL, className)} autoFocus={autoFocus && !isTouch()} {...props} />;
 }
 
 /** Numeric input: LTR digits and tabular figures even inside an RTL form. */

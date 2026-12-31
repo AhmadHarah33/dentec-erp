@@ -18,13 +18,18 @@ export function PageTabs({ tabs }: { tabs: { href: string; label: string }[] }) 
   const pathname = usePathname();
   const current = useRef<HTMLAnchorElement>(null);
 
-  // On a phone the open tab can sit past the edge of the strip.
+  // On a phone the open tab can sit past the edge of the strip. Only the strip
+  // moves: scrollIntoView would also pull the page up to it.
   useEffect(() => {
-    current.current?.scrollIntoView({ block: "nearest", inline: "center" });
+    const tab = current.current?.getBoundingClientRect();
+    const strip = current.current?.closest("[data-strip]");
+    if (!tab || !strip) return;
+    const box = strip.getBoundingClientRect();
+    strip.scrollBy({ left: tab.left + tab.width / 2 - (box.left + box.width / 2) });
   }, [pathname]);
 
   return (
-    <div className="-mx-4 lg:mx-0 px-4 lg:px-0 mb-3 pb-1.5 hairline-b overflow-x-auto no-print [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div data-strip className="-mx-4 lg:mx-0 px-4 lg:px-0 mb-3 pb-1.5 hairline-b overflow-x-auto no-print [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="inline-flex items-center gap-0.5 sm:gap-1">
         {tabs.map((tab) => {
           const active = pathname === tab.href;

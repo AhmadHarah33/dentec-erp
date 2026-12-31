@@ -4,6 +4,7 @@ import { useRef, useState, useTransition, type ComponentType } from "react";
 import type { JobCardTemplate, JobField, JobFieldType, ServiceStatus } from "@/lib/data/types";
 import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
+import { isTouch } from "@/lib/touch";
 import { useLocale } from "@/lib/i18n/context";
 import { translatorFor } from "@/lib/i18n";
 import { builtIn, FIELD_TYPES, isSection, resolveTemplate } from "@/lib/job-template";
@@ -326,7 +327,7 @@ function FieldRow({
         <input
           value={field.label ?? ""}
           maxLength={60}
-          autoFocus={autoFocus}
+          autoFocus={autoFocus && !isTouch()}
           onChange={(e) => onChange({ label: e.target.value })}
           placeholder={field.type ? t("template.name") : usual}
           aria-label={`${t("template.name")}: ${usual}`}
