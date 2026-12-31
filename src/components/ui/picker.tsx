@@ -103,7 +103,7 @@ export function Picker({
               // that only a keyboard ever meets.
               <Command.Input className="sr-only" aria-label={label} />
             )}
-            <Command.List className="max-h-[min(23rem,var(--radix-popover-content-available-height))] overflow-y-auto overscroll-contain p-1">
+            <Command.List className="max-h-[min(26rem,var(--radix-popover-content-available-height))] overflow-y-auto overscroll-contain p-1">
               <Command.Empty className="px-2 py-4 text-center text-2xs text-muted">
                 {t("empty.noResults")}
               </Command.Empty>

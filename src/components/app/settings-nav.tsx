@@ -13,7 +13,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { useT } from "@/lib/i18n/context";
-import { SETTINGS_TABS } from "@/lib/tabs";
+import { LANGUAGE_PAGE, SETTINGS_TABS } from "@/lib/tabs";
+import { useCan } from "@/components/app/member-context";
 import { Picker } from "@/components/ui/picker";
 import {
   IconChevronDown,
@@ -21,6 +22,7 @@ import {
   IconCash,
   IconHistory,
   IconImport,
+  IconLanguage,
   IconDocument,
   IconPalette,
   IconStore,
@@ -32,6 +34,7 @@ const ICONS: Record<string, typeof IconStore> = {
   "/settings/money": IconCash,
   "/settings/documents": IconDocument,
   "/settings/look": IconPalette,
+  [LANGUAGE_PAGE]: IconLanguage,
   "/settings/warehouses": IconWarehouse,
   "/settings/users": IconUsers,
   "/settings/import": IconImport,
@@ -42,8 +45,12 @@ export function SettingsNav() {
   const t = useT();
   const pathname = usePathname();
   const router = useRouter();
+  const full = useCan("settings", "edit");
   const here = SETTINGS_TABS.find((tab) => tab.href === pathname) ?? SETTINGS_TABS[0];
   const HereIcon = ICONS[here.href];
+
+  // With only the language to set there is nothing to choose between.
+  if (!full) return null;
 
   return (
     <nav aria-label={t("nav.settings")} className="lg:w-52 lg:shrink-0 lg:sticky lg:top-7 no-print">

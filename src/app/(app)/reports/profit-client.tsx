@@ -126,7 +126,7 @@ export function ProfitClient({
               )}
             >
               <dt>{name(r.key)}</dt>
-              <dd className={cn((net || r.key === "gross") && value < -0.5 && "text-danger")}>
+              <dd className={cn("min-w-14 text-end rtl:text-start", (net || r.key === "gross") && value < -0.5 && "text-danger")}>
                 <Num>{cell(value)}</Num>
               </dd>
             </div>
@@ -137,13 +137,13 @@ export function ProfitClient({
         <table className="w-full text-2xs min-[1400px]:text-xs">
           <thead>
             <tr className="hairline-b text-2xs text-muted">
-              <th className="sticky start-0 bg-surface h-9 pe-4 text-start font-medium min-w-36">{t("report.pl.line")}</th>
+              <th className="sticky start-0 bg-surface h-9 ps-2 pe-4 text-start font-medium min-w-36">{t("report.pl.line")}</th>
               {months.map((m) => (
-                <th key={m} className="h-9 px-1.5 text-end font-medium whitespace-nowrap">
+                <th key={m} className="w-[6%] h-9 px-1.5 text-end rtl:text-start font-medium whitespace-nowrap">
                   {formatMonthName(m, locale)}
                 </th>
               ))}
-              <th className="sticky end-0 bg-surface h-9 ps-3 pe-2 text-end font-semibold text-ink">{t("label.total")}</th>
+              <th className="sticky end-0 bg-surface h-9 ps-3 pe-2 text-end rtl:text-start font-semibold text-ink">{t("label.total")}</th>
             </tr>
           </thead>
           <tbody>
@@ -155,19 +155,19 @@ export function ProfitClient({
                   <th
                     scope="row"
                     className={cn(
-                      "sticky start-0 h-10 pe-4 text-start whitespace-nowrap",
-                      net ? "bg-sunken ps-2" : "bg-surface",
+                      "sticky start-0 h-10 ps-2 pe-4 text-start whitespace-nowrap",
+                      net ? "bg-sunken" : "bg-surface",
                       result ? "font-semibold" : "font-normal",
                     )}
                   >
                     {name(r.key)}
                   </th>
                   {r.months.slice(0, count).map((v, i) => (
-                    <td key={i} className={cn("h-10 px-1.5 text-end", (net || r.key === "gross") && v < -0.5 && "text-danger")}>
+                    <td key={i} className={cn("h-10 px-1.5 text-end rtl:text-start", (net || r.key === "gross") && v < -0.5 && "text-danger")}>
                       <Num>{cell(v)}</Num>
                     </td>
                   ))}
-                  <td className={cn("sticky end-0 h-10 ps-3 pe-2 text-end font-semibold", net ? "bg-sunken" : "bg-surface", net && (r.total < 0 ? "text-danger" : "text-success"))}>
+                  <td className={cn("sticky end-0 h-10 ps-3 pe-2 text-end rtl:text-start font-semibold", net ? "bg-sunken" : "bg-surface", net && (r.total < 0 ? "text-danger" : "text-success"))}>
                     <Num>{cell(r.total)}</Num>
                   </td>
                 </tr>

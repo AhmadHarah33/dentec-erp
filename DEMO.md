@@ -25,9 +25,8 @@ visitors are sent to a Vercel login before they see the app.
 
 ## What a visitor sees
 
-- The app opens straight on the dashboard, with a banner at the top:
-  *Demo version — all data is fictional*.
-- The banner has five buttons — **Owner, Accountant, Sales, Technician,
+- The app opens straight on the dashboard.
+- **Settings → Language** has five buttons — **Owner, Accountant, Sales, Technician,
   Viewer** — to browse as each role. The permission table applies exactly as for
   a real person with that role, so the Technician has no invoices or accounting,
   the Viewer cannot change anything, and cost and margin appear only for the

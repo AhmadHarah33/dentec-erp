@@ -101,7 +101,7 @@ directions so decimals line up.
 row's title. Of the others, mark at most two or three `phone: "meta"` (the line
 under the title), one `"tag"` and one `"value"` (the figure at the end); the
 rest live in the drawer. `tertiary` hides a column when the table is narrower than 56rem.
-Props: `rows, columns, rowKey, onRowClick?, avatar?, groups?, groupOf?, folded?,
+Props: `rows, columns, rowKey, onRowClick?, groups?, groupOf?, folded?,
 filters?, filtersActive?, extra?, action?, emptyTitle?, emptyAction?, pageSize?,
 searchable?`. `groups` splits the rows by state, most urgent first. Set
 `filtersActive` whenever a filter is on, so the closed filter button shows it.

@@ -6,8 +6,6 @@ import { BellProvider } from "@/components/app/bell";
 import { Topbar } from "@/components/app/topbar";
 import { snapshot } from "@/lib/data/repository";
 import { getI18n } from "@/lib/i18n/server";
-import { DEMO } from "@/lib/demo";
-import { DemoBanner } from "@/components/app/demo-banner";
 import { LocaleProvider } from "@/lib/i18n/context";
 import { stageNames } from "@/lib/job-template";
 import { accentCss } from "@/lib/theme";
@@ -41,7 +39,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="flex min-h-dvh">
         <Sidebar startFolded={folded} />
         <div className="app-column flex-1 min-w-0 flex flex-col">
-          {DEMO && <DemoBanner />}
           <Topbar />
           {/* overflow-x-clip is a guard, not a workaround for sloppy layout:
               one page that overflows would otherwise widen the layout viewport

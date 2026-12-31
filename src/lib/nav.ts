@@ -2,6 +2,7 @@ import type { ComponentType, SVGProps } from "react";
 import type { MessageKey } from "./i18n";
 import type { Role } from "./data/types";
 import { areaForPath, can } from "./permissions";
+import { LANGUAGE_PAGE } from "./tabs";
 import {
   IconCart,
   IconChart,
@@ -55,12 +56,16 @@ export const NAV: NavItem[][] = [
   ],
 ];
 
-/** The destinations this role may open. A group left empty goes too. */
+/**
+ * The destinations this role may open. A group left empty goes too. Everyone
+ * keeps the settings: whoever may not change the company's opens on the language.
+ */
 export function navFor(role: Role): NavItem[][] {
   return NAV.map((group) =>
-    group.filter((item) => {
+    group.flatMap((item) => {
       const area = areaForPath(item.href);
-      return !area || can(role, area, "own");
+      if (!area || can(role, area, "own")) return [item];
+      return item.href === "/settings" ? [{ ...item, href: LANGUAGE_PAGE }] : [];
     }),
   ).filter((group) => group.length > 0);
 }

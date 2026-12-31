@@ -41,11 +41,15 @@ export const REPORT_TABS: TabDef[] = [
   { href: "/reports/stock", labelKey: "report.stock" },
 ];
 
+/** The one part of the settings that is open to every role. */
+export const LANGUAGE_PAGE = "/settings/language";
+
 export const SETTINGS_TABS: TabDef[] = [
   { href: "/settings", labelKey: "settings.company" },
   { href: "/settings/money", labelKey: "settings.money" },
   { href: "/settings/documents", labelKey: "settings.documents" },
   { href: "/settings/look", labelKey: "settings.look" },
+  { href: LANGUAGE_PAGE, labelKey: "page.settings.language" },
   { href: "/settings/warehouses", labelKey: "nav.warehouses" },
   { href: "/settings/users", labelKey: "nav.users" },
   { href: "/settings/import", labelKey: "nav.import" },

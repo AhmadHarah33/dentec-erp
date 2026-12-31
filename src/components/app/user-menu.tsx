@@ -5,7 +5,6 @@ import { useT } from "@/lib/i18n/context";
 import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { signOut } from "@/app/actions/auth";
-import { LocaleToggle } from "./locale-toggle";
 import { RailLabel } from "./rail";
 import { useMember } from "./member-context";
 
@@ -17,7 +16,7 @@ function initials(name: string): string {
 }
 
 /**
- * Who is signed in, the language, and the way out. `sidebar` is the row at the
+ * Who is signed in, and the way out. `sidebar` is the row at the
  * foot of the sidebar and opens upwards; `phone` is the circle in the top bar.
  */
 export function UserMenu({ variant }: { variant: "sidebar" | "phone" }) {
@@ -80,8 +79,7 @@ export function UserMenu({ variant }: { variant: "sidebar" | "phone" }) {
             </div>
             {!sidebar && <div className="text-2xs text-muted">{roleLabel}</div>}
           </div>
-          <LocaleToggle />
-          <form action={signOut} className="hairline-t mt-2 pt-2">
+          <form action={signOut} className="hairline-t pt-2">
             <button
               type="submit"
               className="w-full h-11 md:h-10 px-2 text-start text-xs text-danger hover:bg-danger-soft rounded-sm transition-colors"

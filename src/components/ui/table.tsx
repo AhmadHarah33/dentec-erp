@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/lib/i18n/context";
 import { saveExcel } from "@/lib/excel";
 import { today } from "@/lib/dates";
-import { Avatar, Badge, Button, Num, type Tone } from "./primitives";
+import { Badge, Button, Num, type Tone } from "./primitives";
 import { EmptyState } from "./page";
 import { IconButton, ListToolbar } from "./list-toolbar";
 import { useToast } from "./toast";
@@ -91,8 +91,6 @@ interface Props<T> {
   emptyHint?: string;
   emptyAction?: ReactNode;
   pageSize?: number;
-  /** The name behind the letter tile that leads each row of the table. A phone gives that room to the name. */
-  avatar?: (row: T) => string;
   /**
    * Groups the rows under status headings, in the order `groups` lists them.
    * Sorting by a column header drops the headings until the sort is cleared.
@@ -125,7 +123,6 @@ export function DataTable<T>({
   emptyHint,
   emptyAction,
   pageSize = 25,
-  avatar,
   groups,
   groupOf,
   folded = [],
@@ -476,7 +473,6 @@ export function DataTable<T>({
                             alignment still follows the page. */}
                         {c === titleCol ? (
                           <span className="flex items-center gap-3 min-w-0">
-                            {avatar && <Avatar name={avatar(row)} />}
                             <span className="min-w-0">
                               <span className="block truncate font-medium">
                                 <span className="[unicode-bidi:plaintext]">{c.render(row)}</span>
