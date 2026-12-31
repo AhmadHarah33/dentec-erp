@@ -50,7 +50,7 @@ export function onHand(index: StockIndex, itemId: ID, warehouseId?: ID): number 
   return round2(n);
 }
 
-/** Valuation at standard cost. Documented as such wherever it is displayed. */
+/** Valuation at each item's average cost (`averageCost`). */
 export function stockValue(items: Item[], index: StockIndex): number {
   return round2(
     items.reduce((sum, item) => sum + onHand(index, item.id) * item.cost, 0),

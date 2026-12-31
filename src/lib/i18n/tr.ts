@@ -465,7 +465,7 @@ const tr: Record<MessageKey, string> = {
   "report.days": "gün",
   "report.noMovementDays": "Hareketsiz (gün)",
   "report.valuationNote":
-    "Değerleme, hareketli ortalama maliyet değil, her ürün için kayıtlı standart maliyet üzerinden hesaplanmıştır.",
+    "Her ürünün ortalama alış fiyatıyla değerlenir.",
   "report.revenue": "Gelir",
   "report.cogs": "Satılan Malın Maliyeti",
   "report.grossProfit": "Brüt Kâr",
@@ -1191,7 +1191,7 @@ const tr: Record<MessageKey, string> = {
   "report.pl.gross": "Giderlerden önceki kâr",
   "report.pl.expenses": "Toplam gider",
   "report.pl.net": "Net kâr",
-  "report.pl.note": "Tüm rakamlar {c} cinsinden. Malın maliyeti, satış günündeki değil bugünkü maliyetle hesaplanır.",
+  "report.pl.note": "Tüm rakamlar {c} cinsinden. Malın maliyeti satış günündeki maliyetle hesaplanır; servislerde takılan parçalar da dahildir.",
   "report.withTax": "Satışlar (vergili)",
   "report.period": "Dönem",
   "report.splitBy": "Şuna göre böl",

@@ -24,7 +24,12 @@ export default async function SalesReportPage({ searchParams }: { searchParams: 
 
   // Added up here: the browser gets totals, never the invoices, and no cost
   // for those who may not see it.
-  const source = { salesInvoices: db.salesInvoices, items: withoutCost(db.items, member.role) };
+  const source = {
+    salesInvoices: db.salesInvoices,
+    items: withoutCost(db.items, member.role),
+    stockMoves: full ? db.stockMoves : [],
+    serviceJobs: db.serviceJobs,
+  };
   const names: Record<SalesBy, Map<string, string>> = {
     item: new Map(db.items.map((i) => [i.id, localName(i, locale)])),
     customer: new Map(db.customers.map((c) => [c.id, c.name])),

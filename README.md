@@ -112,6 +112,6 @@ src/components/app/  shared feature components
 
 - No authentication yet (release Phase 3).
 - Purchase orders receive in full only — no partial receipts yet.
-- Stock is valued at standard cost, not moving average. The Reports page says so.
+- Stock is valued at each item's average cost, updated when goods arrive. Profit uses the cost on the day of the sale.
 - Writes are serialised by one advisory lock: right for a small team, not for
   hundreds of concurrent writers.

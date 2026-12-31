@@ -303,6 +303,34 @@ async function main() {
     t("concurrent duplicate SKU: only one item created", (await getDb()).items.filter((i) => i.sku === "RACE-SKU").length === 1);
   }
 
+  console.log("\nAverage cost");
+  {
+    as("owner");
+    const avg = await mkItem("AVG", 5); // five on the shelf at 50
+    const costOf = async () => (await getDb()).items.find((i) => i.id === avg)!.cost;
+    const order = async (qty: number, unitPrice: number, over: Record<string, unknown> = {}) => {
+      const lines = invInput(avg, qty).lines.map((l) => ({ ...l, unitPrice }));
+      return ok(await purchasing.saveOrder(null, { ...invInput(avg, qty), lines, supplierId: supp, expectedDate: today, status: "ordered", ...over } as never));
+    };
+    ok(await purchasing.receiveOrder(await order(5, 60), today));
+    t("5 at 50 and 5 at 60 make 55", (await costOf()) === 55, `${await costOf()}`);
+
+    const half = await order(10, 80, { discountKind: "percent", discountValue: 10, fxRate: 1 });
+    const lineId = (await getDb()).purchaseOrders.find((o) => o.id === half)!.lines[0].id;
+    ok(await purchasing.receiveOrder(half, today, { [lineId]: 5 }));
+    // 10 at 55 and 5 at 72: the discount counts, and only what arrived.
+    t("part of an order, after its discount", (await costOf()) === 60.67, `${await costOf()}`);
+    const move = (await getDb()).stockMoves.find((m) => m.refId === half)!;
+    t("the ledger keeps the price really paid", move.unitCost === 72, `${move.unitCost}`);
+
+    const sold = await mkInvoice(avg, 1);
+    as("owner");
+    ok(await sales.issueInvoice(sold));
+    ok(await purchasing.receiveOrder(await order(5, 200), today));
+    const sale = (await getDb()).stockMoves.find((m) => m.refId === sold)!;
+    t("a later delivery leaves the sale's cost alone", sale.unitCost === 60.67 && (await costOf()) > 60.67, `${sale.unitCost}`);
+  }
+
   console.log("\nService jobs");
   {
     const part = await mkItem("SVC-PART", 10);

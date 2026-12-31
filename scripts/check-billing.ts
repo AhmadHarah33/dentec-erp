@@ -15,6 +15,7 @@ import { buildUblPayload } from "../src/lib/billing/ubl-tr";
 import { computeTotals, taxBreakdown } from "../src/lib/money";
 import { moneyFlow, moneyMetrics, repairsNow } from "../src/lib/manager";
 import { profitByMonth, salesBy } from "../src/lib/reports";
+import { averageCost } from "../src/lib/costs";
 import { cashMove, expensesByType, forgottenRepairs, unpaidInvoices } from "../src/lib/accountant";
 import { openQuotes, quoteState } from "../src/lib/quotes";
 import { fold, found, openDrafts, quietCustomers, sellable } from "../src/lib/sales";
@@ -152,6 +153,7 @@ const shop = {
     bill("c", "2026-03-02", "issued", null, 1, 100),
     bill("d", "2026-03-02", "draft", "chair", 1, 9999),
   ],
+  stockMoves: [],
   payments: [{ id: "p", date: "2026-03-01", direction: "in", partyType: "customer", partyId: "x", invoiceId: "a", amount: 500, fxRate: 1 }],
   purchaseOrders: [],
   expenses: [{ id: "e", date: "2026-03-01", category: "rent", amount: 300, fxRate: 1 }],
@@ -293,6 +295,7 @@ console.log("\n-- Reports --");
 const year = {
   items: [{ id: "m", cost: 40, itemType: "product" }],
   serviceJobs: [],
+  stockMoves: [],
   salesInvoices: [
     { ...saleOf("1", "x", "paid", "2026-01-10", "m", 2), sellerId: "u" },
     { ...saleOf("2", "x", "issued", "2026-03-01", "m", 1), sellerId: null },
@@ -313,6 +316,42 @@ eq("expenses by month, in the main currency", plLine("expenses").months.slice(0,
 const sold = salesBy(year, "seller", "2026-01-01", "2026-12-31");
 eq("sales by seller, drafts and last year left out", sold.map((r) => [r.id, r.invoices, r.units, r.cost]), [["u", 1, 2, 80], ["", 1, 1, 40]]);
 eq("sales tables add up to the profit report", sold.reduce((s, r) => s + r.net, 0), plLine("sales").total);
+
+console.log("\n-- What goods cost --");
+const moved = (type: string, refId: string, date: string, itemId: string, qtyDelta: number, unitCost: number) => ({ type, refId, date, itemId, qtyDelta, unitCost });
+const costed = {
+  ...year,
+  // Today's cost of "m" is 40; it was 25 when invoice 1 was sold.
+  items: [{ id: "m", cost: 40, itemType: "product" }, { id: "bulb", cost: 9, itemType: "spare_part" }],
+  salesInvoices: [
+    ...year.salesInvoices,
+    // A repair's invoice: its part was fitted already, so the line names no item.
+    { ...saleOf("5", "y", "issued", "2026-03-02", "m", 2), sellerId: "u", lines: [{ itemId: null, qty: 2, unitPrice: 10, discountPercent: 0, taxRate: 0 }] },
+  ],
+  serviceJobs: [{ id: "j", invoiceId: "5" }, { id: "w", invoiceId: null, underWarranty: true }],
+  stockMoves: [
+    moved("sale", "1", "2026-01-10", "m", -2, 25),
+    moved("sale", "2", "2026-03-01", "m", -1, 0),
+    moved("service", "j", "2026-02-27", "bulb", -2, 6),
+    moved("service", "w", "2026-02-28", "bulb", -1, 6),
+    moved("purchase", "o", "2026-02-01", "m", 5, 40),
+  ],
+} as unknown as Database;
+const costedPl = profitByMonth(costed, 2026);
+// January at that day's cost; March falls back to today's, none was known then.
+eq("goods at the day's cost, fitted parts with them", costedPl.find((r) => r.key === "goods")!.months.slice(0, 3), [50, 18, 40]);
+eq("dashboard agrees", moneyFlow(costed, "2026-01-01", "2026-12-31").profit, costedPl.find((r) => r.key === "net")!.total);
+const dearer = { ...costed, items: costed.items.map((i) => ({ ...i, cost: i.cost * 2 })) } as Database;
+eq("a new price leaves January alone", profitByMonth(dearer, 2026).find((r) => r.key === "goods")!.months[0], 50);
+for (const by of ["item", "customer", "seller"] as const) {
+  // The free warranty part is in the profit report only.
+  eq(`sales by ${by} carry the billed repair's part`, salesBy(costed, by, "2026-01-01", "2026-12-31").reduce((s, r) => s + r.cost, 0), 102);
+}
+eq("no cost without sight of it", salesBy({ ...costed, stockMoves: [], items: costed.items.map((i) => ({ ...i, cost: 0 })) }, "item", "2026-01-01", "2026-12-31").reduce((s, r) => s + r.cost, 0), 0);
+eq("average of shelf and delivery", averageCost({ cost: 500 }, 5, 5, 600), 550);
+eq("an empty shelf takes the new price", averageCost({ cost: 500 }, 0, 5, 600), 600);
+eq("an item without a cost takes the new price", averageCost({ cost: 0 }, 3, 5, 600), 600);
+eq("a delivery without a price changes nothing", averageCost({ cost: 500 }, 5, 5, 0), 500);
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILURES`);
 process.exit(fails === 0 ? 0 : 1);

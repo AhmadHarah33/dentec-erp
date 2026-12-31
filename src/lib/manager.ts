@@ -7,6 +7,7 @@
  */
 
 import type { Database, ExpenseCategory, ID, Item, ISODate, ServiceJob, ServiceStatus } from "./data/types";
+import { lineCosts, repairPartCosts } from "./costs";
 import { computeTotals, round2, toBase } from "./money";
 import { addDays, addMonths, daysBetween, isInMonth, lastMonths, startOfMonth, today } from "./dates";
 import { expenseBase, invoiceTotalBase, isLive, paymentBase, purchaseTotalBase } from "./queries";
@@ -36,6 +37,7 @@ const NAMED_EXPENSES = 3;
 export function moneyFlow(db: Database, from: ISODate, to: ISODate = today()): MoneyFlow {
   const within = (d: ISODate) => d >= from && d <= to;
   const items = new Map(db.items.map((i) => [i.id, i]));
+  const cost = lineCosts(db);
   const repairInvoices = new Set(db.serviceJobs.map((j) => j.invoiceId).filter(Boolean));
 
   const income = { machines: 0, parts: 0, repairs: 0, other: 0 };
@@ -57,9 +59,10 @@ export function moneyFlow(db: Database, from: ISODate, to: ISODate = today()): M
             ? "parts"
             : "other";
       income[kind] += toBase(totals.lines[i].total, inv.fxRate);
-      goods += (item?.cost ?? 0) * line.qty;
+      goods += cost(inv.id, line);
     });
   }
+  for (const part of repairPartCosts(db)) if (within(part.date)) goods += part.cost;
 
   const byType = new Map<ExpenseCategory, number>();
   for (const e of db.expenses) {

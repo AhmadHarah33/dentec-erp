@@ -1,10 +1,11 @@
 /**
  * The figures behind the reports. Pure, so they can be checked without a page.
  * Profit is worked out exactly as on the manager's dashboard: what was sold
- * before tax, less what the goods cost, less the expenses.
+ * before tax, less what the goods cost on the day, less the expenses.
  */
 
 import type { Database, ExpenseCategory, ID, ISODate } from "./data/types";
+import { lineCosts, repairPartCosts } from "./costs";
 import { daysBetween, today } from "./dates";
 import { computeTotals, round2, toBase } from "./money";
 import { expenseBase, isLive } from "./queries";
@@ -20,14 +21,18 @@ export interface ProfitRow {
 export function profitByMonth(db: Database, year: number): ProfitRow[] {
   const line = () => Array<number>(12).fill(0);
   const month = (d: ISODate) => (d.startsWith(`${year}-`) ? Number(d.slice(5, 7)) - 1 : -1);
-  const cost = new Map(db.items.map((i) => [i.id, i.cost]));
+  const cost = lineCosts(db);
   const sales = line();
   const goods = line();
   for (const inv of db.salesInvoices) {
     const m = month(inv.date);
     if (m < 0 || !isLive(inv)) continue;
     sales[m] += toBase(computeTotals(inv.lines, inv.discountKind, inv.discountValue).net, inv.fxRate);
-    for (const l of inv.lines) goods[m] += (l.itemId ? (cost.get(l.itemId) ?? 0) : 0) * l.qty;
+    for (const l of inv.lines) goods[m] += cost(inv.id, l);
+  }
+  for (const part of repairPartCosts(db)) {
+    const m = month(part.date);
+    if (m >= 0) goods[m] += part.cost;
   }
   const spent = new Map<ExpenseCategory, number[]>();
   for (const e of db.expenses) {
@@ -73,22 +78,37 @@ export interface SalesRow {
   cost: number;
 }
 
-/** What was sold in a period, added up by item, customer or seller. An empty id is "none written". */
-export function salesBy(db: Pick<Database, "salesInvoices" | "items">, by: SalesBy, from: ISODate, to: ISODate): SalesRow[] {
-  const cost = new Map(db.items.map((i) => [i.id, i.cost]));
+/**
+ * What was sold in a period, added up by item, customer or seller. An empty id
+ * is "none written". A repair's parts are charged to its invoice; parts that
+ * were never billed are in the profit report only.
+ */
+export function salesBy(db: Pick<Database, "salesInvoices" | "items" | "stockMoves" | "serviceJobs">, by: SalesBy, from: ISODate, to: ISODate): SalesRow[] {
+  const cost = lineCosts(db);
+  const billedOn = new Map(db.serviceJobs.flatMap((j) => (j.invoiceId ? [[j.id, j.invoiceId] as const] : [])));
+  const parts = new Map<ID, number>();
+  for (const part of repairPartCosts(db)) {
+    const invoice = billedOn.get(part.jobId);
+    if (invoice) parts.set(invoice, (parts.get(invoice) ?? 0) + part.cost);
+  }
   const rows = new Map<ID, SalesRow & { seen: Set<ID> }>();
+  const rowOf = (id: ID) => {
+    const row = rows.get(id) ?? { id, invoices: 0, units: 0, net: 0, cost: 0, seen: new Set<ID>() };
+    rows.set(id, row);
+    return row;
+  };
   for (const inv of db.salesInvoices) {
     if (!isLive(inv) || inv.date < from || inv.date > to) continue;
     const totals = computeTotals(inv.lines, inv.discountKind, inv.discountValue);
     inv.lines.forEach((l, i) => {
-      const id = (by === "item" ? l.itemId : by === "customer" ? inv.customerId : inv.sellerId) ?? "";
-      const row = rows.get(id) ?? { id, invoices: 0, units: 0, net: 0, cost: 0, seen: new Set<ID>() };
+      const row = rowOf((by === "item" ? l.itemId : by === "customer" ? inv.customerId : inv.sellerId) ?? "");
       row.seen.add(inv.id);
       row.units += l.qty;
       row.net += toBase(totals.lines[i].taxable, inv.fxRate);
-      row.cost += (l.itemId ? (cost.get(l.itemId) ?? 0) : 0) * l.qty;
-      rows.set(id, row);
+      row.cost += cost(inv.id, l);
     });
+    const fitted = parts.get(inv.id);
+    if (fitted) rowOf((by === "item" ? null : by === "customer" ? inv.customerId : inv.sellerId) ?? "").cost += fitted;
   }
   return [...rows.values()]
     .map(({ seen, ...r }) => ({ ...r, invoices: seen.size, net: round2(r.net), cost: round2(r.cost) }))

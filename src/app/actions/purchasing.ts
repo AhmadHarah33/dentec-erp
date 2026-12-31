@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { transaction } from "@/lib/data/repository";
 import type { PurchaseOrder } from "@/lib/data/types";
 import { guard } from "@/lib/auth/server";
-import { round2 } from "@/lib/money";
+import { averageCost } from "@/lib/costs";
+import { computeTotals, round2, toBase } from "@/lib/money";
+import { buildStockIndex, onHand } from "@/lib/stock";
 import { documentRefsExist, orderInput, quantitiesInput } from "@/lib/inputs";
 import { date as checkDate, parse } from "@/lib/validate";
 import { attempt, fail, ok, STOCK_PATHS, type Result } from "./shared";
@@ -86,8 +88,8 @@ async function saveOrderImpl(id: string | null, input: OrderInput): Promise<Resu
  * the ledger shows when each part of an order came in.
  *
  * The unit cost recorded on each move is the price actually paid on this
- * order, not the item's standard cost — that is what makes a landed-cost
- * report possible later.
+ * order after its discounts and before tax. The item's own cost becomes the
+ * average of what was on the shelf and what came.
  *
  * What is outstanding is worked out inside the transaction. Worked out before
  * it, a double click received the same delivery twice.
@@ -121,11 +123,23 @@ async function receiveOrderImpl(
     if (arriving.size === 0) return fail("purchase.nothingToReceive");
 
     const ts = h.now();
-    for (const line of row.lines) {
+    const priced = computeTotals(row.lines, row.discountKind, row.discountValue);
+    const index = buildStockIndex(store.stockMoves);
+    const shelf = new Map<string, number>();
+    for (const [at, line] of row.lines.entries()) {
       const qty = arriving.get(line.id);
       if (!qty) continue;
       line.receivedQty = round2((line.receivedQty ?? 0) + qty);
       if (!line.itemId) continue;
+      // Order prices are in the order's currency; the ledger is in base.
+      const paid = line.qty > 0 ? toBase(priced.lines[at].taxable, row.fxRate || 1) / line.qty : 0;
+      const item = store.items.find((i) => i.id === line.itemId);
+      if (item) {
+        const before = shelf.get(item.id) ?? onHand(index, item.id);
+        const cost = averageCost(item, before, qty, paid);
+        if (cost !== item.cost) Object.assign(item, { cost, updatedAt: ts });
+        shelf.set(item.id, before + qty);
+      }
       store.stockMoves.push({
         id: h.id(),
         date: asked.date,
@@ -135,8 +149,7 @@ async function receiveOrderImpl(
         type: "purchase",
         refType: "purchase_order",
         refId: row.id,
-        // Order prices are in the order's currency; the ledger is in base.
-        unitCost: line.unitPrice * (row.fxRate || 1),
+        unitCost: paid,
         note: row.number,
         createdAt: ts,
         updatedAt: ts,

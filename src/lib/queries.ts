@@ -3,6 +3,7 @@
  * Kept in one place so "receivables" means the same number everywhere.
  */
 
+import { lineCosts } from "./costs";
 import type {
   Database,
   Expense,
@@ -226,6 +227,7 @@ export interface ItemSales {
 /** Revenue per item, net of line discounts, excluding tax. */
 export function salesByItem(db: Database, from?: string, to?: string): ItemSales[] {
   const map = new Map<ID, ItemSales>();
+  const cost = lineCosts(db);
 
   for (const inv of db.salesInvoices) {
     if (!isLive(inv)) continue;
@@ -243,7 +245,7 @@ export function salesByItem(db: Database, from?: string, to?: string): ItemSales
       }
       row.units += line.qty;
       row.revenue += toBase(totals.lines[idx].taxable, inv.fxRate);
-      row.cost += (item?.cost ?? 0) * line.qty;
+      row.cost += cost(inv.id, line);
     });
   }
 

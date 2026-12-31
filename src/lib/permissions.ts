@@ -116,7 +116,7 @@ export const MATRIX: Record<Role, Record<Area, Level>> = {
 };
 
 /**
- * Who may see what things cost Dentec: standard cost, margin, stock value,
+ * Who may see what things cost Dentec: item cost, margin, stock value,
  * landed cost. The same people who get the full reports (owner, accountant,
  * viewer); sales, technicians and the service lead get the cost-free view.
  */

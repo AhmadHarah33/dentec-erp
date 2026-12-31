@@ -245,7 +245,7 @@ export interface Item extends Base {
   itemType: ItemType;
   categoryId: ID | null;
   unit: Unit;
-  /** Standard cost in base currency — drives stock valuation and margin. */
+  /** What one costs in base currency: averaged as deliveries arrive, or typed by hand. */
   cost: number;
   price: number;
   taxRate: number; // percent

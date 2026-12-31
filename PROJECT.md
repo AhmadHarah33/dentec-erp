@@ -342,7 +342,7 @@ the Supabase migration, and it is a change to `store.ts` only.
   Needs Cloudflare Access or a Tailscale ACL in front until Supabase Auth lands.
   This was the user's explicit choice, not an oversight.
 - Purchase orders receive in full only — no partial receipts.
-- Stock valued at standard cost, not moving average. Reports says so on screen.
+- Stock valued at each item's average cost, updated when goods arrive (`src/lib/costs.ts`). Profit uses the cost saved on the day of the sale, and counts parts fitted in repairs on the day they were fitted.
 - JSON storage suits a small team; not built for heavy concurrent writes. The
   repository interface is what keeps the Supabase move cheap.
 - `tr.ts` is a partial translation that falls back to Arabic. Finishing Turkish
