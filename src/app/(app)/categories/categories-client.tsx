@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import type { Category, CategoryScope } from "@/lib/data/types";
 import { useT } from "@/lib/i18n/context";
-import { localName } from "@/lib/labels";
+import { localName, categoryTree } from "@/lib/labels";
 import { formatNumber } from "@/lib/money";
 import { deleteCategory, saveCategory } from "@/app/actions/catalog";
 import { PageHeader, EmptyState } from "@/components/ui/page";
@@ -52,21 +52,7 @@ export function CategoriesClient({
   const [confirming, setConfirming] = useState<Category | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  /** Flatten the tree once, depth-first, so rendering stays a simple list. */
-  const tree = useMemo(() => {
-    const out: TreeNode[] = [];
-    const walk = (parentId: string | null, depth: number) => {
-      categories
-        .filter((c) => c.parentId === parentId)
-        .sort((a, b) => a.sortOrder - b.sortOrder || a.nameAr.localeCompare(b.nameAr))
-        .forEach((category) => {
-          out.push({ category, depth });
-          walk(category.id, depth + 1);
-        });
-    };
-    walk(null, 0);
-    return out;
-  }, [categories]);
+  const tree: TreeNode[] = useMemo(() => categoryTree(categories), [categories]);
 
   function openNew() {
     setForm({ ...BLANK, sortOrder: categories.length });

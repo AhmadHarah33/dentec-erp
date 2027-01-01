@@ -11,7 +11,8 @@ import type {
 } from "@/lib/data/types";
 import { useT } from "@/lib/i18n/context";
 import type { MessageKey } from "@/lib/i18n";
-import { categoryPath, localName, UNITS } from "@/lib/labels";
+import { categoryPath, localName, UNITS, categoryTree } from "@/lib/labels";
+import { compareNames } from "@/lib/sort";
 import { formatMoney, formatNumber } from "@/lib/money";
 import { stockHealth } from "@/lib/stock";
 import { deleteItem, saveCategory, saveItem } from "@/app/actions/catalog";
@@ -124,25 +125,19 @@ export function ItemsClient({
     [categories, itemType],
   );
 
-  // Alphabetical by path, so "Parent › Child" categories sort with their kin.
-  const orderedCategories = useMemo(
-    () =>
-      usable
-        .slice()
-        .sort((a, b) =>
-          categoryPath(a, categories, locale).localeCompare(
-            categoryPath(b, categories, locale),
-            locale,
-          ),
-        ),
-    [usable, categories, locale],
-  );
+  // Same order as the categories page.
+  const orderedCategories = useMemo(() => {
+    const shown = new Set(usable.map((c) => c.id));
+    return categoryTree(categories)
+      .map((n) => n.category)
+      .filter((c) => shown.has(c.id));
+  }, [usable, categories]);
 
   const rows = useMemo(
     () =>
       items
         .filter((i) => showInactive || i.active)
-        .sort((a, b) => localName(a, locale).localeCompare(localName(b, locale), locale)),
+        .sort((a, b) => compareNames(localName(a, locale), localName(b, locale), locale)),
     [items, showInactive, locale],
   );
 
@@ -184,7 +179,8 @@ export function ItemsClient({
           sort: (i) => i.brand,
           render: (i) => (
             <span className="text-2xs text-muted">
-              {[i.brand, i.model].filter(Boolean).join(" ") || "—"}
+              {/* The model is usually the name already; do not print it twice. */}
+              {[i.brand, localName(i, locale).includes(i.model) ? "" : i.model].filter(Boolean).join(" ") || "—"}
             </span>
           ),
         }

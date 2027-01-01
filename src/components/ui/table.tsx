@@ -1,5 +1,6 @@
 "use client";
 
+import { compareNames } from "@/lib/sort";
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/lib/i18n/context";
@@ -159,7 +160,8 @@ export function DataTable<T>({
       const av = col.sort!(a);
       const bv = col.sort!(b);
       if (av === bv) return 0;
-      const cmp = av < bv ? -1 : 1;
+      // Text compares with its numbers as numbers, so M50 is before M100.
+      const cmp = typeof av === "string" ? compareNames(av, String(bv), "ar") : av < Number(bv) ? -1 : 1;
       return asc ? cmp : -cmp;
     });
     return copy;

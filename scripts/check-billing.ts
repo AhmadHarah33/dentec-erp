@@ -13,6 +13,7 @@ import { isValidVkn, vknCheckDigit, isValidTckn, complianceIssues, formatPlate, 
 import { formatArabicPlural, formatArabicDuration, AR_NOUNS, countedNoun, countedPhrase } from "../src/lib/plural";
 import { buildUblPayload } from "../src/lib/billing/ubl-tr";
 import { computeTotals, taxBreakdown } from "../src/lib/money";
+import { compareNames } from "../src/lib/sort";
 import { moneyFlow, moneyMetrics, repairsNow } from "../src/lib/manager";
 import { profitByMonth, salesBy } from "../src/lib/reports";
 import { averageCost } from "../src/lib/costs";
@@ -352,6 +353,8 @@ eq("average of shelf and delivery", averageCost({ cost: 500 }, 5, 5, 600), 550);
 eq("an empty shelf takes the new price", averageCost({ cost: 500 }, 0, 5, 600), 600);
 eq("an item without a cost takes the new price", averageCost({ cost: 0 }, 3, 5, 600), 600);
 eq("a delivery without a price changes nothing", averageCost({ cost: 500 }, 5, 5, 0), 500);
+
+eq("model numbers sort by value", ["M200", "M100", "M50"].sort((a, b) => compareNames(a, b, "ar")), ["M50", "M100", "M200"]);
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILURES`);
 process.exit(fails === 0 ? 0 : 1);
