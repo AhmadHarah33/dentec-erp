@@ -1,3 +1,4 @@
+import { compareNames } from "@/lib/sort";
 /**
  * Status/enum presentation, shared so a status never looks different on two
  * pages. Keys map into the dictionary; tones map into the Badge palette.
@@ -139,6 +140,22 @@ export function warehouseName(w: Warehouse | undefined, locale: string): string 
 }
 
 /** "Parent › Child" for a category, so nested names are unambiguous in a flat list. */
+/** The order of the categories page: saved order, then name, children under their parent. */
+export function categoryTree(all: Category[]): { category: Category; depth: number }[] {
+  const out: { category: Category; depth: number }[] = [];
+  const walk = (parentId: string | null, depth: number) => {
+    all
+      .filter((c) => c.parentId === parentId)
+      .sort((a, b) => a.sortOrder - b.sortOrder || compareNames(a.nameAr, b.nameAr, "ar"))
+      .forEach((category) => {
+        out.push({ category, depth });
+        walk(category.id, depth + 1);
+      });
+  };
+  walk(null, 0);
+  return out;
+}
+
 export function categoryPath(
   category: Category | undefined,
   all: Category[],
